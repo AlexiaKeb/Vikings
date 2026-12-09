@@ -1,0 +1,117 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { SUPPORTS, PACKS, PERSONALIZATION_CENTS, PACK_CREATION_RATE } from '../../../shared/catalog';
+import { FREE_SHIPPING_THRESHOLD_CENTS } from '../../../shared/pricing';
+const catalog = {
+  supports: Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name, kind: s.kind, priceCents: s.priceCents })),
+  packs: PACKS.map((p) => ({ slug: p.slug, name: p.name, priceCents: p.priceCents, items: p.items })),
+  perso: PERSONALIZATION_CENTS, packRate: PACK_CREATION_RATE, freeShip: FREE_SHIPPING_THRESHOLD_CENTS,
+};
+---
+<Admin title="Produits et marges" active="/admin/produits">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+    <div style="flex:1 1 300px">
+      <h1>Produits et marges</h1>
+      <p class="muted" style="margin:4px 0 0">Saisis tes coûts Gelato réels : la marge, le ROAS seuil et le CAC maximum se recalculent. TVA 20 % et frais de paiement Stripe (1,5 % + 0,25 €) déduits.</p>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600"><input type="checkbox" id="pack" /> Simuler le Pack Création (-15 %)</label>
+  </div>
+  <div class="table-wrap" id="catalog" data-catalog={JSON.stringify(catalog)}>
+    <table>
+      <thead><tr><th>Produit</th><th>Prix TTC</th><th>Coût Gelato</th><th>Port à ta charge*</th><th>Marge par vente</th><th>ROAS seuil</th><th>Conseil</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7">Chargement…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin:0;font-size:13px">* Le port n’est à ta charge qu’au-dessus de 69 € (livraison offerte). En dessous, le client paie 4,90 €. Les coûts non saisis sont des estimations.</p>
+  <div style="display:flex;gap:10px;align-items:center"><button type="button" class="btn" id="save">Enregistrer les coûts</button><span id="msg" class="muted"></span></div>
+
+  <script>
+    import { supabase, requireSession, euros, el, showError } from '../../scripts/admin';
+
+    type Sup = { id: string; name: string; kind: 'apparel' | 'object'; priceCents: number };
+    const cat = JSON.parse(document.getElementById('catalog')!.dataset.catalog!) as { supports: Sup[]; packs: { slug: string; name: string; priceCents: number; items: string[] }[]; perso: number; packRate: number; freeShip: number };
+    // Estimations de départ, remplacées par les coûts enregistrés.
+    const costs: Record<string, { cost: number; ship: number }> = {
+      hoodie: { cost: 2800, ship: 600 }, tshirt: { cost: 1300, ship: 490 }, sweat: { cost: 2400, ship: 600 },
+      canvas: { cost: 2200, ship: 690 }, poster: { cost: 1200, ship: 490 }, mug: { cost: 900, ship: 490 }, tote: { cost: 1100, ship: 490 },
+    };
+    const saved = new Set<string>();
+
+    const margin = (priceTtc: number, items: string[]) => {
+      const sale = (document.getElementById('pack') as HTMLInputElement).checked ? Math.round(priceTtc * (1 - cat.packRate)) : priceTtc;
+      const cost = items.reduce((s, i) => s + costs[i].cost, 0);
+      const ship = sale >= cat.freeShip ? Math.max(...items.map((i) => costs[i].ship)) : 0;
+      const fees = Math.round(sale * 0.015 + 25);
+      const m = Math.round(sale / 1.2) - cost - ship - fees;
+      return { sale, cost, ship, m, roas: m > 0 ? (sale / m).toFixed(1).replace('.', ',') : 'perte' };
+    };
+    const advice = (m: number) => m >= 1800 ? ['Peut porter la pub froide', 'green'] : m >= 1000 ? ['En vente additionnelle ou en pack', 'amber'] : ['Jamais seul en publicité', 'red'];
+
+    function row(label: string, sub: string, price: number, items: string[], editable?: string) {
+      const r = margin(price, items);
+      const [adv, tone] = advice(r.m);
+      const costCell = editable
+        ? el('td', {}, (() => {
+            const i = el('input', { className: 'f', value: (costs[editable].cost / 100).toFixed(2).replace('.', ','), inputMode: 'decimal', style: 'max-width:90px;padding:6px 8px' });
+            i.setAttribute('aria-label', `Coût Gelato ${label}`);
+            i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.')); if (v >= 0) { costs[editable].cost = Math.round(v * 100); render(); } });
+            return i;
+          })(), saved.has(editable) ? '' : el('span', { className: 'muted', style: 'font-size:11px;display:block', textContent: 'estimation' }))
+        : el('td', { className: 'muted', textContent: euros(r.cost) });
+      const shipCell = editable
+        ? el('td', {}, (() => {
+            const i = el('input', { className: 'f', value: (costs[editable].ship / 100).toFixed(2).replace('.', ','), inputMode: 'decimal', style: 'max-width:80px;padding:6px 8px' });
+            i.setAttribute('aria-label', `Port ${label}`);
+            i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.')); if (v >= 0) { costs[editable].ship = Math.round(v * 100); render(); } });
+            return i;
+          })(), el('span', { className: 'muted', style: 'font-size:11px;display:block', textContent: r.ship ? 'appliqué' : 'payé par le client' }))
+        : el('td', { className: 'muted', textContent: r.ship ? euros(r.ship) : '—' });
+      return el('tr', {},
+        el('td', {}, el('strong', { textContent: label }), el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: sub })),
+        el('td', { textContent: euros(r.sale) }), costCell, shipCell,
+        el('td', { style: `font-weight:700;color:${r.m >= 1800 ? '#1f7a4a' : r.m >= 1000 ? '#b8720a' : '#a2321e'}`, textContent: euros(r.m) }),
+        el('td', { textContent: r.roas }),
+        el('td', {}, el('span', { className: `pill ${tone}`, textContent: adv })));
+    }
+
+    function render() {
+      const rows: HTMLElement[] = [];
+      for (const s of cat.supports) {
+        rows.push(row(s.name, 'Design du catalogue', s.priceCents, [s.id], s.id));
+        if (s.kind === 'apparel') rows.push(row(`${s.name} personnalisé`, `+${euros(cat.perso)} de personnalisation`, s.priceCents + cat.perso, [s.id]));
+      }
+      for (const p of cat.packs) rows.push(row(p.name, 'Pack', p.priceCents, p.items));
+      document.getElementById('rows')!.replaceChildren(...rows);
+    }
+
+    document.getElementById('pack')!.addEventListener('change', render);
+    document.getElementById('save')!.addEventListener('click', async () => {
+      const msg = document.getElementById('msg')!;
+      try {
+        const payload = Object.entries(costs).map(([support_id, c]) => ({ support_id, cost_cents: c.cost, shipping_cents: c.ship, updated_at: new Date().toISOString() }));
+        const { error } = await supabase().from('product_costs').upsert(payload);
+        if (error) throw error;
+        Object.keys(costs).forEach((k) => saved.add(k));
+        msg.textContent = 'Coûts enregistrés.';
+        render();
+      } catch (e) {
+        msg.textContent = e instanceof Error ? e.message : 'Enregistrement impossible';
+      }
+    });
+
+    (async () => {
+      try {
+        await requireSession();
+        const { data, error } = await supabase().from('product_costs').select('support_id,cost_cents,shipping_cents');
+        if (error) throw error;
+        (data ?? []).forEach((r: { support_id: string; cost_cents: number; shipping_cents: number }) => {
+          if (costs[r.support_id]) { costs[r.support_id] = { cost: r.cost_cents, ship: r.shipping_cents }; saved.add(r.support_id); }
+        });
+        render();
+      } catch (e) {
+        render();
+        showError(document.getElementById('msg')!, e);
+      }
+    })();
+  </script>
+</Admin>

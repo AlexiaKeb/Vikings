@@ -12,15 +12,19 @@
 - [ ] Photos réelles des échantillons
 - [ ] Rédaction et validation juridique : CGV, mentions légales, retours, livraison
 - [ ] Relance des paniers abandonnés (sessions Stripe expirées → email)
-- [ ] Personnalisation en runes sur la fiche produit (aperçu + fichier d'impression dans R2)
+- [x] Personnalisation en runes sur la fiche produit (aperçu)
+- [x] Style nordique moderne (nuit, os, braise, or ; coins taillés ; bandeau de runes)
+- [x] Supports mug, toile, affiche, tote bag ; Pack Création -15 % dès 2 pièces
+- [x] Générateurs bouclier, nom viking, arbre du clan + bloc de suggestions + enregistrement des créations
+- [x] Back-office : tableau de bord, commandes (production, remboursement), marges, créations (relance), clients, codes promo
+- [ ] Génération automatique des fichiers d'impression personnalisés (aujourd'hui : dépôt manuel dans R2)
+- [ ] Brancher les dépenses Meta au tableau de bord (MER)
 - [ ] Pixel Meta côté site + flux catalogue
-- [ ] Back-office simple : liste des commandes et statuts
 - [ ] Recette : 10 commandes en mode test Stripe, 2 vraies commandes
 
 ## Lot 2 — 16 janvier → 28 février
 
-Avis avec photos · remboursements depuis le back-office · comptes clients · cartes cadeaux ·
-recherche et filtres · offre après achat · statistiques.
+Avis avec photos · comptes clients · cartes cadeaux · recherche et filtres · offre après achat.
 
 ## Lot 3 — à partir de mars
 

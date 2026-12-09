@@ -1,0 +1,83 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+const TRAITS = [['courage', 'Courage'], ['sagesse', 'Sagesse'], ['force', 'Force'], ['ruse', 'Ruse'], ['humour', 'Humour'], ['loyaute', 'Loyauté']];
+---
+<Base title="Ton nom viking" description="Découvre ton nom viking : prénom norrois, patronyme et surnom, avec ton certificat du clan.">
+  <section>
+    <div class="wrap product" id="nv-app">
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div>
+          <span class="badge">GRATUIT · 30 SECONDES</span>
+          <h1 style="margin-top:14px">Quel est ton nom viking ?</h1>
+          <p class="muted" style="margin:0">Trois réponses, et la saga te donne ton nom : un prénom norrois, le nom de ton père, et le surnom que tes exploits t’auraient valu.</p>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:8px;font-weight:700">Ton prénom<input class="field" id="first" maxlength="20" value="Julie" /></label>
+        <label style="display:flex;flex-direction:column;gap:8px;font-weight:700">Le prénom de ton père<input class="field" id="father" maxlength="20" value="Marc" /></label>
+        <div><strong>Tu es</strong>
+          <div class="choices"><label><input type="radio" name="gender" value="f" checked /><span>Une guerrière</span></label><label><input type="radio" name="gender" value="m" /><span>Un guerrier</span></label></div>
+        </div>
+        <div><strong>Ta plus grande qualité</strong>
+          <div class="choices">{TRAITS.map(([id, l], i) => <label><input type="radio" name="trait" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="background:var(--parchment);color:#1b1a17;padding:22px">
+          <div style="border:3px double #8a6b3f;padding:36px 28px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+            <span style="font-size:12px;letter-spacing:0.24em;color:#8a6b3f;font-weight:700">CERTIFICAT DU CLAN</span>
+            <span style="color:#3d3a33">Par la parole des anciens, <span id="nv-first"></span> sera connu dans les sagas sous le nom de</span>
+            <span id="nv-name" style="font-family:'Big Shoulders Display',sans-serif;font-weight:800;font-size:48px;line-height:1;text-transform:uppercase"></span>
+            <span id="nv-sub" style="font-size:20px;color:#5f594d"></span>
+            <span id="nv-runes" class="runic" style="font-size:34px;color:#2f3e2c;letter-spacing:3px"></span>
+            <span style="width:120px;height:2px;background:#8a6b3f"></span>
+            <span id="nv-meaning" style="font-size:14px;color:#3d3a33;max-width:420px"></span>
+          </div>
+        </div>
+        <a class="btn fjord full" href="#produits">Voir mon nom viking sur un sweat, un mug, une toile… ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <Suggestions design="nom-viking" />
+
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation } from '../scripts/creation';
+
+    const MEN = ['Bjørn', 'Leif', 'Sigurd', 'Halvard', 'Ivar', 'Gunnar', 'Thorvald', 'Ulf', 'Einar', 'Harald'];
+    const WOMEN = ['Sigrid', 'Astrid', 'Freydis', 'Gudrun', 'Ingrid', 'Thyra', 'Solveig', 'Ragnhild', 'Helga', 'Ylva'];
+    const TRAITS: Record<string, { m: string; f: string; text: string }> = {
+      courage: { m: 'le Hardi', f: 'la Hardie', text: 'Celui ou celle qui avance le premier quand la tempête se lève.' },
+      sagesse: { m: 'le Sage', f: 'la Sage', text: 'On vient de loin pour écouter ton conseil au coin du feu.' },
+      force: { m: 'Main-de-Fer', f: 'Main-de-Fer', text: 'Aucune rame ne pèse trop lourd entre tes mains.' },
+      ruse: { m: 'Œil-de-Corbeau', f: 'Œil-de-Corbeau', text: 'Tu vois le piège avant même qu’il soit tendu.' },
+      humour: { m: 'Langue-d’Argent', f: 'Langue-d’Argent', text: 'Tes histoires font rire le clan jusqu’à l’aube.' },
+      loyaute: { m: 'le Fidèle', f: 'la Fidèle', text: 'Le clan sait qu’il peut compter sur toi, toujours.' },
+    };
+    const pick = <T,>(list: T[], seed: string) => {
+      let h = 0;
+      for (const ch of (seed || 'clan').toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) % 997;
+      return list[h % list.length];
+    };
+    const app = document.getElementById('nv-app')!;
+    const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+    const picked = (n: string) => (app.querySelector<HTMLInputElement>(`[name=${n}]:checked`)!).value;
+    const set = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
+
+    function render() {
+      const first = val('first'), father = val('father').replace(/\s+/g, '') || 'Odd';
+      const gender = picked('gender'), trait = picked('trait');
+      const name = pick(gender === 'f' ? WOMEN : MEN, first);
+      const patronym = father.charAt(0).toUpperCase() + father.slice(1).toLowerCase() + (gender === 'f' ? 'sdóttir' : 'sson');
+      const nickname = gender === 'f' ? TRAITS[trait].f : TRAITS[trait].m;
+      const runes = toRunes(name.replace('ø', 'o'), 'recent');
+      set('nv-first', first || 'toi'); set('nv-name', name); set('nv-sub', `${patronym}, ${nickname}`);
+      set('nv-runes', runes); set('nv-meaning', TRAITS[trait].text);
+      if (first) publishCreation({ generator: 'nom-viking', label: `${name} ${nickname}`.slice(0, 30), runes, params: { first, father, gender, trait, name, patronym, nickname }, bg: '#efe4cf', ink: '#1b1a17' });
+    }
+    app.addEventListener('input', render);
+    app.addEventListener('change', render);
+    render();
+  </script>
+</Base>

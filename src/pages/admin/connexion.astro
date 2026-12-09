@@ -1,0 +1,44 @@
+---
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/700.css';
+import { BRAND } from '../../config';
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Connexion · Admin {BRAND.name}</title>
+  </head>
+  <body style="margin:0;font-family:Inter,system-ui,sans-serif;background:#121416;color:#f2eee6;min-height:100vh;display:grid;place-items:center">
+    <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
+    <form id="login" style="background:#1b1e21;border:1px solid #2a2e32;border-radius:14px;padding:32px;width:min(380px,90vw);display:flex;flex-direction:column;gap:14px">
+      <h1 style="margin:0;font-size:22px">Back-office {BRAND.name}</h1>
+      <p style="margin:0;color:#a8a092;font-size:14px">Entre ton email : tu reçois un lien de connexion, sans mot de passe.</p>
+      <label for="email" style="font-size:13px;font-weight:700">Email</label>
+      <input id="email" type="email" required autocomplete="email" style="padding:12px;border-radius:10px;border:1px solid #3a3f42;background:#121416;color:#f2eee6;font-size:16px" />
+      <button style="background:#d4722e;color:#121416;border:0;border-radius:10px;padding:13px;font:700 15px Inter,sans-serif;cursor:pointer">Recevoir mon lien</button>
+      <p id="msg" style="margin:0;font-size:14px" hidden></p>
+    </form>
+    <script>
+      import { supabase } from '../../scripts/admin';
+      const form = document.getElementById('login') as HTMLFormElement;
+      const msg = document.getElementById('msg')!;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.hidden = false;
+        try {
+          const email = (document.getElementById('email') as HTMLInputElement).value.trim();
+          const { error } = await supabase().auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/admin`, shouldCreateUser: false } });
+          if (error) throw error;
+          msg.style.color = '#8fd1a8';
+          msg.textContent = 'Lien envoyé. Ouvre ton email sur cet appareil.';
+        } catch (err) {
+          msg.style.color = '#f0a58f';
+          msg.textContent = err instanceof Error ? err.message : 'Connexion impossible';
+        }
+      });
+    </script>
+  </body>
+</html>

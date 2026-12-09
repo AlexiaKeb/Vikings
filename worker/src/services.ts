@@ -20,6 +20,18 @@ export async function db<T = unknown>(env: Env, path: string, init: RequestInit 
 }
 
 // ---------- Gelato ----------
+/**
+ * Chemin du fichier d'impression dans le bucket R2 :
+ * - design du catalogue : <design>/<couleur>.png (ex. le-drakkar/noir.png)
+ * - création d'un générateur : creations/<id>.png
+ * - prénom saisi sur la fiche produit : perso/<commande>-<ligne>.png
+ * Les fichiers personnalisés sont déposés avant de cliquer « Envoyer en production » dans le back-office.
+ */
+export function printFilePath(orderId: string, index: number, l: { design: string; creation?: string; personalization?: string }, colorSlug: string) {
+  if (l.creation) return `creations/${l.creation}.png`;
+  if (l.personalization) return `perso/${orderId}-${index}.png`;
+  return `${l.design}/${colorSlug}.png`;
+}
 export interface Address {
   name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string;
   email: string; phone?: string | null;
@@ -37,8 +49,7 @@ export function toGelatoItems(env: Env, orderId: string, lines: PricedLine[]) {
         itemReferenceId: `${orderId}-${i}-${k}`,
         productUid: SUPPORTS[s].gelatoUid(l.color, sizes[k]),
         quantity: l.quantity,
-        // Fichier d'impression : un PNG par design et par couleur de textile, déposé dans R2.
-        files: [{ type: 'default', url: `${env.PRINT_FILES_BASE_URL}/${l.design}/${colorSlug}.png` }],
+        files: [{ type: 'default', url: `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, colorSlug)}` }],
       });
     });
   });

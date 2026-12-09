@@ -1,0 +1,86 @@
+---
+// Mise en page du back-office : claire et fonctionnelle, menu latéral. Non indexée.
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/noto-sans-runic/400.css';
+import { BRAND } from '../config';
+
+interface Props { title: string; active: string }
+const { title, active } = Astro.props;
+const ITEMS = [
+  ['/admin', 'Tableau de bord'], ['/admin/commandes', 'Commandes'], ['/admin/produits', 'Produits et marges'],
+  ['/admin/creations', 'Créations clients'], ['/admin/clients', 'Clients'], ['/admin/reductions', 'Réductions'],
+];
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} · Admin {BRAND.name}</title>
+    <style is:global>
+      body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #1a1b1d; background: #f5f4f1; }
+      a { color: inherit; }
+      .shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
+      .side { flex: 0 0 240px; background: #121416; color: #d9d4c8; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
+      .side .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; color: #f2eee6; }
+      .side a { display: block; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: #c9c3b6; font-size: 14px; border-left: 3px solid transparent; }
+      .side a.on { background: #23272b; color: #fff; font-weight: 600; border-left-color: #d4722e; }
+      .side .foot { margin-top: auto; border-top: 1px solid #2a2e32; padding: 14px 10px 0; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+      .side button { background: none; border: 0; color: #c9c3b6; text-align: left; padding: 0; font: inherit; cursor: pointer; }
+      main.admin { flex: 999 1 640px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
+      @media (max-width: 760px) { .side { flex-basis: 100%; } main.admin { padding: 20px 16px; } }
+      h1 { margin: 0; font-size: 26px; }
+      h2 { margin: 0 0 12px; font-size: 16px; }
+      .muted { color: #6b6860; }
+      .card { background: #fff; border: 1px solid #e6e3dc; border-radius: 12px; padding: 18px 20px; }
+      .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+      .kpi strong { display: block; font-size: 26px; margin-top: 4px; }
+      .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .row > * { min-width: 0; }
+      .table-wrap { overflow-x: auto; background: #fff; border: 1px solid #e6e3dc; border-radius: 12px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th { text-align: left; color: #6b6860; font-size: 12px; font-weight: 600; background: #faf9f6; padding: 11px 12px; }
+      td { padding: 11px 12px; border-top: 1px solid #eeebe4; }
+      tr.sel td { background: #faf6ee; }
+      .linkish { background: none; border: 0; padding: 0; font: 700 14px Inter, sans-serif; color: #1a1b1d; cursor: pointer; text-align: left; }
+      .pill { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+      .pill.amber { background: #fdf0d5; color: #7a4f00; } .pill.blue { background: #e3ecf8; color: #1d4f8c; }
+      .pill.green { background: #e3f3ea; color: #1f7a4a; } .pill.red { background: #fbe5df; color: #a2321e; } .pill.grey { background: #efedea; color: #55524c; }
+      .btn { background: #d4722e; color: #121416; border: 0; border-radius: 10px; padding: 11px 16px; font: 700 14px Inter, sans-serif; cursor: pointer; }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn.ghost { background: #fff; color: #1a1b1d; border: 1px solid #d9d5cc; font-weight: 600; }
+      .btn.danger { background: #fff; color: #a2321e; border: 1px solid #e6b8ac; font-weight: 600; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { border: 1px solid #d9d5cc; background: #fff; border-radius: 99px; padding: 8px 14px; font: 600 13px Inter, sans-serif; cursor: pointer; }
+      .chip.on { background: #1a1b1d; color: #fff; border-color: #1a1b1d; }
+      input.f, select.f { padding: 10px 12px; font: 15px Inter, sans-serif; border: 1px solid #d9d5cc; border-radius: 10px; background: #fff; width: 100%; box-sizing: border-box; }
+      label.f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+      .alert { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+      .alert.red { background: #fbe5df; color: #a2321e; } .alert.amber { background: #fdf0d5; color: #7a4f00; } .alert.green { background: #e3f3ea; color: #1f7a4a; }
+      .runic { font-family: 'Noto Sans Runic', serif; }
+      .bars { height: 200px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid #e6e3dc; }
+      .bars div { flex: 1; background: #2b3035; border-radius: 3px 3px 0 0; min-height: 2px; }
+    </style>
+  </head>
+  <body>
+    <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
+    <div class="shell">
+      <nav class="side" aria-label="Menu du back-office">
+        <div class="brand"><span class="runic" style="font-size:22px;color:#c9a24b">ᚠ</span><strong>{BRAND.name}</strong><span style="margin-left:auto;font-size:11px;color:#9a9589">Admin</span></div>
+        {ITEMS.map(([href, label]) => <a href={href} class={href === active ? 'on' : ''}>{label}</a>)}
+        <div class="foot"><a href="/" style="padding:0">Voir la boutique ↗</a><button type="button" id="logout">Se déconnecter</button></div>
+      </nav>
+      <main class="admin"><slot /></main>
+    </div>
+    <script>
+      import { supabase } from '../scripts/admin';
+      document.getElementById('logout')?.addEventListener('click', async () => {
+        await supabase().auth.signOut();
+        location.href = '/admin/connexion';
+      });
+    </script>
+  </body>
+</html>

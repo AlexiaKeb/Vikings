@@ -1,0 +1,164 @@
+---
+// Bloc affiché sous chaque générateur : la création du client posée sur tous les supports, avec le Pack Création.
+import { SUPPORTS, PERSONALIZATION_CENTS, getDesign, type SupportId } from '../../shared/catalog';
+import { euros } from '../../shared/pricing';
+import { BRAND } from '../config';
+
+interface Props { design: string }
+const design = getDesign(Astro.props.design)!;
+const ORDER: SupportId[] = ['hoodie', 'tshirt', 'canvas', 'poster', 'mug', 'tote', 'sweat'];
+const BADGES: Partial<Record<SupportId, string>> = { hoodie: 'Le plus vendu', canvas: 'Idée cadeau' };
+const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
+  const s = SUPPORTS[id];
+  return { ...s, price: s.priceCents + (s.kind === 'apparel' ? PERSONALIZATION_CENTS : 0) };
+});
+---
+<section class="suggestions" id="produits" data-design={design.slug} data-generator={design.generator} data-api={BRAND.apiUrl}
+  style="background:var(--surface);border-top:1px solid var(--line)">
+  <div class="wrap" style="display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px">
+      <div>
+        <p class="eyebrow" style="margin:0 0 6px;color:var(--ember-text)">Ta création est prête</p>
+        <h2 style="margin:0">Choisis où la porter</h2>
+        <p class="muted" style="margin:8px 0 0">Chaque pièce est fabriquée à la demande, avec ton design, rien que pour toi.</p>
+      </div>
+      <div class="cut" style="background:var(--fjord);border:1px solid var(--gold);padding:14px 18px;max-width:360px">
+        <strong style="display:block">Pack Création : -15 % dès 2 pièces</strong>
+        <span style="font-size:14px;color:#cfc7b8">Ta création sur plusieurs supports, et livraison offerte dès 69 €.</span>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px">
+      {supports.map((s) => (
+        <div class="sugg-card" data-support={s.id} data-kind={s.kind} data-fixed-size={s.sizes[0]} style="border:1px solid var(--line);background:var(--night);display:flex;flex-direction:column">
+          <div style="position:relative;aspect-ratio:1/1">
+            {BADGES[s.id] && <span class="tag">{BADGES[s.id]}</span>}
+            <svg viewBox="0 0 200 200" style="width:100%;height:100%;display:block" aria-hidden="true">
+              {s.id === 'tshirt' && <path d="M62 36 L84 28 Q100 40 116 28 L138 36 L168 58 L156 82 L140 74 L140 176 L60 176 L60 74 L44 82 L32 58 Z" fill="#1b1d1f" stroke="#3a3f42" />}
+              {(s.id === 'hoodie' || s.id === 'sweat') && <path d="M60 34 L80 24 Q100 36 120 24 L140 34 L170 56 L158 84 L142 76 L142 178 L58 178 L58 76 L42 84 L30 56 Z" fill="#1b1d1f" stroke="#3a3f42" />}
+              {s.id === 'hoodie' && <path d="M80 24 Q100 2 120 24 Q100 42 80 24 Z" fill="#15171a" stroke="#3a3f42" />}
+              {s.id === 'mug' && <><path d="M136 80 Q164 80 164 108 Q164 136 136 136" fill="none" stroke="#d8d2c4" stroke-width="11" /><rect x="46" y="56" width="92" height="106" rx="8" fill="#f4f1ea" /></>}
+              {s.id === 'canvas' && <rect class="tint" x="38" y="38" width="124" height="124" fill="#1b1a17" stroke="#3b3022" stroke-width="3" />}
+              {s.id === 'poster' && <><rect x="44" y="26" width="112" height="148" fill="#0a0b0c" /><rect x="52" y="34" width="96" height="132" fill="#ffffff" /><rect class="tint" x="60" y="42" width="80" height="116" fill="#1b1a17" /></>}
+              {s.id === 'tote' && <><path d="M74 72 Q74 32 100 32 Q126 32 126 72" fill="none" stroke="#bfae88" stroke-width="6" /><rect x="48" y="66" width="104" height="112" fill="#e4d8c3" /></>}
+            </svg>
+            <div class="overlay" style={`position:absolute;left:0;right:0;top:${s.kind === 'apparel' ? '30%' : s.id === 'tote' ? '50%' : '38%'};display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;color:${s.id === 'mug' ? '#1b1a17' : s.id === 'tote' ? '#2f3e2c' : s.kind === 'apparel' ? '#e4d8c3' : 'var(--sugg-ink,#c9a24b)'}`}>
+              <span class="runic" data-runes style={`font-size:${s.kind === 'apparel' ? 17 : 21}px;max-width:48%;overflow:hidden;white-space:nowrap`}></span>
+              <span data-label style="font-family:'Big Shoulders Display',sans-serif;font-weight:800;text-transform:uppercase;font-size:10px;letter-spacing:0.12em"></span>
+            </div>
+          </div>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:8px;flex:1">
+            <strong>{s.name}{s.kind === 'object' && s.sizes[0] !== 'Unique' ? ` ${s.sizes[0]}` : ''}</strong>
+            <span class="muted" style="font-size:14px">{euros(s.price)}</span>
+            {s.kind === 'apparel' && (
+              <select class="field" data-size aria-label={`Taille du ${s.name.toLowerCase()}`} style="padding:8px">
+                {s.sizes.map((z) => <option value={z} selected={z === 'L'}>{z}</option>)}
+              </select>
+            )}
+            <button type="button" class="btn" data-add style="margin-top:auto;padding:11px;font-size:14px">Ajouter</button>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div class="cut" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;background:var(--night);border:1px solid var(--line);padding:18px 20px">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <strong data-summary>Aucune pièce choisie pour l’instant</strong>
+        <span data-nudge style="font-size:14px;color:var(--gold);font-weight:600">Astuce : ta création sur un sweat et un mug, c’est -15 % sur les deux.</span>
+        <span data-error style="font-size:14px;color:var(--ember-text)" hidden></span>
+      </div>
+      <a class="btn" href="/panier">Voir mon panier</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { addToCart, readCart } from '../scripts/cart';
+  import { saveCreation, currentCreation, type Creation } from '../scripts/creation';
+  import { priceCart, euros, CartError } from '../../shared/pricing';
+  import type { SupportId } from '../../shared/catalog';
+
+  document.querySelectorAll<HTMLElement>('.suggestions').forEach((root) => {
+    const design = root.dataset.design!;
+    const generator = root.dataset.generator;
+    const api = root.dataset.api!;
+    const summary = root.querySelector('[data-summary]')!;
+    const nudge = root.querySelector('[data-nudge]')!;
+    const error = root.querySelector<HTMLElement>('[data-error]')!;
+
+    const paint = (c: Creation) => {
+      root.querySelectorAll('[data-runes]').forEach((el) => (el.textContent = c.runes));
+      root.querySelectorAll('[data-label]').forEach((el) => (el.textContent = c.label.toUpperCase()));
+      root.querySelectorAll('.tint').forEach((el) => el.setAttribute('fill', c.bg));
+      root.style.setProperty('--sugg-ink', c.ink);
+      refresh();
+    };
+
+    // Lignes du panier qui portent CETTE création (même design, même texte).
+    const mine = () => {
+      const c = currentCreation();
+      if (!c) return [];
+      return readCart().filter((l) => l.design === design && (l.personalization ?? '') === c.label);
+    };
+
+    function refresh() {
+      const lines = mine();
+      root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => {
+        const added = lines.some((l) => l.support === card.dataset.support);
+        const btn = card.querySelector<HTMLButtonElement>('[data-add]')!;
+        btn.textContent = added ? 'Ajouté ✓' : 'Ajouter';
+        card.style.borderColor = added ? 'var(--ember)' : 'var(--line)';
+      });
+      if (!lines.length) {
+        summary.textContent = 'Aucune pièce choisie pour l’instant';
+        nudge.textContent = 'Astuce : ta création sur un sweat et un mug, c’est -15 % sur les deux.';
+        return;
+      }
+      try {
+        const cart = priceCart(readCart());
+        const pieces = lines.reduce((s, l) => s + l.quantity, 0);
+        summary.textContent = `${pieces} pièce${pieces > 1 ? 's' : ''} avec ta création · panier ${euros(cart.subtotalCents)}`;
+        nudge.textContent = !cart.packCreationActive
+          ? 'Ajoute une 2e pièce : -15 % sur toute ta création.'
+          : cart.missingForFreeShippingCents
+            ? `Pack Création appliqué (-${euros(cart.discountCents)}). Plus que ${euros(cart.missingForFreeShippingCents)} pour la livraison offerte.`
+            : `Pack Création appliqué (-${euros(cart.discountCents)}) et livraison offerte.`;
+      } catch (e) {
+        summary.textContent = e instanceof CartError ? e.message : 'Panier invalide';
+      }
+    }
+
+    root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => {
+      const btn = card.querySelector<HTMLButtonElement>('[data-add]')!;
+      btn.addEventListener('click', async () => {
+        const c = currentCreation();
+        if (!c || !c.label.trim()) { error.hidden = false; error.textContent = 'Crée d’abord ton design plus haut.'; return; }
+        error.hidden = true;
+        btn.disabled = true;
+        const creation = await saveCreation(api);
+        btn.disabled = false;
+        if (!creation && generator !== 'runes') {
+          error.hidden = false;
+          error.textContent = 'Impossible d’enregistrer ta création pour l’instant. Réessaie dans un instant.';
+          return;
+        }
+        const apparel = card.dataset.kind === 'apparel';
+        addToCart({
+          design,
+          support: card.dataset.support as SupportId,
+          color: apparel ? 'Noir' : 'Standard',
+          size: apparel ? card.querySelector<HTMLSelectElement>('[data-size]')!.value : card.dataset.fixedSize!,
+          quantity: 1,
+          personalization: c.label.slice(0, 30),
+          ...(creation ? { creation } : {}),
+        });
+        refresh();
+      });
+    });
+
+    window.addEventListener('creation:update', (e) => paint((e as CustomEvent<Creation>).detail));
+    window.addEventListener('cart:change', refresh);
+    const c = currentCreation();
+    if (c) paint(c);
+  });
+</script>

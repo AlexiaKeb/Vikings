@@ -1,0 +1,96 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Clients" active="/admin/clients">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+    <div style="flex:1 1 300px"><h1>Clients</h1><p class="muted" style="margin:4px 0 0">Calculés à partir des commandes payées. Segments mis à jour à chaque visite.</p></div>
+    <button type="button" class="btn ghost" id="export">Exporter le segment (CSV)</button>
+  </div>
+  <div class="chips" id="segs"></div>
+  <div class="row">
+    <div class="table-wrap" style="flex:3 1 560px">
+      <table><thead><tr><th>Client</th><th>Commandes</th><th>Total dépensé</th><th>Dernière commande</th><th>Segment</th></tr></thead><tbody id="rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table>
+    </div>
+    <aside class="card" style="flex:2 1 320px;display:flex;flex-direction:column;gap:12px" id="detail"><p class="muted" style="margin:0">Choisis un client.</p></aside>
+  </div>
+
+  <script>
+    import { supabase, requireSession, euros, shortDate, el, showError } from '../../scripts/admin';
+
+    type Order = { id: string; created_at: string; status: string; email: string | null; total_cents: number; paid_total_cents: number | null; shipping_address: { name: string; city: string } | null; lines: { label: string; size: string }[] };
+    type Client = { email: string; name: string; city: string; orders: Order[]; spent: number; last: string; seg: string };
+    const SEGS: Record<string, [string, string]> = { vip: ['VIP · 2 commandes et plus', 'amber'], nouveau: ['Nouveau · 30 jours', 'blue'], relance: ['À relancer · 60 jours sans achat', 'red'], actif: ['Actif', 'green'] };
+    let clients: Client[] = [];
+    let seg = 'all';
+    let selected: string | null = null;
+
+    const segmentOf = (c: Omit<Client, 'seg'>) => {
+      const last = Date.parse(c.last);
+      if (c.orders.length >= 2 && last >= Date.now() - 60 * 864e5) return 'vip';
+      if (last < Date.now() - 60 * 864e5) return 'relance';
+      if (c.orders.length === 1 && last >= Date.now() - 30 * 864e5) return 'nouveau';
+      return 'actif';
+    };
+    const shown = () => clients.filter((c) => seg === 'all' || c.seg === seg);
+
+    function render() {
+      document.getElementById('segs')!.replaceChildren(...[['all', 'Tous les clients'], ...Object.entries(SEGS).map(([k, v]) => [k, v[0]])].map(([k, label]) => {
+        const n = clients.filter((c) => k === 'all' || c.seg === k).length;
+        const b = el('button', { type: 'button', className: `chip${k === seg ? ' on' : ''}`, textContent: `${label} · ${n}` });
+        b.addEventListener('click', () => { seg = k; render(); });
+        return b;
+      }));
+      document.getElementById('rows')!.replaceChildren(...shown().map((c) => {
+        const open = el('button', { type: 'button', className: 'linkish', textContent: c.name });
+        open.addEventListener('click', () => { selected = c.email; render(); });
+        return el('tr', { className: c.email === selected ? 'sel' : '' },
+          el('td', {}, open, el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: c.city })),
+          el('td', { textContent: String(c.orders.length) }),
+          el('td', { style: 'font-weight:600', textContent: euros(c.spent) }),
+          el('td', { className: 'muted', textContent: shortDate(c.last) }),
+          el('td', {}, el('span', { className: `pill ${SEGS[c.seg][1]}`, textContent: SEGS[c.seg][0].split(' · ')[0] })));
+      }));
+      const c = clients.find((x) => x.email === selected);
+      if (!c) return;
+      const sizes = c.orders.flatMap((o) => o.lines.map((l) => l.size)).filter((s) => /^[SMLX2-3]+$/.test(s));
+      const usual = sizes.sort((a, b) => sizes.filter((x) => x === b).length - sizes.filter((x) => x === a).length)[0] ?? '—';
+      document.getElementById('detail')!.replaceChildren(
+        el('h2', { style: 'margin:0;font-size:18px', textContent: c.name }),
+        el('span', { className: 'muted', style: 'font-size:13px', textContent: `${c.email} · ${c.city}` }),
+        el('div', { style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center' },
+          ...[[String(c.orders.length), 'commandes'], [euros(c.spent), 'dépensés'], [usual, 'taille habituelle']].map(([v, l]) =>
+            el('div', { style: 'background:#faf9f6;border-radius:10px;padding:10px' }, el('strong', { style: 'font-size:18px', textContent: v }), el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: l })))),
+        el('span', { className: 'muted', style: 'font-size:13px', textContent: 'Historique' }),
+        ...c.orders.map((o) => el('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:8px 0;border-bottom:1px solid #eeebe4' },
+          el('span', { textContent: `${shortDate(o.created_at)} · ${o.lines.map((l) => l.label.split(' · ')[0]).join(', ')}` }), el('strong', { textContent: euros(o.paid_total_cents ?? o.total_cents) }))),
+        el('a', { className: 'btn ghost', href: `mailto:${c.email}`, style: 'text-align:center;text-decoration:none', textContent: 'Écrire au client' }));
+    }
+
+    document.getElementById('export')!.addEventListener('click', () => {
+      const csv = ['email;nom;ville;commandes;total', ...shown().map((c) => [c.email, c.name, c.city, String(c.orders.length), (c.spent / 100).toFixed(2).replace('.', ',')].map((v) => `"${v.replace(/"/g, '""')}"`).join(';'))].join('\n');
+      el('a', { href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })), download: `clients-${seg}.csv` }).click();
+    });
+
+    (async () => {
+      try {
+        await requireSession();
+        const { data, error } = await supabase().from('orders').select('id,created_at,status,email,total_cents,paid_total_cents,shipping_address,lines')
+          .in('status', ['paid', 'paid_manual', 'in_production', 'shipped']).order('created_at', { ascending: false }).limit(5000);
+        if (error) throw error;
+        const map = new Map<string, Omit<Client, 'seg'>>();
+        for (const o of (data ?? []) as Order[]) {
+          if (!o.email) continue;
+          const c = map.get(o.email) ?? { email: o.email, name: o.shipping_address?.name ?? o.email, city: o.shipping_address?.city ?? '', orders: [], spent: 0, last: o.created_at };
+          c.orders.push(o); c.spent += o.paid_total_cents ?? o.total_cents;
+          if (o.created_at > c.last) c.last = o.created_at;
+          map.set(o.email, c);
+        }
+        clients = [...map.values()].map((c) => ({ ...c, seg: segmentOf(c) })).sort((a, b) => b.spent - a.spent);
+        selected = clients[0]?.email ?? null;
+        render();
+      } catch (e) {
+        showError(document.getElementById('detail')!, e);
+      }
+    })();
+  </script>
+</Admin>

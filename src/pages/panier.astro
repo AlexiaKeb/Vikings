@@ -13,7 +13,7 @@ import { BRAND } from '../config';
       <div id="totals" style="margin:20px 0"></div>
       <p class="muted">Délai total estimé : fabrication 2 à 4 jours ouvrés + livraison 2 à 5 jours ouvrés (à ajuster selon les délais réels Gelato).</p>
       <button class="btn full" id="checkout" data-api={BRAND.apiUrl}>Payer en toute sécurité</button>
-      <p id="error" style="color:var(--ember)" hidden></p>
+      <p id="error" style="color:var(--ember-text)" hidden></p>
     </div>
   </section>
 
@@ -57,7 +57,8 @@ import { BRAND } from '../config';
       document.getElementById('shipping-msg')!.textContent = priced.missingForFreeShippingCents
         ? `Plus que ${euros(priced.missingForFreeShippingCents)} pour la livraison offerte.`
         : 'La livraison est offerte.';
-      totalsEl.innerHTML = `<div>Sous-total : <strong>${euros(priced.subtotalCents)}</strong></div>
+      totalsEl.innerHTML = `${priced.discountCents ? `<div style="color:var(--gold)">Pack Création : <strong>-${euros(priced.discountCents)}</strong> (déjà déduit)</div>` : ''}
+        <div>Sous-total : <strong>${euros(priced.subtotalCents)}</strong></div>
         <div>Livraison : <strong>${priced.shippingCents ? euros(priced.shippingCents) : 'offerte'}</strong></div>
         <div style="font-size:1.25rem">Total TTC : <strong>${euros(priced.totalCents)}</strong></div>`;
     }

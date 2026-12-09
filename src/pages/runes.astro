@@ -1,12 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import { BRAND } from '../config';
+import Suggestions from '../components/Suggestions.astro';
 ---
 <Base title="Ton prénom en runes" description="Découvre ton prénom écrit en runes vikings, et télécharge-le en haute définition.">
   <section>
     <div class="wrap product">
       <div>
-        <canvas id="canvas" width="1600" height="2000" style="width:100%;border-radius:10px;border:1px solid var(--sand)"></canvas>
+        <canvas id="canvas" width="1600" height="2000" style="width:100%;border:1px solid var(--line)"></canvas>
       </div>
       <div>
         <h1>Ton prénom en runes</h1>
@@ -37,14 +38,17 @@ import { BRAND } from '../config';
           <p id="dl-msg" class="muted" hidden></p>
         </form>
 
-        <a class="btn ghost full" id="wear" href="/produits/ton-nom-en-runes">Le porter sur un sweat →</a>
+        <a class="btn fjord full" href="#produits">Voir mon prénom sur un sweat, un mug, une toile… ↓</a>
         <p class="muted" style="font-size:0.85rem;margin-top:14px">Transcription phonétique à partir de l’orthographe française : pas de lettre doublée, h muet supprimé.</p>
       </div>
     </div>
   </section>
 
+  <Suggestions design="ton-nom-en-runes" />
+
   <script>
     import { toRunes, type Futhark } from '../../shared/runes';
+    import { publishCreation } from '../scripts/creation';
 
     const STYLES = {
       nuit: { bg: '#1b1a17', ink: '#e4d8c3', accent: '#b5532a' },
@@ -56,7 +60,6 @@ import { BRAND } from '../config';
     const ctx = canvas.getContext('2d')!;
     const nameEl = document.getElementById('name') as HTMLInputElement;
     const runesText = document.getElementById('runes-text')!;
-    const wear = document.getElementById('wear') as HTMLAnchorElement;
     const picked = (n: string) => (document.querySelector<HTMLInputElement>(`[name=${n}]:checked`)!).value;
 
     function fitFont(text: string, family: string, max: number, maxWidth: number) {
@@ -71,7 +74,7 @@ import { BRAND } from '../config';
       const s = STYLES[picked('style') as keyof typeof STYLES];
       const runes = toRunes(name, futhark);
       runesText.textContent = runes;
-      wear.href = `/produits/ton-nom-en-runes?nom=${encodeURIComponent(name)}`;
+      if (nameEl.value.trim()) publishCreation({ generator: 'runes', label: nameEl.value.trim().slice(0, 20), runes, params: { name: nameEl.value.trim(), futhark, style: picked('style') }, bg: s.bg, ink: s.ink });
 
       const { width: W, height: H } = canvas;
       ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);

@@ -13,8 +13,11 @@ const formats = [
   ...design.supports.map((s) => ({ value: `support:${s}`, label: SUPPORTS[s].name, cents: SUPPORTS[s].priceCents, items: [s] })),
   ...packs.map((p) => ({ value: `pack:${p.slug}`, label: p.name, cents: p.priceCents, items: p.items })),
 ];
-const colors = SUPPORTS[design.supports[0]].colors;
-const sizes = SUPPORTS[design.supports[0]].sizes;
+const colors = SUPPORTS.hoodie.colors;
+const supportsInfo = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, { name: s.name, kind: s.kind, sizes: s.sizes }]));
+// Les designs des générateurs (hors runes) se créent d'abord sur leur page : la commande référence la création.
+const GENERATOR_PAGE: Record<string, string> = { bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre' };
+const generatorPage = design.generator ? GENERATOR_PAGE[design.generator] : undefined;
 const productLd = {
   '@context': 'https://schema.org', '@type': 'Product', name: design.name, description: design.story,
   offers: { '@type': 'Offer', priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: 'https://schema.org/InStock' },
@@ -28,7 +31,16 @@ const productLd = {
       <p class="muted" style="font-size:0.85rem">Visuel provisoire : remplacé par les photos portées des échantillons.</p>
     </div>
 
-    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-perso-cents={PERSONALIZATION_CENTS}>
+    {generatorPage ? (
+      <div>
+        <span class="muted">Ligne {line.name} · Personnalisable</span>
+        <h1>{design.name}</h1>
+        <p>{design.story}</p>
+        <p class="muted">Disponible en {design.supports.map((s) => SUPPORTS[s].name.toLowerCase()).join(', ')}.</p>
+        <a class="btn" href={generatorPage}>Créer mon design →</a>
+      </div>
+    ) : (
+    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-perso-cents={PERSONALIZATION_CENTS}>
       <span class="muted">Ligne {line.name}</span>
       <h1>{design.name}</h1>
       <p class="price" id="price">{euros(formats[0].cents)}</p>
@@ -41,21 +53,22 @@ const productLd = {
         ))}
       </div>
 
-      <strong>Couleur</strong>
-      <div class="choices">
-        {colors.map((c, i) => <label><input type="radio" name="color" value={c} checked={i === 0} /><span>{c}</span></label>)}
+      <div id="colors">
+        <strong>Couleur</strong>
+        <div class="choices">
+          {colors.map((c, i) => <label><input type="radio" name="color" value={c} checked={i === 0} /><span>{c}</span></label>)}
+        </div>
       </div>
 
-      <strong>Taille</strong>
-      <div id="sizes"></div>
-      <template id="size-select">
-        <select class="field" style="margin:6px 0">{sizes.map((s) => <option value={s} selected={s === 'L'}>{s}</option>)}</select>
-      </template>
-      <p><a href="/guide-des-tailles" class="muted">Guide des tailles (mesures à plat)</a></p>
+      <div id="size-block">
+        <strong>Taille</strong>
+        <div id="sizes"></div>
+        <p><a href="/guide-des-tailles" class="muted">Guide des tailles (mesures à plat)</a></p>
+      </div>
 
       {design.personalizable && (
         <label style="display:block;margin:14px 0">
-          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(PERSONALIZATION_CENTS)} par pièce, 20 caractères max)</span>
+          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(PERSONALIZATION_CENTS)} par vêtement, 20 caractères max)</span>
           <input class="field" name="personalization" maxlength="20" placeholder="ex. Bjorn" required />
           <span id="rune-preview" style="font-family:'Noto Sans Runic',serif;font-size:1.8rem;display:block;min-height:2.4rem;margin-top:6px"></span>
         </label>
@@ -77,19 +90,25 @@ const productLd = {
       <h2 style="font-size:1.2rem">L’histoire</h2>
       <p>{design.story}</p>
     </form>
+    )}
   </div>
 
   <script>
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
+    import type { SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };
-    const form = document.getElementById('buy') as HTMLFormElement;
+    type SupportInfo = { name: string; kind: 'apparel' | 'object'; sizes: string[] };
+    const form = document.getElementById('buy') as HTMLFormElement | null;
+    if (form) setup(form);
+
+    function setup(form: HTMLFormElement) {
     const formats: Format[] = JSON.parse(form.dataset.formats!);
+    const supports: Record<string, SupportInfo> = JSON.parse(form.dataset.supports!);
     const persoCents = Number(form.dataset.persoCents);
     const sizesBox = document.getElementById('sizes')!;
-    const tpl = document.getElementById('size-select') as HTMLTemplateElement;
     const priceEl = document.getElementById('price')!;
     const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
     const preview = document.getElementById('rune-preview');
@@ -101,19 +120,26 @@ const productLd = {
       const f = current();
       sizesBox.innerHTML = '';
       f.items.forEach((item, i) => {
-        const select = (tpl.content.cloneNode(true) as DocumentFragment).querySelector('select')!;
+        const info = supports[item];
+        const select = document.createElement('select');
+        select.className = 'field';
+        select.style.margin = '6px 0';
         select.setAttribute('aria-label', `Taille ${i + 1}`);
+        info.sizes.forEach((z) => select.add(new Option(z, z, false, z === 'L')));
         if (f.items.length > 1) {
           const label = document.createElement('span');
           label.className = 'muted';
-          label.textContent = `Pièce ${i + 1} (${item === 'hoodie' ? 'sweat à capuche' : item === 'sweat' ? 'sweat' : 't-shirt'})`;
+          label.textContent = `Pièce ${i + 1} (${info.name.toLowerCase()})`;
           sizesBox.append(label);
         }
         sizesBox.append(select);
       });
-      const extra = perso && perso.value.trim() ? persoCents * f.items.length : 0;
+      const apparel = f.items.filter((it) => supports[it].kind === 'apparel').length;
+      document.getElementById('colors')!.hidden = apparel === 0;
+      document.getElementById('size-block')!.hidden = f.items.every((it) => supports[it].sizes.length === 1);
+      const extra = perso && perso.value.trim() ? persoCents * apparel : 0;
       priceEl.textContent = euros(f.cents + extra);
-      const color = (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value;
+      const color = apparel ? (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value : 'Standard';
       mock.className = `mock ${color.replace(/\s+/g, '-')}`;
       if (perso && preview) preview.textContent = toRunes(perso.value, 'recent');
     }
@@ -132,13 +158,14 @@ const productLd = {
       const size = [...sizesBox.querySelectorAll('select')].map((s) => s.value).join(',');
       addToCart({
         design: form.dataset.slug!,
-        ...(kind === 'pack' ? { pack: id } : { support: id as 'tshirt' | 'hoodie' | 'sweat' }),
-        color: (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value,
+        ...(kind === 'pack' ? { pack: id } : { support: id as SupportId }),
+        color: f.items.some((it) => supports[it].kind === 'apparel') ? (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value : 'Standard',
         size,
         quantity: 1,
         ...(perso && perso.value.trim() ? { personalization: perso.value.trim() } : {}),
       });
       document.getElementById('added')!.hidden = false;
     });
+    }
   </script>
 </Base>

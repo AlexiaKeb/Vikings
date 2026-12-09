@@ -1,0 +1,101 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+
+const ANIMALS = [
+  { id: 'loup', label: 'Loup', meaning: 'Loyauté' },
+  { id: 'corbeau', label: 'Corbeau', meaning: 'Sagesse' },
+  { id: 'ours', label: 'Ours', meaning: 'Force' },
+  { id: 'serpent', label: 'Serpent', meaning: 'Ruse' },
+];
+const PALETTES = [
+  { id: 'sang', name: 'Rouge sang et sable', a: '#8e2a1f', b: '#e4d8c3' },
+  { id: 'nuit', name: 'Nuit et or', a: '#1b1a17', b: '#c9a24b' },
+  { id: 'foret', name: 'Forêt et os', a: '#2f3e2c', b: '#f4efe6' },
+  { id: 'fjord', name: 'Fjord et argent', a: '#24425c', b: '#cfd3d6' },
+];
+---
+<Base title="Le bouclier de ton clan" description="Crée le bouclier de ton clan : animal totem, couleurs, motif et nom en runes.">
+  <section>
+    <div class="wrap product" data-palettes={JSON.stringify(PALETTES)} id="shield-app">
+      <div class="panel" style="display:flex;flex-direction:column;align-items:center;gap:18px;padding:32px">
+        <svg viewBox="0 0 200 200" style="width:100%;max-width:440px" role="img" aria-label="Aperçu du bouclier du clan">
+          <defs><clipPath id="field"><circle cx="100" cy="100" r="80" /></clipPath></defs>
+          <circle cx="100" cy="100" r="86" fill="#6b5a3f" />
+          <circle data-a cx="100" cy="100" r="80" />
+          <g id="quarters" clip-path="url(#field)"><path data-b d="M100 100 L100 0 L200 0 L200 100 Z" /><path data-b d="M100 100 L100 200 L0 200 L0 100 Z" /></g>
+          <g id="bands" clip-path="url(#field)"><rect data-b x="44" y="0" width="28" height="200" /><rect data-b x="128" y="0" width="28" height="200" /></g>
+          <circle cx="100" cy="100" r="80" fill="none" stroke="#3b3022" stroke-width="2" />
+          <g fill="#c9a24b"><circle cx="100" cy="17" r="2.6" /><circle cx="183" cy="100" r="2.6" /><circle cx="100" cy="183" r="2.6" /><circle cx="17" cy="100" r="2.6" /><circle cx="159" cy="41" r="2.6" /><circle cx="159" cy="159" r="2.6" /><circle cx="41" cy="159" r="2.6" /><circle cx="41" cy="41" r="2.6" /></g>
+          <circle data-a data-b-stroke cx="100" cy="100" r="50" stroke-width="4" />
+          <g data-animal="loup"><polygon data-b points="100,66 112,76 124,64 124,90 134,106 112,128 100,136 88,128 66,106 76,90 76,64 88,76" /><circle data-a cx="90" cy="96" r="3" /><circle data-a cx="110" cy="96" r="3" /></g>
+          <g data-animal="corbeau"><polygon data-b points="66,118 92,92 118,78 140,72 126,84 134,88 120,96 114,116 96,128 74,128" /><polygon data-b points="140,72 150,74 138,80" /><circle data-a cx="128" cy="80" r="2.2" /></g>
+          <g data-animal="ours"><circle data-b cx="80" cy="80" r="10" /><circle data-b cx="120" cy="80" r="10" /><circle data-b cx="100" cy="104" r="28" /><ellipse data-a cx="100" cy="114" rx="11" ry="8" /><circle data-a cx="90" cy="98" r="3" /><circle data-a cx="110" cy="98" r="3" /></g>
+          <g data-animal="serpent"><path data-b-stroke d="M72 134 C58 108 138 112 128 88 C120 70 86 76 92 64" fill="none" stroke-width="9" stroke-linecap="round" /><circle data-b cx="94" cy="62" r="8" /></g>
+        </svg>
+        <span id="shield-runes" class="runic" style="font-size:40px;color:var(--gold);letter-spacing:4px"></span>
+        <span id="shield-name" style="font-family:'Big Shoulders Display',sans-serif;font-weight:800;font-size:26px;letter-spacing:0.14em;text-transform:uppercase"></span>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div>
+          <span class="badge">GRATUIT</span>
+          <h1 style="margin-top:14px">Le bouclier de ton clan</h1>
+          <p class="muted" style="margin:0">Choisis ton animal totem, tes couleurs et ton motif. Le nom de ton clan s’inscrit en runes sous le bouclier.</p>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:8px;font-weight:700">Nom du clan
+          <input class="field" id="clan" maxlength="16" value="Ulfson" />
+        </label>
+        <div><strong>Animal totem</strong>
+          <div class="choices">
+            {ANIMALS.map((a, i) => <label><input type="radio" name="animal" value={a.id} checked={i === 0} /><span>{a.label} · <span class="muted">{a.meaning}</span></span></label>)}
+          </div>
+        </div>
+        <div><strong>Couleurs</strong>
+          <div class="choices">
+            {PALETTES.map((p, i) => <label><input type="radio" name="palette" value={p.id} checked={i === 0} /><span style="display:inline-flex;align-items:center;gap:8px"><span style={`width:28px;height:18px;background:linear-gradient(90deg,${p.a} 50%,${p.b} 50%);border:1px solid #4a4f54`}></span>{p.name}</span></label>)}
+          </div>
+        </div>
+        <div><strong>Motif</strong>
+          <div class="choices">
+            {[['plein', 'Plein'], ['quartiers', 'Quartiers'], ['bandes', 'Bandes']].map(([id, l], i) => <label><input type="radio" name="pattern" value={id} checked={i === 1} /><span>{l}</span></label>)}
+          </div>
+        </div>
+        <a class="btn fjord full" href="#produits">Voir mon bouclier sur un sweat, une toile, un mug… ↓</a>
+        <p class="muted" style="font-size:13px;margin:0">Tous les emblèmes sont dessinés par nos soins et respectent notre charte : aucun symbole détourné.</p>
+      </div>
+    </div>
+  </section>
+
+  <Suggestions design="bouclier-du-clan" />
+
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation } from '../scripts/creation';
+
+    const app = document.getElementById('shield-app')!;
+    const palettes: { id: string; a: string; b: string }[] = JSON.parse(app.dataset.palettes!);
+    const clanEl = document.getElementById('clan') as HTMLInputElement;
+    const picked = (n: string) => (app.querySelector<HTMLInputElement>(`[name=${n}]:checked`)!).value;
+
+    function render() {
+      const p = palettes.find((x) => x.id === picked('palette'))!;
+      const animal = picked('animal');
+      const pattern = picked('pattern');
+      const clan = clanEl.value.trim();
+      app.querySelectorAll('[data-a]').forEach((el) => el.setAttribute('fill', p.a));
+      app.querySelectorAll('[data-b]').forEach((el) => el.setAttribute('fill', p.b));
+      app.querySelectorAll('[data-b-stroke]').forEach((el) => el.setAttribute('stroke', p.b));
+      app.querySelectorAll<SVGGElement>('[data-animal]').forEach((g) => (g.style.display = g.dataset.animal === animal ? '' : 'none'));
+      (document.getElementById('quarters') as unknown as SVGGElement).style.display = pattern === 'quartiers' ? '' : 'none';
+      (document.getElementById('bands') as unknown as SVGGElement).style.display = pattern === 'bandes' ? '' : 'none';
+      const runes = toRunes(clan, 'recent') || 'ᚴᛚᛅᚾ';
+      document.getElementById('shield-runes')!.textContent = runes;
+      document.getElementById('shield-name')!.textContent = `Clan ${clan || '…'}`;
+      if (clan) publishCreation({ generator: 'bouclier', label: `Clan ${clan}`.slice(0, 30), runes, params: { clan, animal, palette: p.id, pattern }, bg: p.a, ink: p.b });
+    }
+    app.addEventListener('input', render);
+    app.addEventListener('change', render);
+    render();
+  </script>
+</Base>

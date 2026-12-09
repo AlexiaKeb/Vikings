@@ -10,6 +10,7 @@ create table orders (
   created_at timestamptz not null default now(),
   status order_status not null default 'pending',
   stripe_session_id text unique,
+  payment_intent text,
   gelato_order_id text,
   email text,
   shipping_address jsonb,
@@ -30,6 +31,21 @@ create table waitlist (
   created_at timestamptz not null default now()
 );
 
+-- Créations des générateurs (prénom en runes, bouclier, nom viking, arbre).
+-- Les réglages (params) servent à produire le fichier d'impression ; les créations sans achat sont relancées.
+create table creations (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  generator text not null check (generator in ('runes', 'bouclier', 'nom-viking', 'arbre')),
+  params jsonb not null default '{}',
+  label text,
+  runes text,
+  email text,
+  bought boolean not null default false,
+  order_id uuid references orders (id)
+);
+create index creations_followup_idx on creations (bought, created_at desc);
+
 -- Lot 2 : avis clients (photos dans R2), modérés depuis le back-office.
 create table reviews (
   id uuid primary key default gen_random_uuid(),
@@ -41,6 +57,14 @@ create table reviews (
   photo_url text,
   first_name text,
   approved boolean not null default false
+);
+
+-- Coûts de production par support (écran Produits et marges du back-office)
+create table product_costs (
+  support_id text primary key,
+  cost_cents int not null,
+  shipping_cents int not null default 0,
+  updated_at timestamptz not null default now()
 );
 
 -- Lot 2 : cartes cadeaux
@@ -57,13 +81,18 @@ create table admins (user_id uuid primary key references auth.users (id));
 
 alter table orders enable row level security;
 alter table waitlist enable row level security;
+alter table creations enable row level security;
 alter table reviews enable row level security;
 alter table gift_cards enable row level security;
 alter table admins enable row level security;
+alter table product_costs enable row level security;
 
 -- Le back-office (connexion Supabase Auth) lit les commandes et modère les avis.
 create policy "admin lit les commandes" on orders for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+create policy "admin lit les créations" on creations for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
 create policy "admin lit la liste" on waitlist for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+create policy "admin gère les coûts" on product_costs for all using (exists (select 1 from admins a where a.user_id = auth.uid())) with check (exists (select 1 from admins a where a.user_id = auth.uid()));
+create policy "admin lit son rôle" on admins for select using (user_id = auth.uid());
 create policy "admin gère les avis" on reviews for all using (exists (select 1 from admins a where a.user_id = auth.uid()));
 -- Les avis approuvés sont publics (affichés sur les fiches produit).
 create policy "avis approuvés publics" on reviews for select using (approved);

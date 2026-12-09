@@ -11,8 +11,11 @@ npm test          # tests des runes et des prix
 npm run dev       # site sur http://localhost:4321
 ```
 
-Pages : accueil, collections, fiches produit, panier, `/runes` (générateur), `/liste-attente`,
-pages légales (à rédiger).
+Pages publiques : accueil, collections, fiches produit, panier, générateurs (`/runes`, `/bouclier`,
+`/nom-viking`, `/arbre`) avec le bloc de suggestions et le Pack Création, `/liste-attente`, pages légales (à rédiger).
+
+Back-office : `/admin` (tableau de bord), `/admin/commandes`, `/admin/produits` (marges),
+`/admin/creations`, `/admin/clients`, `/admin/reductions`. Connexion par lien email (`/admin/connexion`).
 
 ## Brancher les services (une fois)
 
@@ -24,8 +27,12 @@ pages légales (à rédiger).
 3. **Gelato** : créer une clé API. Renseigner les vrais `productUid` dans `shared/catalog.ts`
    (fonction `gelatoUid`). Déclarer le webhook `https://<worker>/api/webhooks/gelato?token=<jeton>`.
    Vérifier le format exact des notifications d'expédition dans la documentation Gelato.
-4. **Fichiers d'impression** : un PNG par design et par couleur, dans un bucket Cloudflare R2 public,
-   au chemin `<design>/<couleur>.png` (ex. `le-drakkar/noir.png`).
+4. **Fichiers d'impression** (bucket Cloudflare R2 public) :
+   - designs du catalogue : `<design>/<couleur>.png` (ex. `le-drakkar/noir.png`) ;
+   - créations des générateurs : `creations/<id>.png` ;
+   - prénoms saisis sur la fiche produit : `perso/<commande>-<ligne>.png`.
+   Les commandes personnalisées attendent dans le back-office (« À préparer ») : dépose le fichier au chemin
+   indiqué, puis clique « Envoyer en production ».
 5. **Brevo** : créer la liste « Clan », la clé API, et valider l'adresse d'envoi.
 6. **Meta** : identifiant du pixel et jeton de l'API de conversion (Gestionnaire d'événements).
 
@@ -45,10 +52,20 @@ npx wrangler secret put SUPABASE_SERVICE_KEY
 npx wrangler deploy
 ```
 
+## Ouvrir le back-office (une fois)
+
+1. Supabase › Authentication › Users : créer ton utilisateur avec ton email.
+2. Éditeur SQL : `insert into admins (user_id) select id from auth.users where email = 'TON_EMAIL';`
+3. Supabase › Authentication › URL Configuration : ajouter `https://<ton-domaine>/admin` aux URL de redirection.
+4. Va sur `/admin/connexion`, entre ton email, clique le lien reçu.
+
+Sans ligne dans la table `admins`, personne ne lit les commandes, même connecté (règles RLS + vérification côté Worker).
+
 ## Déployer le site
 
 Cloudflare Pages → connecter le dépôt → commande `npm run build`, dossier `dist`.
-Variable d'environnement : `PUBLIC_API_URL` = URL du Worker.
+Variables d'environnement : `PUBLIC_API_URL` (URL du Worker), `PUBLIC_SUPABASE_URL` et
+`PUBLIC_SUPABASE_ANON_KEY` (clé publique « anon », jamais la clé service), `PUBLIC_META_PIXEL_ID`.
 
 ## Avant la mise en ligne
 

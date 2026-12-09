@@ -32,6 +32,16 @@ const c2 = priceCart([{ design: 'le-drakkar', pack: 'kit-du-clan', color: 'Noir'
 eq('Kit du Clan : 94,90 €, port offert', [c2.subtotalCents, c2.shippingCents], [9490, 0]);
 const c3 = priceCart([{ design: 'ton-nom-en-runes', support: 'hoodie', color: 'Sable', size: 'XL', quantity: 1, personalization: 'Bjorn' }]);
 eq('Sweat personnalisé : 69,90 + 5 €', c3.subtotalCents, 7490);
+const mugRunes = { design: 'ton-nom-en-runes', support: 'mug' as const, color: 'Standard', size: 'Unique', quantity: 1, personalization: 'Bjorn' };
+eq('Objet personnalisé : pas de supplément', priceCart([mugRunes]).subtotalCents, 2490);
+const hoodieRunes = { design: 'ton-nom-en-runes', support: 'hoodie' as const, color: 'Noir', size: 'L', quantity: 1, personalization: 'Bjorn' };
+const pc = priceCart([hoodieRunes, mugRunes]);
+eq('Pack Création : -15 % sur sweat + mug du même prénom', [pc.packCreationActive, pc.subtotalCents, pc.discountCents], [true, 6367 + 2117, 7490 + 2490 - 6367 - 2117]);
+eq('Pack Création : pas de remise entre deux prénoms différents', priceCart([hoodieRunes, { ...mugRunes, personalization: 'Leif' }]).discountCents, 0);
+eq('Pack Création : 2 sweats identiques', priceCart([{ ...hoodieRunes, quantity: 2 }]).subtotalCents, 6367 * 2);
+throws('Bouclier sans création enregistrée refusé', () => priceCart([{ design: 'bouclier-du-clan', support: 'canvas', color: 'Standard', size: '30×40', quantity: 1 }]));
+eq('Bouclier avec création', priceCart([{ design: 'bouclier-du-clan', support: 'canvas', color: 'Standard', size: '30×40', quantity: 1, creation: '0b7c5a7e-1d2f-4c3b-9a8e-123456789abc', personalization: 'Clan Ulfson' }]).subtotalCents, 5990);
+throws('Identifiant de création invalide refusé', () => priceCart([{ ...hoodieRunes, creation: 'abc' }]));
 throws('Design inconnu refusé', () => priceCart([{ ...tee, design: 'pirate' }]));
 throws('Taille inconnue refusée', () => priceCart([{ ...tee, size: 'XXXXL' }]));
 throws('Personnalisation sur un design non personnalisable refusée', () => priceCart([{ ...tee, personalization: 'Leif' }]));

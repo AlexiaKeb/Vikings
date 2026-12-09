@@ -3,10 +3,12 @@
 //   POST /api/webhooks/stripe   paiement confirmé (signature vérifiée) → Gelato → Meta → Brevo
 //   POST /api/webhooks/gelato   expédition → email de suivi
 //   POST /api/waitlist          liste d'attente et générateur de runes → Supabase + Brevo
+//   POST /api/creations         enregistre une création des générateurs → son identifiant
 import type { Env } from './env';
 import { priceCart, CartError, type CartLine, type PricedLine } from '../../shared/pricing';
 import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
+import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 
 const json = (data: unknown, status = 200, origin = '*') =>
   new Response(JSON.stringify(data), {
@@ -25,23 +27,25 @@ export default {
       return new Response(null, {
         headers: {
           'access-control-allow-origin': origin,
-          'access-control-allow-methods': 'POST, OPTIONS',
-          'access-control-allow-headers': 'content-type',
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-headers': 'content-type, authorization',
         },
       });
     }
-    if (request.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405, origin);
-
     try {
+      if (url.pathname.startsWith('/api/admin/')) return await admin(request, env, url, origin);
+      if (request.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405, origin);
       switch (url.pathname) {
         case '/api/checkout': return await checkout(request, env, origin);
         case '/api/webhooks/stripe': return await stripeWebhook(request, env, ctx);
         case '/api/webhooks/gelato': return await gelatoWebhook(request, env, url);
         case '/api/waitlist': return await waitlist(request, env, origin);
+        case '/api/creations': return await saveCreation(request, env, origin);
         default: return json({ error: 'Introuvable' }, 404, origin);
       }
     } catch (e) {
       if (e instanceof CartError) return json({ error: e.message }, 400, origin);
+      if (e instanceof AdminError) return json({ error: e.message }, e.status, origin);
       console.error(e);
       return json({ error: 'Erreur serveur, réessaie dans un instant.' }, 500, origin);
     }
@@ -52,6 +56,12 @@ async function checkout(request: Request, env: Env, origin: string) {
   const body = (await request.json()) as { lines?: CartLine[] };
   // Prix recalculés à partir du catalogue : le navigateur n'envoie aucun prix.
   const cart = priceCart(body.lines ?? []);
+  // Chaque création citée doit exister (elle porte les réglages du fichier d'impression).
+  const ids = [...new Set(cart.lines.map((l) => l.creation).filter((x): x is string => Boolean(x)))];
+  if (ids.length) {
+    const found = await db<{ id: string }[]>(env, `creations?id=in.(${ids.join(',')})&select=id`);
+    if (found.length !== ids.length) throw new CartError('Une création de ton panier est introuvable. Recrée-la, puis réessaie.');
+  }
   const [order] = await db<{ id: string }[]>(env, 'orders', {
     method: 'POST',
     body: JSON.stringify({ status: 'pending', lines: cart.lines, subtotal_cents: cart.subtotalCents, shipping_cents: cart.shippingCents, total_cents: cart.totalCents }),
@@ -64,6 +74,7 @@ async function checkout(request: Request, env: Env, origin: string) {
 interface StripeSession {
   id: string;
   amount_total: number;
+  payment_intent?: string | null;
   metadata: { order_id?: string };
   customer_details?: { email: string; name: string; phone?: string | null };
   shipping_details?: { name: string; address: StripeAddress };
@@ -97,14 +108,18 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   };
 
   // Lot 1 : les pièces personnalisées partent en traitement manuel (fichier d'impression à générer).
-  const personalized = order.lines.some((l) => l.personalization);
+  const personalized = order.lines.some((l) => l.personalization || l.creation);
   await db(env, `orders?id=eq.${orderId}`, {
     method: 'PATCH',
-    body: JSON.stringify({ status: personalized ? 'paid_manual' : 'paid', email: address.email, shipping_address: address, paid_total_cents: session.amount_total }),
+    body: JSON.stringify({ status: personalized ? 'paid_manual' : 'paid', email: address.email, shipping_address: address, paid_total_cents: session.amount_total, payment_intent: session.payment_intent ?? null }),
   });
 
   ctx.waitUntil((async () => {
+    const creationIds = [...new Set(order.lines.map((l) => l.creation).filter(Boolean))];
     const tasks: Promise<unknown>[] = [
+      creationIds.length
+        ? db(env, `creations?id=in.(${creationIds.join(',')})`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ bought: true, order_id: orderId }) })
+        : Promise.resolve(),
       sendMetaPurchase(env, session.id, session.amount_total, address),
       addContact(env, address.email, address.name.split(' ')[0], 'achat'),
     ];
@@ -153,4 +168,38 @@ async function waitlist(request: Request, env: Env, origin: string) {
   });
   await addContact(env, email, firstName, source);
   return json({ ok: true }, 200, origin);
+}
+
+const GENERATORS = ['runes', 'bouclier', 'nom-viking', 'arbre'];
+
+async function saveCreation(request: Request, env: Env, origin: string) {
+  const body = (await request.json()) as { generator?: string; params?: unknown; label?: string; runes?: string; email?: string };
+  if (!GENERATORS.includes(String(body.generator))) return json({ error: 'Générateur inconnu' }, 400, origin);
+  const params = JSON.stringify(body.params ?? {});
+  if (params.length > 4000) return json({ error: 'Création trop volumineuse' }, 400, origin);
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const [row] = await db<{ id: string }[]>(env, 'creations', {
+    method: 'POST',
+    body: JSON.stringify({
+      generator: body.generator,
+      params: JSON.parse(params),
+      label: String(body.label ?? '').slice(0, 30),
+      runes: String(body.runes ?? '').slice(0, 60),
+      email: EMAIL_RE.test(email) ? email : null,
+    }),
+  });
+  return json({ id: row.id }, 200, origin);
+}
+
+async function admin(request: Request, env: Env, url: URL, origin: string) {
+  await requireAdmin(request, env);
+  const path = url.pathname.replace('/api/admin', '');
+  const body = request.method === 'POST' ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+  let m: RegExpMatchArray | null;
+  if (request.method === 'POST' && (m = path.match(/^\/orders\/([^/]+)\/produce$/))) return json(await produceOrder(env, m[1]), 200, origin);
+  if (request.method === 'POST' && (m = path.match(/^\/orders\/([^/]+)\/refund$/))) return json(await refundOrder(env, m[1]), 200, origin);
+  if (request.method === 'GET' && path === '/promo-codes') return json(await listPromoCodes(env), 200, origin);
+  if (request.method === 'POST' && path === '/promo-codes') return json(await createPromoCode(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
+  return json({ error: 'Introuvable' }, 404, origin);
 }

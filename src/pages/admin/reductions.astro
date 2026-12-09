@@ -1,0 +1,90 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Réductions" active="/admin/reductions">
+  <div><h1>Réductions et codes promo</h1><p class="muted" style="margin:4px 0 0">Règle du plan : jamais plus de 20 % de remise. Au-delà, la marge disparaît.</p></div>
+  <div class="row">
+    <div style="flex:3 1 560px;display:flex;flex-direction:column;gap:16px">
+      <section class="card">
+        <h2>Réductions automatiques</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px">
+          <div><strong>Pack Création</strong> · <span class="muted">-15 % dès 2 pièces avec la même création personnalisée</span> <span class="pill green">Active</span></div>
+          <div><strong>Livraison offerte</strong> · <span class="muted">dès 69 € de panier</span> <span class="pill green">Active</span></div>
+          <div><strong>Kit du Clan</strong> · <span class="muted">sweat + t-shirt à 94,90 €</span> <span class="pill green">Active</span></div>
+        </div>
+        <p class="muted" style="margin:10px 0 0;font-size:12px">Ces règles sont fixées dans le catalogue du site (shared/catalog.ts et shared/pricing.ts), recalculées par le serveur à chaque paiement.</p>
+      </section>
+      <div class="table-wrap">
+        <div style="padding:16px 20px 6px"><h2 style="margin:0">Codes promo</h2></div>
+        <table><thead><tr><th>Code</th><th>Remise</th><th>Utilisations</th><th>Fin</th><th>Statut</th></tr></thead><tbody id="codes"><tr><td colspan="5">Chargement…</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <form class="card" style="flex:2 1 320px;display:flex;flex-direction:column;gap:12px" id="create">
+      <h2 style="margin:0">Créer un code promo</h2>
+      <label class="f">Code<input class="f" id="code" required maxlength="30" style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace" placeholder="YULE2026" /></label>
+      <label class="f">Type de remise
+        <select class="f" id="type"><option value="pct">Pourcentage</option><option value="eur">Montant fixe (€)</option></select>
+      </label>
+      <label class="f">Valeur<input class="f" id="value" required inputmode="decimal" value="10" /></label>
+      <p class="alert red" id="guard" hidden>Plus de 20 % : la marge disparaît sur la plupart des produits. Propose plutôt la livraison offerte ou un cadeau.</p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <label class="f">Utilisations max<input class="f" id="max" inputmode="numeric" value="100" /></label>
+        <label class="f">Date de fin<input class="f" id="end" type="date" /></label>
+      </div>
+      <button class="btn" id="submit">Créer le code</button>
+      <p class="alert" id="msg" hidden></p>
+      <span class="muted" style="font-size:12px">Le code est créé dans Stripe : il fonctionne directement sur la page de paiement.</span>
+    </form>
+  </div>
+
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../scripts/admin';
+
+    type Promo = { code: string; value: string; used: number; max: number | null; endsAt: string | null; active: boolean };
+    const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+
+    function guard() {
+      const v = parseFloat(val('value').replace(',', '.')) || 0;
+      const tooHigh = val('type') === 'pct' && v > 20;
+      document.getElementById('guard')!.hidden = !tooHigh;
+      (document.getElementById('submit') as HTMLButtonElement).disabled = tooHigh;
+    }
+    ['value', 'type'].forEach((id) => document.getElementById(id)!.addEventListener('input', guard));
+
+    async function load() {
+      try {
+        const codes = await adminApi<Promo[]>('/promo-codes');
+        document.getElementById('codes')!.replaceChildren(...(codes.length ? codes.map((c) => el('tr', {},
+          el('td', { style: 'font-weight:700;font-family:ui-monospace,Menlo,monospace', textContent: c.code }),
+          el('td', { textContent: c.value }),
+          el('td', { textContent: `${c.used} / ${c.max ?? '∞'}` }),
+          el('td', { className: 'muted', textContent: c.endsAt ? new Date(c.endsAt).toLocaleDateString('fr-FR') : '—' }),
+          el('td', {}, el('span', { className: `pill ${c.active ? 'green' : 'grey'}`, textContent: c.active ? 'Actif' : 'Inactif' }))))
+          : [el('tr', {}, el('td', { colSpan: 5, className: 'muted', textContent: 'Aucun code pour l’instant.' }))]));
+      } catch (e) {
+        showError(document.getElementById('codes')!, e);
+      }
+    }
+
+    document.getElementById('create')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('msg')!;
+      try {
+        const r = await adminApi<{ code: string }>('/promo-codes', {
+          code: val('code'), type: val('type'), value: parseFloat(val('value').replace(',', '.')),
+          max: parseInt(val('max'), 10) || undefined, endsAt: val('end') || undefined,
+        });
+        msg.hidden = false; msg.className = 'alert green'; msg.textContent = `Code ${r.code} créé.`;
+        load();
+      } catch (err) {
+        msg.hidden = false; msg.className = 'alert red'; msg.textContent = err instanceof Error ? err.message : 'Échec';
+      }
+    });
+
+    (async () => {
+      try { await requireSession(); guard(); load(); }
+      catch (e) { showError(document.getElementById('codes')!, e); }
+    })();
+  </script>
+</Admin>

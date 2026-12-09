@@ -1,0 +1,79 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+const KIDS = ['Léa', 'Hugo', 'Emma', '', '', ''];
+---
+<Base title="L’arbre de ton clan" description="Toute ta famille en runes, réunie sous l’arbre du monde : en toile, en affiche ou sur un mug.">
+  <section>
+    <div class="wrap product" id="tree-app">
+      <div style="background:var(--fjord);padding:22px">
+        <div style="border:2px solid var(--gold);padding:28px 20px 32px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center">
+          <svg width="150" height="110" viewBox="0 0 150 110" aria-hidden="true"><path d="M75 108 V52 M75 70 L46 44 M75 62 L104 36 M75 82 L110 64 M75 86 L40 66 M46 44 L30 30 M104 36 L120 20 M46 44 L50 22 M104 36 L98 14 M75 108 L60 110 M75 108 L90 110" fill="none" stroke="#c9a24b" stroke-width="3" stroke-linecap="round" /></svg>
+          <span id="t-runes" class="runic" style="font-size:30px;color:var(--gold);letter-spacing:3px"></span>
+          <span id="t-name" style="font-family:'Big Shoulders Display',sans-serif;font-weight:800;font-size:36px;letter-spacing:0.12em;text-transform:uppercase"></span>
+          <span id="t-year" style="font-size:13px;letter-spacing:0.2em;color:#e4d8c3"></span>
+          <div id="t-parents" style="display:flex;flex-wrap:wrap;justify-content:center;gap:14px"></div>
+          <div style="width:70%;height:2px;background:var(--gold)"></div>
+          <div id="t-kids" style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <span class="badge" style="background:var(--ember);color:var(--night)">IDÉE CADEAU</span>
+          <h1 style="margin-top:14px">L’arbre de ton clan</h1>
+          <p class="muted" style="margin:0">Toute ta famille, en runes et en lettres, réunie sous l’arbre du monde. Le cadeau parfait pour des parents ou des grands-parents.</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Nom de famille<input class="field" id="family" maxlength="18" value="Martin" /></label>
+          <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Année de fondation<input class="field" id="year" maxlength="4" inputmode="numeric" value="1998" /></label>
+          <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Parent 1<input class="field" id="p1" maxlength="16" value="Claire" /></label>
+          <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Parent 2<input class="field" id="p2" maxlength="16" value="Thomas" /></label>
+        </div>
+        <fieldset style="border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <legend style="font-weight:700;margin-bottom:8px">Enfants et petits-enfants (jusqu’à 6)</legend>
+          {KIDS.map((k, i) => <input class="field kid" maxlength="16" value={k} placeholder={`Prénom ${i + 1}`} aria-label={`Prénom ${i + 1}`} />)}
+        </fieldset>
+        <a class="btn fjord full" href="#produits">Voir mon arbre sur toile, en affiche, sur un mug… ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <Suggestions design="arbre-du-clan" />
+
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation } from '../scripts/creation';
+
+    const app = document.getElementById('tree-app')!;
+    const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+    const chip = (name: string, big: boolean) => {
+      const d = document.createElement('div');
+      d.style.cssText = big ? 'border:1.5px solid #c9a24b;padding:10px 16px;min-width:130px' : 'background:#141f24;padding:8px 12px;min-width:96px';
+      const r = document.createElement('div');
+      r.className = 'runic';
+      r.style.cssText = `font-size:${big ? 20 : 17}px;color:#c9a24b`;
+      r.textContent = toRunes(name, 'recent');
+      const n = document.createElement('div');
+      n.style.cssText = `font-size:${big ? 15 : 13}px;font-weight:600`;
+      n.textContent = name;
+      d.append(r, n);
+      return d;
+    };
+
+    function render() {
+      const family = val('family'), year = val('year').replace(/\D/g, '');
+      const parents = [val('p1'), val('p2')].filter(Boolean);
+      const kids = [...app.querySelectorAll<HTMLInputElement>('.kid')].map((i) => i.value.trim()).filter(Boolean);
+      const runes = toRunes(family, 'recent') || 'ᚴᛚᛅᚾ';
+      document.getElementById('t-runes')!.textContent = runes;
+      document.getElementById('t-name')!.textContent = `Clan ${family || '…'}`;
+      document.getElementById('t-year')!.textContent = year ? `FONDÉ EN ${year}` : '';
+      document.getElementById('t-parents')!.replaceChildren(...parents.map((p) => chip(p, true)));
+      document.getElementById('t-kids')!.replaceChildren(...kids.map((k) => chip(k, false)));
+      if (family) publishCreation({ generator: 'arbre', label: `Clan ${family}`.slice(0, 30), runes, params: { family, year, parents, kids }, bg: '#1c2a30', ink: '#c9a24b' });
+    }
+    app.addEventListener('input', render);
+    render();
+  </script>
+</Base>

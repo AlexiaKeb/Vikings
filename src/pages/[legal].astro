@@ -18,7 +18,7 @@ const { page } = Astro.props as { page: { title: string; notes: readonly string[
   <section>
     <div class="wrap" style="max-width:760px">
       <h1>{page.title}</h1>
-      <p style="background:#fff3cd;padding:12px;border-radius:8px">Page provisoire : texte à rédiger et à faire valider avant la mise en ligne.</p>
+      <p class="panel" style="border-color:var(--gold)">Page provisoire : texte à rédiger et à faire valider avant la mise en ligne.</p>
       <ul>{page.notes.map((n) => <li>{n}</li>)}</ul>
     </div>
   </section>

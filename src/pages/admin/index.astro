@@ -1,0 +1,113 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Tableau de bord" active="/admin">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+    <div style="flex:1 1 300px"><h1>Tableau de bord</h1><p class="muted" style="margin:4px 0 0">Ventes payées, hors commandes en cours de paiement.</p></div>
+    <div class="chips" id="periods">
+      <button type="button" class="chip" data-days="1">Aujourd’hui</button>
+      <button type="button" class="chip" data-days="7">7 jours</button>
+      <button type="button" class="chip on" data-days="30">30 jours</button>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"><div class="card">Chargement…</div></div>
+  <div class="row">
+    <section class="card" style="flex:2 1 520px">
+      <h2>Chiffre d’affaires par jour (30 jours)</h2>
+      <div class="bars" id="bars"></div>
+    </section>
+    <section class="card" style="flex:1 1 300px" id="todo"><h2>À traiter</h2></section>
+  </div>
+  <div class="row">
+    <section class="card" style="flex:1 1 380px" id="goals"><h2>Objectifs du plan</h2></section>
+    <section class="card" style="flex:1 1 380px" id="best"><h2>Meilleures ventes (30 jours)</h2></section>
+  </div>
+
+  <script>
+    import { supabase, requireSession, euros, el, showError } from '../../scripts/admin';
+
+    type Order = { created_at: string; status: string; total_cents: number; paid_total_cents: number | null; email: string | null; lines: { label: string; design: string; quantity: number; totalCents: number }[] };
+    const PAID = ['paid', 'paid_manual', 'in_production', 'shipped'];
+    let orders: Order[] = [];
+    let days = 30;
+
+    const amount = (o: Order) => o.paid_total_cents ?? o.total_cents;
+    const since = (d: number) => Date.now() - d * 864e5;
+
+    function render(creationsToFollow: number) {
+      const inPeriod = orders.filter((o) => PAID.includes(o.status) && Date.parse(o.created_at) >= since(days));
+      const prev = orders.filter((o) => PAID.includes(o.status) && Date.parse(o.created_at) < since(days) && Date.parse(o.created_at) >= since(days * 2));
+      const ca = inPeriod.reduce((s, o) => s + amount(o), 0);
+      const caPrev = prev.reduce((s, o) => s + amount(o), 0);
+      const aov = inPeriod.length ? Math.round(ca / inPeriod.length) : 0;
+      const delta = caPrev ? `${ca >= caPrev ? '+' : ''}${Math.round(((ca - caPrev) / caPrev) * 100)} % vs période précédente` : 'Pas de période précédente';
+      const kpi = (label: string, value: string, sub = '') => el('div', { className: 'card kpi' }, el('span', { className: 'muted', textContent: label }), el('strong', { textContent: value }), el('span', { className: 'muted', style: 'font-size:12px', textContent: sub }));
+      document.getElementById('kpis')!.replaceChildren(
+        kpi('Chiffre d’affaires', euros(ca), delta),
+        kpi('Commandes', String(inPeriod.length)),
+        kpi('Panier moyen', euros(aov), 'Cible du plan : 75 €'),
+        kpi('Remboursements', String(orders.filter((o) => o.status === 'refunded' && Date.parse(o.created_at) >= since(days)).length)),
+        kpi('Dépenses pub', 'À connecter', 'MER = CA / dépenses Meta'),
+      );
+
+      // Barres : 30 derniers jours
+      const perDay = Array.from({ length: 30 }, (_, i) => {
+        const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (29 - i));
+        const end = start.getTime() + 864e5;
+        return orders.filter((o) => PAID.includes(o.status) && Date.parse(o.created_at) >= start.getTime() && Date.parse(o.created_at) < end).reduce((s, o) => s + amount(o), 0);
+      });
+      const max = Math.max(1, ...perDay);
+      document.getElementById('bars')!.replaceChildren(...perDay.map((v) => el('div', { title: euros(v), style: `height:${Math.max(1, Math.round((v / max) * 100))}%;${v === max && v > 0 ? 'background:#d4722e' : ''}` })));
+
+      const manual = orders.filter((o) => o.status === 'paid_manual').length;
+      const todo = document.getElementById('todo')!;
+      todo.replaceChildren(el('h2', { textContent: 'À traiter' }),
+        el('a', { href: '/admin/commandes?statut=paid_manual', className: 'alert amber', style: 'display:block;text-decoration:none;margin-bottom:8px', textContent: `${manual} commande${manual > 1 ? 's' : ''} personnalisée${manual > 1 ? 's' : ''} à préparer` }),
+        el('a', { href: '/admin/creations', className: 'alert', style: 'display:block;text-decoration:none;background:#e3ecf8;color:#1d4f8c', textContent: `${creationsToFollow} création${creationsToFollow > 1 ? 's' : ''} sans achat à relancer` }));
+
+      // Taux de rachat : clients avec 2 commandes et plus, sur tout l'historique chargé
+      const byEmail = new Map<string, number>();
+      orders.filter((o) => PAID.includes(o.status) && o.email).forEach((o) => byEmail.set(o.email!, (byEmail.get(o.email!) ?? 0) + 1));
+      const repeat = byEmail.size ? Math.round(([...byEmail.values()].filter((n) => n >= 2).length / byEmail.size) * 100) : 0;
+      const goal = (label: string, value: string, target: string, pct: number) => el('div', { style: 'margin-bottom:14px' },
+        el('div', { style: 'display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px' }, el('span', { textContent: label }), el('strong', { textContent: `${value} / cible ${target}` })),
+        el('div', { style: 'height:8px;background:#ebe8e1;border-radius:99px;overflow:hidden' }, el('div', { style: `height:100%;width:${Math.min(100, pct)}%;background:${pct >= 100 ? '#1f7a4a' : '#b8720a'}` })));
+      document.getElementById('goals')!.replaceChildren(el('h2', { textContent: 'Objectifs du plan' }),
+        goal('Panier moyen', euros(aov), '75 €', (aov / 7500) * 100),
+        goal('Taux de rachat', `${repeat} %`, '15 %', (repeat / 15) * 100));
+
+      const best = new Map<string, { units: number; cents: number }>();
+      orders.filter((o) => PAID.includes(o.status) && Date.parse(o.created_at) >= since(30)).forEach((o) => o.lines.forEach((l) => {
+        const key = l.label.split(' · ')[0];
+        const b = best.get(key) ?? { units: 0, cents: 0 };
+        b.units += l.quantity; b.cents += l.totalCents; best.set(key, b);
+      }));
+      const rows = [...best.entries()].sort((a, b) => b[1].cents - a[1].cents).slice(0, 6);
+      document.getElementById('best')!.replaceChildren(el('h2', { textContent: 'Meilleures ventes (30 jours)' }),
+        rows.length ? el('table', {}, ...rows.map(([name, b]) => el('tr', {}, el('td', { textContent: name }), el('td', { textContent: `${b.units} ventes` }), el('td', { textContent: euros(b.cents) }))))
+          : el('p', { className: 'muted', textContent: 'Aucune vente sur la période.' }));
+    }
+
+    (async () => {
+      try {
+        await requireSession();
+        const from = new Date(Date.now() - 365 * 864e5).toISOString();
+        const [o, c] = await Promise.all([
+          supabase().from('orders').select('created_at,status,total_cents,paid_total_cents,email,lines').gte('created_at', from).neq('status', 'pending').order('created_at', { ascending: false }).limit(5000),
+          supabase().from('creations').select('id', { count: 'exact', head: true }).eq('bought', false).not('email', 'is', null).lte('created_at', new Date(Date.now() - 2 * 864e5).toISOString()),
+        ]);
+        if (o.error) throw o.error;
+        orders = (o.data ?? []) as Order[];
+        const follow = c.count ?? 0;
+        render(follow);
+        document.querySelectorAll<HTMLButtonElement>('#periods .chip').forEach((b) => b.addEventListener('click', () => {
+          days = Number(b.dataset.days);
+          document.querySelectorAll('#periods .chip').forEach((x) => x.classList.toggle('on', x === b));
+          render(follow);
+        }));
+      } catch (e) {
+        showError(document.getElementById('kpis')!, e);
+      }
+    })();
+  </script>
+</Admin>

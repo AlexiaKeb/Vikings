@@ -13,7 +13,7 @@ function form(obj: Record<string, unknown>, prefix = '', out = new URLSearchPara
   return out;
 }
 
-async function stripe<T>(env: Env, path: string, body?: Record<string, unknown>): Promise<T> {
+export async function stripeRequest<T = unknown>(env: Env, path: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded' },
@@ -25,7 +25,7 @@ async function stripe<T>(env: Env, path: string, body?: Record<string, unknown>)
 }
 
 export function createCheckoutSession(env: Env, cart: PricedCart, orderId: string) {
-  return stripe<{ id: string; url: string }>(env, 'checkout/sessions', {
+  return stripeRequest<{ id: string; url: string }>(env, 'checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
     success_url: `${env.SITE_URL}/merci?session={CHECKOUT_SESSION_ID}`,

@@ -7,4 +7,7 @@ export const BRAND = {
   apiUrl: import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8787',
   // Identifiant du pixel Meta (public, pas un secret).
   metaPixelId: import.meta.env.PUBLIC_META_PIXEL_ID ?? '',
+  // Supabase côté navigateur (back-office) : URL et clé publique « anon », protégées par les règles RLS.
+  supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL ?? '',
+  supabaseAnonKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '',
 };

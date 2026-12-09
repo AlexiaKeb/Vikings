@@ -1,0 +1,95 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Créations des clients" active="/admin/creations">
+  <div>
+    <h1>Créations des clients</h1>
+    <p class="muted" style="margin:4px 0 0">Chaque design généré sur le site. Ceux qui n’ont pas acheté sont ta meilleure liste de relance.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><div class="chips" id="gens"></div><div class="chips" id="states"></div></div>
+  <div class="row">
+    <section style="flex:3 1 560px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px" id="grid"><div class="card">Chargement…</div></section>
+    <aside class="card" style="flex:2 1 320px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">Relancer les créations sans achat</h2>
+      <p class="muted" style="margin:0;font-size:14px" id="relance-info"></p>
+      <label class="f">Offre de relance
+        <select class="f" id="offer">
+          <option value="ship">Livraison offerte jusqu’à dimanche</option>
+          <option value="pack">Rappel du Pack Création : -15 % dès 2 pièces</option>
+          <option value="none">Sans offre, juste le rappel</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="send">Envoyer la relance</button>
+      <p id="send-msg" class="alert" hidden></p>
+      <span class="muted" style="font-size:12px">Uniquement les personnes qui ont laissé leur email en acceptant les emails du clan, créations de plus de 48 h, sans achat.</span>
+    </aside>
+  </div>
+
+  <script>
+    import { supabase, requireSession, adminApi, shortDate, el, showError } from '../../scripts/admin';
+
+    type Creation = { id: string; created_at: string; generator: string; label: string; runes: string; email: string | null; bought: boolean };
+    const GENS: [string, string][] = [['all', 'Tous les outils'], ['runes', 'Prénom en runes'], ['bouclier', 'Bouclier'], ['nom-viking', 'Nom viking'], ['arbre', 'Arbre du clan']];
+    const STATES: [string, string][] = [['all', 'Toutes'], ['no', 'Sans achat'], ['yes', 'Achetées']];
+    let list: Creation[] = [];
+    let gen = 'all', state = 'all';
+
+    const chips = (id: string, items: [string, string][], current: () => string, set: (v: string) => void) =>
+      document.getElementById(id)!.replaceChildren(...items.map(([v, l]) => {
+        const b = el('button', { type: 'button', className: `chip${v === current() ? ' on' : ''}`, textContent: l });
+        b.addEventListener('click', () => { set(v); render(); });
+        return b;
+      }));
+
+    const targets = () => list.filter((c) => !c.bought && c.email && Date.parse(c.created_at) <= Date.now() - 2 * 864e5);
+
+    function render() {
+      chips('gens', GENS, () => gen, (v) => (gen = v));
+      chips('states', STATES, () => state, (v) => (state = v));
+      const shown = list.filter((c) => (gen === 'all' || c.generator === gen) && (state === 'all' || (state === 'yes') === c.bought));
+      document.getElementById('grid')!.replaceChildren(...(shown.length ? shown.map((c) => el('div', { className: 'card', style: 'padding:0;overflow:hidden' },
+        el('div', { style: 'background:#121416;color:#e4d8c3;aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:10px' },
+          el('span', { className: 'runic', style: 'font-size:24px;color:#c9a24b', textContent: c.runes }),
+          el('span', { style: 'font-size:12px;letter-spacing:0.12em;font-weight:600', textContent: (c.label ?? '').toUpperCase() })),
+        el('div', { style: 'padding:12px;font-size:13px;display:flex;flex-direction:column;gap:6px' },
+          el('div', { style: 'display:flex;justify-content:space-between;gap:8px' }, el('strong', { textContent: GENS.find(([v]) => v === c.generator)?.[1] ?? c.generator }), el('span', { className: 'muted', textContent: shortDate(c.created_at) })),
+          el('span', { className: 'muted', textContent: c.email ? c.email.replace(/^(.).*(@.*)$/, '$1•••$2') : 'sans email' }),
+          el('span', { className: `pill ${c.bought ? 'green' : 'amber'}`, style: 'align-self:flex-start', textContent: c.bought ? 'Achetée' : 'Sans achat' })))) : [el('p', { className: 'muted', textContent: 'Aucune création.' })]));
+      const t = targets().length;
+      document.getElementById('relance-info')!.textContent = `${t} personne${t > 1 ? 's' : ''} à relancer : chacune reçoit un email avec SA création.`;
+      (document.getElementById('send') as HTMLButtonElement).disabled = t === 0;
+    }
+
+    document.getElementById('send')!.addEventListener('click', async () => {
+      const msg = document.getElementById('send-msg')!;
+      const ids = targets().map((c) => c.id);
+      if (!confirm(`Envoyer la relance à ${ids.length} personne(s) ?`)) return;
+      try {
+        const r = await adminApi<{ sent: number }>('/creations/relaunch', { ids, offer: (document.getElementById('offer') as HTMLSelectElement).value });
+        msg.hidden = false; msg.className = 'alert green'; msg.textContent = `${r.sent} email(s) envoyé(s).`;
+      } catch (e) {
+        msg.hidden = false; msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Échec';
+      }
+    });
+
+    (async () => {
+      try {
+        await requireSession();
+        const { data, error } = await supabase().from('creations').select('id,created_at,generator,label,runes,email,bought').order('created_at', { ascending: false }).limit(1000);
+        if (error) throw error;
+        list = (data ?? []) as Creation[];
+        const month = list.filter((c) => Date.parse(c.created_at) >= Date.now() - 30 * 864e5);
+        const bought = month.filter((c) => c.bought).length;
+        const k = (l: string, v: string) => el('div', { className: 'card kpi' }, el('span', { className: 'muted', textContent: l }), el('strong', { textContent: v }));
+        document.getElementById('kpis')!.replaceChildren(
+          k('Créations (30 jours)', String(month.length)),
+          k('Avec email', String(month.filter((c) => c.email).length)),
+          k('Création → achat', month.length ? `${((bought / month.length) * 100).toFixed(1).replace('.', ',')} %` : '—'));
+        render();
+      } catch (e) {
+        showError(document.getElementById('grid')!, e);
+      }
+    })();
+  </script>
+</Admin>
