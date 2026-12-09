@@ -1,0 +1,24 @@
+{
+  "name": "boutique-clan",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "tsx tests/run-tests.ts",
+    "check": "tsc --noEmit -p worker"
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/noto-sans-runic": "^5.3.1",
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "private": true
+}

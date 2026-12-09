@@ -1,0 +1,144 @@
+---
+import Base from '../../layouts/Base.astro';
+import { DESIGNS, SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
+import { euros } from '../../../shared/pricing';
+
+export function getStaticPaths() {
+  return DESIGNS.map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
+}
+const { design } = Astro.props as { design: Design };
+const line = LINES.find((l) => l.id === design.line)!;
+const packs = PACKS.filter((p) => p.items.every((i) => design.supports.includes(i)));
+const formats = [
+  ...design.supports.map((s) => ({ value: `support:${s}`, label: SUPPORTS[s].name, cents: SUPPORTS[s].priceCents, items: [s] })),
+  ...packs.map((p) => ({ value: `pack:${p.slug}`, label: p.name, cents: p.priceCents, items: p.items })),
+];
+const colors = SUPPORTS[design.supports[0]].colors;
+const sizes = SUPPORTS[design.supports[0]].sizes;
+const productLd = {
+  '@context': 'https://schema.org', '@type': 'Product', name: design.name, description: design.story,
+  offers: { '@type': 'Offer', priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: 'https://schema.org/InStock' },
+};
+---
+<Base title={design.name} description={design.story}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
+  <div class="wrap product">
+    <div>
+      <div class="mock Noir" id="mock" style="font-size:1.6rem">{design.name}</div>
+      <p class="muted" style="font-size:0.85rem">Visuel provisoire : remplacé par les photos portées des échantillons.</p>
+    </div>
+
+    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-perso-cents={PERSONALIZATION_CENTS}>
+      <span class="muted">Ligne {line.name}</span>
+      <h1>{design.name}</h1>
+      <p class="price" id="price">{euros(formats[0].cents)}</p>
+      {design.limitedUntil && <p><strong>Édition limitée :</strong> retirée définitivement le {new Date(design.limitedUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>}
+
+      <strong>Format</strong>
+      <div class="choices">
+        {formats.map((f, i) => (
+          <label><input type="radio" name="format" value={f.value} checked={i === 0} /><span>{f.label} · {euros(f.cents)}</span></label>
+        ))}
+      </div>
+
+      <strong>Couleur</strong>
+      <div class="choices">
+        {colors.map((c, i) => <label><input type="radio" name="color" value={c} checked={i === 0} /><span>{c}</span></label>)}
+      </div>
+
+      <strong>Taille</strong>
+      <div id="sizes"></div>
+      <template id="size-select">
+        <select class="field" style="margin:6px 0">{sizes.map((s) => <option value={s} selected={s === 'L'}>{s}</option>)}</select>
+      </template>
+      <p><a href="/guide-des-tailles" class="muted">Guide des tailles (mesures à plat)</a></p>
+
+      {design.personalizable && (
+        <label style="display:block;margin:14px 0">
+          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(PERSONALIZATION_CENTS)} par pièce, 20 caractères max)</span>
+          <input class="field" name="personalization" maxlength="20" placeholder="ex. Bjorn" required />
+          <span id="rune-preview" style="font-family:'Noto Sans Runic',serif;font-size:1.8rem;display:block;min-height:2.4rem;margin-top:6px"></span>
+        </label>
+      )}
+
+      {packs.length > 0 && (
+        <div class="pack-hint">Complète le look : <strong>{packs[0].name}</strong> à {euros(packs[0].priceCents)}, livraison offerte.</div>
+      )}
+
+      <button class="btn full" type="submit">Ajouter au panier</button>
+      <p id="added" class="muted" hidden>Ajouté. <a href="/panier">Voir le panier</a></p>
+
+      <ul class="reassure">
+        <li>✓ Fabriqué à la demande en Europe</li>
+        <li>✓ Délai total affiché au panier (fabrication + livraison)</li>
+        <li>✓ Paiement sécurisé par Stripe</li>
+      </ul>
+
+      <h2 style="font-size:1.2rem">L’histoire</h2>
+      <p>{design.story}</p>
+    </form>
+  </div>
+
+  <script>
+    import { addToCart } from '../../scripts/cart';
+    import { toRunes } from '../../../shared/runes';
+    import { euros } from '../../../shared/pricing';
+
+    type Format = { value: string; label: string; cents: number; items: string[] };
+    const form = document.getElementById('buy') as HTMLFormElement;
+    const formats: Format[] = JSON.parse(form.dataset.formats!);
+    const persoCents = Number(form.dataset.persoCents);
+    const sizesBox = document.getElementById('sizes')!;
+    const tpl = document.getElementById('size-select') as HTMLTemplateElement;
+    const priceEl = document.getElementById('price')!;
+    const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
+    const preview = document.getElementById('rune-preview');
+    const mock = document.getElementById('mock')!;
+
+    const current = () => formats.find((f) => f.value === (form.querySelector<HTMLInputElement>('[name=format]:checked')!).value)!;
+
+    function render() {
+      const f = current();
+      sizesBox.innerHTML = '';
+      f.items.forEach((item, i) => {
+        const select = (tpl.content.cloneNode(true) as DocumentFragment).querySelector('select')!;
+        select.setAttribute('aria-label', `Taille ${i + 1}`);
+        if (f.items.length > 1) {
+          const label = document.createElement('span');
+          label.className = 'muted';
+          label.textContent = `Pièce ${i + 1} (${item === 'hoodie' ? 'sweat à capuche' : item === 'sweat' ? 'sweat' : 't-shirt'})`;
+          sizesBox.append(label);
+        }
+        sizesBox.append(select);
+      });
+      const extra = perso && perso.value.trim() ? persoCents * f.items.length : 0;
+      priceEl.textContent = euros(f.cents + extra);
+      const color = (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value;
+      mock.className = `mock ${color.replace(/\s+/g, '-')}`;
+      if (perso && preview) preview.textContent = toRunes(perso.value, 'recent');
+    }
+
+    form.addEventListener('change', (e) => { if ((e.target as HTMLElement).tagName !== 'SELECT') render(); });
+    perso?.addEventListener('input', render);
+    // Prénom transmis par le générateur de runes (/runes → « Le porter sur un sweat »)
+    const fromGenerator = new URLSearchParams(location.search).get('nom');
+    if (perso && fromGenerator) perso.value = fromGenerator.slice(0, 20);
+    render();
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = current();
+      const [kind, id] = f.value.split(':');
+      const size = [...sizesBox.querySelectorAll('select')].map((s) => s.value).join(',');
+      addToCart({
+        design: form.dataset.slug!,
+        ...(kind === 'pack' ? { pack: id } : { support: id as 'tshirt' | 'hoodie' | 'sweat' }),
+        color: (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value,
+        size,
+        quantity: 1,
+        ...(perso && perso.value.trim() ? { personalization: perso.value.trim() } : {}),
+      });
+      document.getElementById('added')!.hidden = false;
+    });
+  </script>
+</Base>

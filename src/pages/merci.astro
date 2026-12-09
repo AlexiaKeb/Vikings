@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Merci">
+  <section>
+    <div class="wrap" style="max-width:640px">
+      <h1>Bienvenue dans le clan.</h1>
+      <p>Ta commande est confirmée. Tu reçois un email de confirmation, puis un second avec le numéro de suivi dès l’expédition.</p>
+      <p class="muted">Ta pièce est fabriquée à la demande : compte 2 à 4 jours de fabrication avant l’envoi.</p>
+      <a class="btn" href="/">Retour à la boutique</a>
+    </div>
+  </section>
+  <script>
+    import { clearCart } from '../scripts/cart';
+    clearCart();
+  </script>
+</Base>

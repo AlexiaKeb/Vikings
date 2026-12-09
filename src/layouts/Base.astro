@@ -1,0 +1,59 @@
+---
+// Polices hébergées sur le site (pas d'appel à Google Fonts : plus rapide et conforme RGPD).
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cinzel/700.css';
+import '@fontsource/noto-sans-runic/400.css';
+import '../styles/global.css';
+import { BRAND } from '../config';
+import { LINES } from '../../shared/catalog';
+
+interface Props { title: string; description?: string }
+const { title, description = `${BRAND.promise} Vêtements viking fabriqués à la demande en Europe.` } = Astro.props;
+const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <slot name="head" />
+  </head>
+  <body>
+    <div class="bar">Livraison offerte dès 69 € · Fabriqué à la demande en Europe</div>
+    <header class="site">
+      <div class="wrap">
+        <a class="logo" href="/">{BRAND.name}</a>
+        <nav class="main">
+          {LINES.map((l) => <a href={`/collections/${l.id}`}>{l.name}</a>)}
+          <a href="/collections/packs">Packs</a>
+          <a href="/runes">Ton prénom en runes</a>
+        </nav>
+        <a class="cart-link" href="/panier">Panier (<span data-cart-count>0</span>)</a>
+      </div>
+    </header>
+    <main><slot /></main>
+    <footer class="site">
+      <div class="wrap cols">
+        <div><strong>{BRAND.name}</strong><p>{BRAND.promise}<br />{BRAND.community}.</p></div>
+        <div><strong>Boutique</strong>{LINES.map((l) => <a href={`/collections/${l.id}`}>{l.name}</a>)}<a href="/collections/packs">Packs</a></div>
+        <div><strong>Aide</strong><a href="/livraison">Livraison</a><a href="/retours">Retours</a><a href="/guide-des-tailles">Guide des tailles</a></div>
+        <div><strong>Légal</strong><a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a></div>
+      </div>
+    </footer>
+    <script>
+      import { cartCount } from '../scripts/cart';
+      const el = document.querySelector('[data-cart-count]');
+      const refresh = () => { if (el) el.textContent = String(cartCount()); };
+      refresh();
+      window.addEventListener('cart:change', refresh);
+    </script>
+  </body>
+</html>

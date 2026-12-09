@@ -1,0 +1,25 @@
+---
+// Pages légales et d'aide : textes À RÉDIGER puis À FAIRE VALIDER par un professionnel avant la mise en ligne.
+import Base from '../layouts/Base.astro';
+
+export function getStaticPaths() {
+  const PAGES = {
+  cgv: { title: 'Conditions générales de vente', notes: ['Identité du vendeur, prix TTC, paiement, livraison, garanties légales.', 'Droit de rétractation de 14 jours pour les pièces non personnalisées ; exclusion pour les pièces personnalisées (article L221-28 du Code de la consommation).', 'Médiateur de la consommation.'] },
+  'mentions-legales': { title: 'Mentions légales', notes: ['Raison sociale, adresse, SIRET, TVA intracommunautaire, directeur de publication.', 'Hébergeur : Cloudflare.'] },
+  retours: { title: 'Retours et remboursements', notes: ['14 jours pour se rétracter sur les pièces non personnalisées.', 'Pièces personnalisées : ni reprises ni échangées, sauf défaut d’impression.', 'Défaut d’impression : photo sous 14 jours, nouvelle pièce envoyée gratuitement.'] },
+  livraison: { title: 'Livraison', notes: ['4,90 € sous 69 €, offerte à partir de 69 €.', 'Délai total : fabrication + transport (à renseigner avec les délais réels Gelato).', 'Les pièces d’une même commande peuvent arriver en plusieurs colis.'] },
+  'guide-des-tailles': { title: 'Guide des tailles', notes: ['Tableau des mesures à plat (largeur, longueur) par support et par taille, repris des fiches Gelato.', 'Conseil : coupe ample, prends ta taille habituelle.'] },
+  } as const;
+  return Object.entries(PAGES).map(([legal, page]) => ({ params: { legal }, props: { page } }));
+}
+const { page } = Astro.props as { page: { title: string; notes: readonly string[] } };
+---
+<Base title={page.title}>
+  <section>
+    <div class="wrap" style="max-width:760px">
+      <h1>{page.title}</h1>
+      <p style="background:#fff3cd;padding:12px;border-radius:8px">Page provisoire : texte à rédiger et à faire valider avant la mise en ligne.</p>
+      <ul>{page.notes.map((n) => <li>{n}</li>)}</ul>
+    </div>
+  </section>
+</Base>

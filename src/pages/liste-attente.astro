@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import { BRAND } from '../config';
+---
+<Base title="Accès anticipé" description="Inscris-toi pour accéder à la boutique 24 h avant tout le monde.">
+  <section class="hero">
+    <div class="wrap" style="max-width:640px">
+      <h1>Le clan aura bientôt ses couleurs.</h1>
+      <p>Inscris-toi pour accéder à la boutique 24 h avant tout le monde, recevoir un patch offert avec ta première commande et découvrir l’Édition Fondateurs avant qu’elle disparaisse.</p>
+      <form id="waitlist" data-api={BRAND.apiUrl} style="display:grid;gap:10px;margin-top:20px">
+        <input class="field" type="email" name="email" placeholder="Ton email" required autocomplete="email" />
+        <input class="field" type="text" name="firstName" placeholder="Ton prénom" autocomplete="given-name" />
+        <label style="font-size:0.85rem"><input type="checkbox" name="consent" required /> J’accepte de recevoir les emails du clan (désinscription en un clic).</label>
+        <button class="btn" style="background:var(--paper);color:var(--ink)">Je rejoins le clan</button>
+        <p id="msg" hidden></p>
+      </form>
+    </div>
+  </section>
+  <script>
+    const form = document.getElementById('waitlist') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const msg = document.getElementById('msg')!;
+      msg.hidden = false;
+      try {
+        const res = await fetch(`${form.dataset.api}/api/waitlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: data.get('email'), firstName: data.get('firstName'), source: 'liste-attente' }),
+        });
+        if (!res.ok) throw new Error();
+        msg.textContent = 'C’est noté. Tu recevras ton accès anticipé par email.';
+        form.reset();
+      } catch {
+        msg.textContent = 'Une erreur est survenue, réessaie dans un instant.';
+      }
+    });
+  </script>
+</Base>

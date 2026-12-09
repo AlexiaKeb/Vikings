@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import DesignCard from '../components/DesignCard.astro';
+import { BRAND } from '../config';
+import { DESIGNS, LINES, PACKS } from '../../shared/catalog';
+import { euros } from '../../shared/pricing';
+const kit = PACKS.find((p) => p.slug === 'kit-du-clan')!;
+---
+<Base title={BRAND.name}>
+  <section class="hero">
+    <div class="wrap">
+      <h1>{BRAND.promise}</h1>
+      <p>Des pièces vikings pensées pour être portées tous les jours. Votées par {BRAND.community.toLowerCase()}, fabriquées à la demande en Europe.</p>
+      <p><a class="btn" href="/produits/le-drakkar" style="background:var(--paper);color:var(--ink)">Le Kit du Clan · {euros(kit.priceCents)}</a></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Trois lignes, un clan</h2>
+      <div class="grid">
+        {LINES.map((l) => (
+          <a class="card" href={`/collections/${l.id}`}>
+            <div class="mock">{l.name}</div>
+            <div class="body"><h3>{l.name}</h3><span class="muted">{l.tagline}</span></div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section style="background:#fff">
+    <div class="wrap">
+      <h2>Les pièces du moment</h2>
+      <div class="grid">{DESIGNS.map((d) => <DesignCard design={d} />)}</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap" style="display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div><h3>Fabriqué à la demande</h3><p class="muted">Chaque pièce est imprimée quand tu la commandes, en Europe. Zéro stock, zéro gaspillage.</p></div>
+      <div><h3>Coton épais</h3><p class="muted">Des t-shirts et sweats heavyweight, choisis pour durer.</p></div>
+      <div><h3>Runes vérifiées</h3><p class="muted">Nos transcriptions suivent les règles des runes, pas un alphabet inventé.</p></div>
+    </div>
+  </section>
+</Base>

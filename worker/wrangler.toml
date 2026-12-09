@@ -1,0 +1,12 @@
+name = "boutique-clan-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Variables publiques (les secrets se posent avec `npx wrangler secret put NOM`, voir README)
+[vars]
+SITE_URL = "http://localhost:4321"
+PRINT_FILES_BASE_URL = "https://fichiers.exemple-boutique.fr"
+BREVO_LIST_ID = "2"
+BREVO_SENDER_EMAIL = "clan@exemple-boutique.fr"
+META_PIXEL_ID = ""
+SUPABASE_URL = "https://VOTRE-PROJET.supabase.co"

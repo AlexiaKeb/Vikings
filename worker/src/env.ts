@@ -1,0 +1,17 @@
+// Variables du Worker. Les secrets se posent avec `npx wrangler secret put NOM`.
+export interface Env {
+  SITE_URL: string; // ex. https://exemple-boutique.fr (CORS + URLs de retour Stripe)
+  PRINT_FILES_BASE_URL: string; // URL publique des fichiers d'impression (bucket R2)
+  BREVO_LIST_ID: string; // liste « Clan » dans Brevo
+  BREVO_SENDER_EMAIL: string;
+  META_PIXEL_ID: string;
+  SUPABASE_URL: string;
+  // Secrets
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
+  GELATO_API_KEY: string;
+  GELATO_WEBHOOK_TOKEN: string; // jeton aléatoire ajouté à l'URL du webhook Gelato
+  META_CAPI_TOKEN: string;
+  BREVO_API_KEY: string;
+  SUPABASE_SERVICE_KEY: string;
+}

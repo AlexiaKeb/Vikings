@@ -1,0 +1,42 @@
+---
+import Base from '../../layouts/Base.astro';
+import DesignCard from '../../components/DesignCard.astro';
+import { DESIGNS, LINES, PACKS, SUPPORTS } from '../../../shared/catalog';
+import { euros } from '../../../shared/pricing';
+
+export function getStaticPaths() {
+  return [...LINES.map((l) => ({ params: { slug: l.id } })), { params: { slug: 'packs' } }];
+}
+const { slug } = Astro.params;
+const line = LINES.find((l) => l.id === slug);
+const designs = line ? DESIGNS.filter((d) => d.line === line.id) : [];
+---
+<Base title={line ? `Ligne ${line.name}` : 'Packs'}>
+  <section>
+    <div class="wrap">
+      {line ? (
+        <>
+          <h1>{line.name}</h1>
+          <p class="muted">{line.tagline}</p>
+          <div class="grid">{designs.map((d) => <DesignCard design={d} />)}</div>
+        </>
+      ) : (
+        <>
+          <h1>Packs</h1>
+          <p class="muted">Choisis ton design sur sa fiche, puis prends-le en pack : livraison offerte.</p>
+          <div class="grid">
+            {PACKS.map((p) => {
+              const full = p.items.reduce((s, i) => s + SUPPORTS[i].priceCents, 0);
+              return (
+                <a class="card" href="/collections/heritage">
+                  <div class="mock">{p.name}</div>
+                  <div class="body"><h3>{p.name}</h3><span class="muted">{euros(p.priceCents)} au lieu de {euros(full)}</span></div>
+                </a>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  </section>
+</Base>

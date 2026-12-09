@@ -1,0 +1,124 @@
+---
+import Base from '../layouts/Base.astro';
+import { BRAND } from '../config';
+---
+<Base title="Ton prénom en runes" description="Découvre ton prénom écrit en runes vikings, et télécharge-le en haute définition.">
+  <section>
+    <div class="wrap product">
+      <div>
+        <canvas id="canvas" width="1600" height="2000" style="width:100%;border-radius:10px;border:1px solid var(--sand)"></canvas>
+      </div>
+      <div>
+        <h1>Ton prénom en runes</h1>
+        <p class="muted">Écris ton prénom, celui de ton enfant ou le nom de ton clan. On le transcrit en runes, comme il aurait été gravé il y a mille ans.</p>
+
+        <input class="field" id="name" maxlength="20" placeholder="Ton prénom" value="Bjorn" style="font-size:1.2rem" />
+
+        <p style="margin:16px 0 4px"><strong>Alphabet runique</strong></p>
+        <div class="choices">
+          <label><input type="radio" name="futhark" value="recent" checked /><span>Futhark récent (âge viking)</span></label>
+          <label><input type="radio" name="futhark" value="ancien" /><span>Futhark ancien</span></label>
+        </div>
+
+        <p style="margin:8px 0 4px"><strong>Style</strong></p>
+        <div class="choices">
+          <label><input type="radio" name="style" value="nuit" checked /><span>Nuit</span></label>
+          <label><input type="radio" name="style" value="foret" /><span>Forêt</span></label>
+          <label><input type="radio" name="style" value="parchemin" /><span>Parchemin</span></label>
+        </div>
+
+        <p id="runes-text" style="font-family:'Noto Sans Runic',serif;font-size:2rem;margin:10px 0"></p>
+
+        <form id="dl" data-api={BRAND.apiUrl} style="display:grid;gap:10px;margin:18px 0">
+          <strong>Reçois-le en haute définition</strong>
+          <input class="field" type="email" name="email" placeholder="Ton email" required autocomplete="email" />
+          <label style="font-size:0.85rem"><input type="checkbox" required /> J’accepte de recevoir les emails du clan (désinscription en un clic).</label>
+          <button class="btn">Télécharger mon prénom en runes</button>
+          <p id="dl-msg" class="muted" hidden></p>
+        </form>
+
+        <a class="btn ghost full" id="wear" href="/produits/ton-nom-en-runes">Le porter sur un sweat →</a>
+        <p class="muted" style="font-size:0.85rem;margin-top:14px">Transcription phonétique à partir de l’orthographe française : pas de lettre doublée, h muet supprimé.</p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { toRunes, type Futhark } from '../../shared/runes';
+
+    const STYLES = {
+      nuit: { bg: '#1b1a17', ink: '#e4d8c3', accent: '#b5532a' },
+      foret: { bg: '#2f3e2c', ink: '#f4efe6', accent: '#e4d8c3' },
+      parchemin: { bg: '#f4efe6', ink: '#1b1a17', accent: '#b5532a' },
+    } as const;
+
+    const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    const nameEl = document.getElementById('name') as HTMLInputElement;
+    const runesText = document.getElementById('runes-text')!;
+    const wear = document.getElementById('wear') as HTMLAnchorElement;
+    const picked = (n: string) => (document.querySelector<HTMLInputElement>(`[name=${n}]:checked`)!).value;
+
+    function fitFont(text: string, family: string, max: number, maxWidth: number) {
+      let size = max;
+      do { ctx.font = `${size}px ${family}`; size -= 8; } while (ctx.measureText(text).width > maxWidth && size > 40);
+      return ctx.font;
+    }
+
+    function draw() {
+      const name = nameEl.value.trim() || 'Ton prénom';
+      const futhark = picked('futhark') as Futhark;
+      const s = STYLES[picked('style') as keyof typeof STYLES];
+      const runes = toRunes(name, futhark);
+      runesText.textContent = runes;
+      wear.href = `/produits/ton-nom-en-runes?nom=${encodeURIComponent(name)}`;
+
+      const { width: W, height: H } = canvas;
+      ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = s.accent; ctx.lineWidth = 6; ctx.strokeRect(80, 80, W - 160, H - 160);
+      ctx.lineWidth = 2; ctx.strokeRect(110, 110, W - 220, H - 220);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = s.ink;
+      ctx.font = fitFont(runes, "'Noto Sans Runic', serif", 360, W - 320);
+      ctx.fillText(runes, W / 2, H * 0.44);
+
+      ctx.fillStyle = s.accent; ctx.fillRect(W / 2 - 160, H * 0.56, 320, 4);
+
+      ctx.fillStyle = s.ink;
+      ctx.font = fitFont(name.toUpperCase(), "'Cinzel', serif", 120, W - 400);
+      ctx.fillText(name.toUpperCase(), W / 2, H * 0.64);
+
+      ctx.font = "44px 'Inter', sans-serif"; ctx.globalAlpha = 0.7;
+      ctx.fillText(futhark === 'recent' ? 'Futhark récent · âge viking' : 'Futhark ancien', W / 2, H * 0.71);
+      ctx.globalAlpha = 1;
+    }
+
+    document.addEventListener('input', draw);
+    document.addEventListener('change', draw);
+    // Les polices doivent être chargées avant de dessiner dans le canvas.
+    Promise.all([
+      document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ'),
+      document.fonts.load("100px 'Cinzel'"),
+    ]).finally(draw);
+    draw();
+
+    const form = document.getElementById('dl') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('dl-msg')!;
+      msg.hidden = false;
+      try {
+        await fetch(`${form.dataset.api}/api/waitlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: new FormData(form).get('email'), firstName: nameEl.value.trim(), source: 'generateur-runes' }),
+        });
+      } catch { /* le téléchargement reste possible même si l'inscription échoue (à surveiller dans les logs) */ }
+      const a = document.createElement('a');
+      a.download = `prenom-en-runes-${(nameEl.value.trim() || 'clan').toLowerCase()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      msg.textContent = 'Ton fichier est téléchargé. Bienvenue dans le clan.';
+    });
+  </script>
+</Base>

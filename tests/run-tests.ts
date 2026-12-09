@@ -1,0 +1,41 @@
+// Tests sans dépendance : `npm test`
+import { toRunes, tokenize } from '../shared/runes';
+import { priceCart, CartError } from '../shared/pricing';
+
+let failed = 0;
+const eq = (name: string, got: unknown, want: unknown) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failed++;
+  console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : `\n    attendu : ${JSON.stringify(want)}\n    obtenu  : ${JSON.stringify(got)}`}`);
+};
+const throws = (name: string, fn: () => unknown) => {
+  try { fn(); failed++; console.log(`✗ ${name} (aucune erreur levée)`); }
+  catch (e) { const ok = e instanceof CartError; if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} ${name}`); }
+};
+
+// Runes
+eq('Céline : c doux, accents', tokenize('Céline'), ['S', 'e', 'l', 'i', 'n', 'e']);
+eq('Anne : pas de lettre doublée', tokenize('Anne'), ['a', 'n', 'e']);
+eq('Hugo : h muet', tokenize('Hugo'), ['u', 'g', 'o']);
+eq('Thor : th', toRunes('Thor', 'recent'), 'ᚦᚬᚱ');
+eq('Louis : ou', tokenize('Louis'), ['l', 'U', 'i', 's']);
+eq('Yann : y consonne', toRunes('Yann', 'ancien'), 'ᛃᚨᚾ');
+eq('Ragnhild ancien', toRunes('Ragnhild', 'ancien'), 'ᚱᚨᚷᚾᛁᛚᛞ');
+eq('Deux mots, séparateur', toRunes('Le Clan', 'recent'), 'ᛚᛁ᛫ᚴᛚᛅᚾ');
+eq('Caractères ignorés', toRunes('  Max!! ', 'recent'), 'ᛘᛅᚴᛋ');
+
+// Prix
+const tee = { design: 'le-drakkar', support: 'tshirt' as const, color: 'Noir', size: 'M', quantity: 1 };
+const c1 = priceCart([tee]);
+eq('T-shirt seul : 39,90 € + 4,90 € de port', [c1.subtotalCents, c1.shippingCents, c1.totalCents], [3990, 490, 4480]);
+const c2 = priceCart([{ design: 'le-drakkar', pack: 'kit-du-clan', color: 'Noir', size: 'L,M', quantity: 1 }]);
+eq('Kit du Clan : 94,90 €, port offert', [c2.subtotalCents, c2.shippingCents], [9490, 0]);
+const c3 = priceCart([{ design: 'ton-nom-en-runes', support: 'hoodie', color: 'Sable', size: 'XL', quantity: 1, personalization: 'Bjorn' }]);
+eq('Sweat personnalisé : 69,90 + 5 €', c3.subtotalCents, 7490);
+throws('Design inconnu refusé', () => priceCart([{ ...tee, design: 'pirate' }]));
+throws('Taille inconnue refusée', () => priceCart([{ ...tee, size: 'XXXXL' }]));
+throws('Personnalisation sur un design non personnalisable refusée', () => priceCart([{ ...tee, personalization: 'Leif' }]));
+throws('Panier vide refusé', () => priceCart([]));
+
+console.log(failed ? `\n${failed} test(s) en échec` : '\nTous les tests passent');
+process.exit(failed ? 1 : 0);

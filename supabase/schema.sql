@@ -1,0 +1,69 @@
+-- Schéma de la boutique. À coller dans l'éditeur SQL de Supabase.
+-- RLS activé partout : le site public n'a AUCUN accès direct. Seul le Worker (clé service) écrit.
+
+create extension if not exists pgcrypto;
+
+create type order_status as enum ('pending', 'paid', 'paid_manual', 'in_production', 'shipped', 'refunded', 'cancelled');
+
+create table orders (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  status order_status not null default 'pending',
+  stripe_session_id text unique,
+  gelato_order_id text,
+  email text,
+  shipping_address jsonb,
+  lines jsonb not null,                -- lignes avec prix recalculés côté serveur
+  subtotal_cents int not null,
+  shipping_cents int not null,
+  total_cents int not null,
+  paid_total_cents int,                -- montant réellement payé (codes promo inclus)
+  tracking_url text
+);
+create index orders_email_idx on orders (email);
+create index orders_status_idx on orders (status, created_at desc);
+
+create table waitlist (
+  email text primary key,
+  first_name text,
+  source text not null default 'site',
+  created_at timestamptz not null default now()
+);
+
+-- Lot 2 : avis clients (photos dans R2), modérés depuis le back-office.
+create table reviews (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  order_id uuid references orders (id),
+  design_slug text not null,
+  rating int not null check (rating between 1 and 5),
+  body text,
+  photo_url text,
+  first_name text,
+  approved boolean not null default false
+);
+
+-- Lot 2 : cartes cadeaux
+create table gift_cards (
+  code text primary key,
+  initial_cents int not null,
+  balance_cents int not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz
+);
+
+-- Administratrices du back-office (lien avec Supabase Auth)
+create table admins (user_id uuid primary key references auth.users (id));
+
+alter table orders enable row level security;
+alter table waitlist enable row level security;
+alter table reviews enable row level security;
+alter table gift_cards enable row level security;
+alter table admins enable row level security;
+
+-- Le back-office (connexion Supabase Auth) lit les commandes et modère les avis.
+create policy "admin lit les commandes" on orders for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+create policy "admin lit la liste" on waitlist for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+create policy "admin gère les avis" on reviews for all using (exists (select 1 from admins a where a.user_id = auth.uid()));
+-- Les avis approuvés sont publics (affichés sur les fiches produit).
+create policy "avis approuvés publics" on reviews for select using (approved);
