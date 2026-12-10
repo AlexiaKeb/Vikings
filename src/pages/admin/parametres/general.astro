@@ -46,7 +46,7 @@ import Admin from '../../../layouts/Admin.astro';
       try {
         await adminApi('/settings', Object.fromEntries(new FormData(form).entries()));
         const name = (form.elements.namedItem('storeName') as HTMLInputElement).value.trim();
-        if (name) { sessionStorage.setItem('storeName', name); document.getElementById('store-name')!.textContent = name; }
+        if (name) { sessionStorage.setItem('storeName', name); document.getElementById('store-name')!.textContent = name; document.getElementById('store-initials')!.textContent = name.slice(0, 2).toUpperCase(); }
         msg.textContent = 'Enregistré ✓';
       } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
       btn.disabled = false;

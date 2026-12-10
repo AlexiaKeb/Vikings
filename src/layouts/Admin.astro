@@ -15,10 +15,12 @@ const ITEMS: Item[] = [
   ['/admin/commandes', 'Commandes', '▤', [[null, 'Brouillons'], [null, 'Paniers abandonnés']]],
   ['/admin/produits', 'Produits', '◆', [['/admin/produits/marges', 'Coûts et marges'], [null, 'Collections'], [null, 'Cartes cadeaux']]],
   ['/admin/clients', 'Clients', '☺'],
-  ['/admin/creations', 'Marketing', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],
+  ['/admin/creations', 'Croissance', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],
   ['/admin/reductions', 'Réductions', '%'],
-  ['/admin/analyses', 'Analyses', '▥'],
-  [null as unknown as string, 'Boutique en ligne', '▣', [[null, 'Thème'], [null, 'Pages'], [null, 'Navigation']]],
+  [null as unknown as string, 'Contenu', '▣'],
+  [null as unknown as string, 'Marchés', '◎'],
+  [null as unknown as string, 'Finances', '▦'],
+  ['/admin/analyses', 'Analyses de données', '▥'],
 ];
 const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h === active);
 ---
@@ -32,19 +34,21 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
     <style is:global>
       body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #303030; background: #f1f1f1; }
       a { color: inherit; }
-      .top { flex: 0 0 100%; height: 52px; background: #1a1a1a; color: #f2eee6; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-sizing: border-box; }
-      .top .muted-top { font-size: 12px; color: #9a9589; }
-      .top .topbtn { margin-left: auto; color: #d9d4c8; font-size: 13px; text-decoration: none; }
       .shell { display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 100vh; }
-      .side { flex: 0 0 236px; background: #ebebeb; color: #303030; padding: 12px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
-      .side a, .side .soon { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: #303030; font-size: 13.5px; font-weight: 500; }
-      .side i { font-style: normal; width: 18px; text-align: center; color: #616161; }
-      .side a:hover { background: #e0e0e0; }
-      .side a.on { background: #fff; font-weight: 650; box-shadow: 0 0 0 1px #d6d6d6; }
-      .side .soon { color: #9a9a9a; cursor: default; }
+      .side { flex: 0 0 236px; background: #1a1a1a; color: #e3e3e3; padding: 14px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+      .side .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; font-size: 13px; color: #b5b5b5; }
+      .side .brand .runic { font-size: 22px; color: #c9a24b; }
+      .side .group { padding: 16px 10px 6px; font-size: 12px; color: #8a8a8a; }
+      .side a, .side .soon { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: #e3e3e3; font-size: 13.5px; font-weight: 500; }
+      .side i { font-style: normal; width: 18px; text-align: center; color: #b5b5b5; }
+      .side a:hover { background: #2a2a2a; }
+      .side a.on { background: #303030; color: #fff; font-weight: 650; }
+      .side .soon { color: #7a7a7a; cursor: default; }
       .side .sub { padding-left: 38px; font-size: 13px; }
-      .side .foot { margin-top: auto; border-top: 1px solid #d6d6d6; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-      .side button { background: none; border: 0; color: #616161; text-align: left; font: inherit; cursor: pointer; }
+      .side .foot { margin-top: auto; border-top: 1px solid #303030; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+      .side .store { display: flex; align-items: center; gap: 10px; padding: 8px 10px; color: #fff; }
+      .side .avatar { background: #d4722e; color: #fff; border-radius: 6px; font-size: 10px; font-weight: 700; width: 22px; height: 22px; display: grid; place-items: center; }
+      .side button { background: none; border: 0; color: #b5b5b5; text-align: left; font: inherit; cursor: pointer; padding: 6px 10px; }
       main.admin { flex: 999 1 640px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; }
       @media (max-width: 760px) { .side { flex-basis: 100%; } main.admin { padding: 20px 16px; } }
       h1 { margin: 0; font-size: 26px; }
@@ -83,17 +87,20 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
   <body>
     <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
     <div class="shell">
-      <header class="top"><span class="runic" style="font-size:20px;color:#c9a24b">ᚠ</span><strong id="store-name">{BRAND.name}</strong><span class="muted-top">Back-office</span><a href="/" class="topbtn">Voir la boutique ↗</a></header>
       <nav class="side" aria-label="Menu du back-office">
+        <div class="brand"><span class="runic">ᚠ</span><span>Back-office</span></div>
         {ITEMS.map((it) => (
           <>
             {it[0] ? <a href={it[0]} class={it[0] === active ? 'on' : ''}><i>{it[2]}</i>{it[1]}</a> : <span class="soon"><i>{it[2]}</i>{it[1]}</span>}
             {open(it) && (it[3] ?? []).map(([h, l]) => h ? <a href={h} class={`sub${h === active ? ' on' : ''}`}>{l}</a> : <span class="sub soon">{l}</span>)}
           </>
         ))}
+        <div class="group">Canaux de vente</div>
+        <a href="/" target="_blank" rel="noopener"><i>▢</i>Online Store ↗</a>
         <div class="foot">
           <a href="/admin/parametres" class={active === '/admin/parametres' ? 'on' : ''}><i>⚙</i>Paramètres</a>
-          <a href="/" style="padding:6px 12px">Voir la boutique ↗</a><button type="button" id="logout" style="padding:6px 12px">Se déconnecter</button>
+          <div class="store"><span class="avatar" id="store-initials">{BRAND.name.slice(0, 2).toUpperCase()}</span><strong id="store-name">{BRAND.name}</strong></div>
+          <button type="button" id="logout">Se déconnecter</button>
         </div>
       </nav>
       <main class="admin"><slot /></main>
@@ -103,6 +110,7 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
       // Nom de la boutique : lu dans Paramètres > Général (gardé en mémoire pour l'ouverture des pages suivantes).
       const showName = (name: string) => {
         document.getElementById('store-name')!.textContent = name;
+        document.getElementById('store-initials')!.textContent = name.slice(0, 2).toUpperCase();
         document.title = document.title.replace(/Admin .*$/, `Admin ${name}`);
       };
       const cached = sessionStorage.getItem('storeName');
