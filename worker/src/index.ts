@@ -59,6 +59,8 @@ export default {
       if (e instanceof CartError) return json({ error: e.message }, 400, origin);
       if (e instanceof AdminError) return json({ error: e.message }, e.status, origin);
       console.error(e);
+      // Zone admin : le détail technique aide à corriger (la clé n'y figure jamais).
+      if (url.pathname.startsWith('/api/admin/')) return json({ error: `Erreur technique : ${String(e instanceof Error ? e.message : e).slice(0, 300)}` }, 500, origin);
       return json({ error: 'Erreur serveur, réessaie dans un instant.' }, 500, origin);
     }
   },
