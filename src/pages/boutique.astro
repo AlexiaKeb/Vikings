@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import DesignCard from '../components/DesignCard.astro';
+import { LINES } from '../../shared/catalog';
+import { storefrontDesigns } from '../lib/storefront';
+const all = (await storefrontDesigns()).filter((d) => !d.generator);
+const groups = LINES.map((l) => ({ line: l, designs: all.filter((d) => d.line === l.id) })).filter((g) => g.designs.length);
+---
+<Base title="La boutique" description="Toutes les pièces du clan : sweats, t-shirts, affiches, mugs et plus.">
+  <section style="padding-bottom:24px">
+    <div class="wrap">
+      <p class="eyebrow">Prêt à porter</p>
+      <h1>La boutique</h1>
+      <p class="muted">Choisis un design, puis ton format et ta couleur. Tu veux ton propre design ? <a href="/creer" style="color:var(--ember-text)">Crée ta pièce →</a></p>
+    </div>
+  </section>
+  {groups.map((g) => (
+    <section style="padding-top:24px">
+      <div class="wrap">
+        <div class="sec-head"><div><h2>{g.line.name}</h2><p class="muted">{g.line.tagline}</p></div><a class="sec-link" href={`/collections/${g.line.id}`}>Voir la ligne →</a></div>
+        <div class="grid">{g.designs.map((d) => <DesignCard design={d} />)}</div>
+      </div>
+    </section>
+  ))}
+</Base>

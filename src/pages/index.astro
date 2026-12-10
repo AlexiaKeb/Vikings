@@ -1,61 +1,72 @@
 ---
 import Base from '../layouts/Base.astro';
 import DesignCard from '../components/DesignCard.astro';
+import Mockup from '../components/Mockup.astro';
 import { BRAND } from '../config';
 import { PACKS } from '../../shared/catalog';
 import { storefrontDesigns } from '../lib/storefront';
 import { euros } from '../../shared/pricing';
 const kit = PACKS.find((p) => p.slug === 'kit-du-clan')!;
-const featured = (await storefrontDesigns()).filter((d) => !d.generator || d.generator === 'runes').slice(0, 4);
-const TOOLS = [
-  { href: '/runes', glyph: 'ᛋᛁᚴᚱᛁᛏ', title: 'Ton prénom en runes', text: 'Futhark récent ou ancien, 3 styles, en haute définition.', cta: 'Gratuit →' },
-  { href: '/bouclier', glyph: 'ᚢᛚᚠ', title: 'Le bouclier du clan', text: 'Ton animal totem, tes couleurs, tes runes.', cta: 'Créer →' },
-  { href: '/nom-viking', glyph: 'ᛅᛋᛏᚱᛁᛏ', title: 'Ton nom viking', text: 'Prénom norrois, patronyme et surnom, avec certificat.', cta: 'Découvrir →' },
-  { href: '/arbre', glyph: 'ᚴᛚᛅᚾ', title: 'L’arbre du clan', text: 'Ta famille en runes, en toile ou en affiche.', cta: 'Composer →' },
-];
+const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0, 4);
 ---
 <Base title={BRAND.name}>
   <section class="hero">
     <span class="watermark" aria-hidden="true">ᚱ</span>
-    <div class="wrap">
-      <p class="eyebrow">{BRAND.community}</p>
-      <h1 style="font-size: clamp(3.2rem, 9vw, 6rem)">{BRAND.promise}</h1>
-      <p>Des pièces vikings pensées pour être portées tous les jours. Ton prénom en runes, le bouclier de ta lignée, ton nom viking : tout se personnalise.</p>
-      <p style="display:flex;flex-wrap:wrap;gap:14px;margin-top:28px">
-        <a class="btn" href="/produits/le-drakkar">{kit.name} · {euros(kit.priceCents)}</a>
-        <a class="btn ghost" href="/runes">Ton prénom en runes</a>
-      </p>
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">{BRAND.community}</p>
+        <h1 style="font-size: clamp(3rem, 8vw, 5.4rem)">{BRAND.promise}</h1>
+        <p>Des pièces vikings à porter tous les jours, imprimées à la demande en Europe. Choisis un design, ou crée le tien avec ton prénom en runes.</p>
+        <p style="display:flex;flex-wrap:wrap;gap:14px;margin-top:28px">
+          <a class="btn" href="/boutique">Voir la boutique</a>
+          <a class="btn ghost" href="/creer">Créer ma pièce</a>
+        </p>
+      </div>
+      <Mockup support="hoodie" slug="le-drakkar" />
     </div>
   </section>
 
   <section>
     <div class="wrap">
-      <h2>Crée ta pièce unique</h2>
-      <p class="muted" style="margin:0 0 28px">Chaque création se télécharge, s’imprime sur toile ou se porte sur un sweat.</p>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
-        {TOOLS.map((t) => (
-          <a class="card cut" href={t.href} style="padding:24px;display:flex;flex-direction:column;gap:10px">
-            <span class="runic" style="font-size:32px;color:var(--gold)">{t.glyph}</span>
-            <strong style="font-size:17px">{t.title}</strong>
-            <span class="muted" style="font-size:14px">{t.text}</span>
-            <span style="color:var(--ember-text);font-weight:600;font-size:14px">{t.cta}</span>
-          </a>
-        ))}
+      <div class="sec-head"><div><p class="eyebrow">Par où commencer ?</p><h2>Que veux-tu faire ?</h2></div></div>
+      <div class="paths">
+        <a class="path" href="/boutique">
+          <Mockup support="tshirt" slug="yggdrasil" color="Sable" />
+          <div><strong>Choisir une pièce du clan</strong><span class="muted">Des designs prêts à porter : sweats, t-shirts, affiches, mugs.</span></div>
+        </a>
+        <a class="path" href="/creer">
+          <Mockup support="sweat" slug="ton-nom-en-runes" color="Vert forêt" />
+          <div><strong>Créer ma pièce unique</strong><span class="muted">Ton prénom en runes, ton bouclier, ton nom viking, ton arbre.</span></div>
+        </a>
       </div>
     </div>
   </section>
 
   <section style="background:var(--night-deep);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
     <div class="wrap">
-      <h2>Les pièces du moment</h2>
+      <div class="sec-head">
+        <div><p class="eyebrow">La boutique</p><h2>Les pièces du moment</h2><p class="muted">Chaque design existe en plusieurs formats et couleurs.</p></div>
+        <a class="sec-link" href="/boutique">Tout voir →</a>
+      </div>
       <div class="grid">{featured.map((d) => <DesignCard design={d} />)}</div>
     </div>
   </section>
 
   <section>
+    <div class="wrap">
+      <div class="sec-head"><div><p class="eyebrow">Simple et rapide</p><h2>Comment ça marche</h2></div></div>
+      <div class="steps">
+        <div><strong>Tu choisis ou tu crées</strong><span class="muted">Un design de la boutique, ou ton propre prénom en runes.</span></div>
+        <div><strong>Tu vois le résultat</strong><span class="muted">L’aperçu s’affiche sur la pièce avant que tu commandes.</span></div>
+        <div><strong>On l’imprime pour toi</strong><span class="muted">Fabriquée à la demande en Europe, puis livrée chez toi.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="background:var(--night-deep);border-top:1px solid var(--line)">
     <div class="wrap" style="display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      <div><h3>Fabriqué à la demande</h3><p class="muted">Chaque pièce est imprimée quand tu la commandes, en Europe. Zéro stock, zéro gaspillage.</p></div>
-      <div><h3>Coton épais</h3><p class="muted">Des t-shirts et sweats heavyweight, choisis pour durer.</p></div>
+      <div><h3>Fabriqué à la demande</h3><p class="muted">Chaque pièce est imprimée quand tu la commandes. Zéro stock, zéro gaspillage.</p></div>
+      <div><h3>Livraison offerte dès 69 €</h3><p class="muted">Et 4,90 € en dessous. Le délai complet est affiché au panier.</p></div>
       <div><h3>Runes vérifiées</h3><p class="muted">Nos transcriptions suivent les règles des runes, pas un alphabet inventé.</p></div>
     </div>
   </section>

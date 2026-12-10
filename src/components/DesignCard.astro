@@ -1,19 +1,22 @@
 ---
 import { SUPPORTS, type Design } from '../../shared/catalog';
 import { euros } from '../../shared/pricing';
+import Mockup from './Mockup.astro';
 
 interface Props { design: Design }
 const { design } = Astro.props;
 const from = Math.min(...design.supports.map((s) => SUPPORTS[s].priceCents));
+const main = design.supports.includes('hoodie') ? 'hoodie' : design.supports[0];
 ---
 <a class="card" href={`/produits/${design.slug}`}>
-  <div class="mock Noir">
+  <div style="position:relative">
     {design.limitedUntil && <span class="tag">Édition limitée</span>}
-    {design.personalizable && <span class="tag">Personnalisable</span>}
-    {design.name}
+    {!design.limitedUntil && design.personalizable && <span class="tag">Personnalisable</span>}
+    <Mockup support={main} slug={design.slug} />
   </div>
   <div class="body">
     <h3>{design.name}</h3>
-    <span class="muted">À partir de {euros(from)}</span>
+    <span class="muted">{design.supports.map((s) => SUPPORTS[s].name.split(' ')[0]).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3).join(' · ')}</span><br />
+    <strong>À partir de {euros(from)}</strong>
   </div>
 </a>

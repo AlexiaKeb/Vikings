@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
 import { storefrontDesigns } from '../../lib/storefront';
+import { mockupSvg } from '../../lib/mockup';
 
 export async function getStaticPaths() {
   return (await storefrontDesigns()).map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
@@ -27,9 +28,14 @@ const productLd = {
 <Base title={design.name} description={design.story}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
   <div class="wrap product">
-    <div>
-      <div class="mock Noir" id="mock" style="font-size:1.6rem">{design.name}</div>
-      <p class="muted" style="font-size:0.85rem">Visuel provisoire : remplacé par les photos portées des échantillons.</p>
+    <div class="gallery">
+      <div class="stage" id="mock" set:html={mockupSvg(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug)} />
+      <div class="thumbs" id="thumbs">
+        {design.supports.map((sp) => generatorPage
+          ? <div class="t" set:html={mockupSvg(sp, 'Noir', design.slug)} />
+          : <button type="button" data-support={sp} aria-label={SUPPORTS[sp].name} aria-pressed="false" set:html={mockupSvg(sp, 'Noir', design.slug)} />)}
+      </div>
+      <p class="muted" style="font-size:0.85rem">Aperçu illustratif du design sur la pièce. Les photos portées arrivent avec les échantillons.</p>
     </div>
 
     {generatorPage ? (
@@ -98,7 +104,7 @@ const productLd = {
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
-import { storefrontDesigns } from '../../lib/storefront';
+import { mockupSvg } from '../../lib/mockup';
     import type { SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };
@@ -115,6 +121,11 @@ import { storefrontDesigns } from '../../lib/storefront';
     const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
     const preview = document.getElementById('rune-preview');
     const mock = document.getElementById('mock')!;
+    const thumbs = [...document.querySelectorAll<HTMLButtonElement>('#thumbs button')];
+    thumbs.forEach((t) => t.addEventListener('click', () => {
+      const radio = form.querySelector<HTMLInputElement>(`[name=format][value="support:${t.dataset.support}"]`);
+      if (radio) { radio.checked = true; form.dispatchEvent(new Event('change', { bubbles: true })); }
+    }));
 
     const current = () => formats.find((f) => f.value === (form.querySelector<HTMLInputElement>('[name=format]:checked')!).value)!;
 
@@ -142,7 +153,14 @@ import { storefrontDesigns } from '../../lib/storefront';
       const extra = perso && perso.value.trim() ? persoCents * apparel : 0;
       priceEl.textContent = euros(f.cents + extra);
       const color = apparel ? (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value : 'Standard';
-      mock.className = `mock ${color.replace(/\s+/g, '-')}`;
+      const shown = f.items[0] as SupportId;
+      const garmentColor = supports[shown].kind === 'apparel' ? color : 'Noir';
+      mock.innerHTML = mockupSvg(shown, garmentColor, form.dataset.slug!);
+      thumbs.forEach((t) => {
+        const sp = t.dataset.support as SupportId;
+        t.innerHTML = mockupSvg(sp, supports[sp].kind === 'apparel' ? garmentColor : 'Noir', form.dataset.slug!);
+        t.setAttribute('aria-pressed', String(sp === shown && f.items.length === 1));
+      });
       if (perso && preview) preview.textContent = toRunes(perso.value, 'recent');
     }
 

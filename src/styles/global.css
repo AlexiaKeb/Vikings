@@ -108,3 +108,29 @@ footer.site { background: #08090a; color: var(--muted); padding: 44px 0; font-si
 footer.site strong { color: var(--bone); }
 footer.site a { display: block; text-decoration: none; margin: 4px 0; }
 footer.site .cols { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+
+/* Aperçus produit */
+.stage { background: #e8e2d6; overflow: hidden; }
+.stage svg { transition: opacity .15s; }
+.gallery .stage { border: 1px solid var(--line); }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 10px; }
+.thumbs button, .thumbs div.t { padding: 0; border: 2px solid var(--line); background: #e8e2d6; cursor: pointer; overflow: hidden; }
+.thumbs button[aria-pressed="true"] { border-color: var(--ember); }
+.thumbs .stage { pointer-events: none; }
+
+/* Structure des pages : chaque section a un titre clair, une phrase d'aide et un lien « tout voir » */
+.sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 28px; }
+.sec-head h2 { margin: 0; }
+.sec-head p { margin: 4px 0 0; }
+.sec-link { color: var(--ember-text); font-weight: 600; text-decoration: none; }
+.hero-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
+@media (max-width: 860px) { .hero-grid { grid-template-columns: 1fr; } .hero-grid .stage { max-width: 380px; } }
+.paths { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.path { display: flex; gap: 20px; align-items: center; padding: 22px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; }
+.path:hover { border-color: var(--gold); }
+.path .stage { width: 120px; flex: none; }
+.path strong { font-size: 1.25rem; display: block; margin-bottom: 4px; }
+.steps { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); counter-reset: s; }
+.steps > div { counter-increment: s; background: var(--surface); border: 1px solid var(--line); padding: 22px; }
+.steps > div::before { content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ember); color: var(--night); font-weight: 800; margin-bottom: 12px; }
+.steps strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }

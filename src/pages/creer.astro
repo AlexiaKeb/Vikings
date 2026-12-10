@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import Mockup from '../components/Mockup.astro';
+const TOOLS = [
+  { href: '/runes', slug: 'ton-nom-en-runes', color: 'Noir', title: 'Ton prénom en runes', text: 'Futhark récent ou ancien, 3 styles, en haute définition.', cta: 'Gratuit, sans compte' },
+  { href: '/bouclier', slug: 'bouclier-du-clan', color: 'Vert forêt', title: 'Le bouclier du clan', text: 'Ton animal totem, tes couleurs, ton nom de clan en runes.', cta: 'Créer mon bouclier' },
+  { href: '/nom-viking', slug: 'nom-viking', color: 'Sable', title: 'Ton nom viking', text: 'Prénom norrois, patronyme et surnom, avec certificat.', cta: 'Trouver mon nom' },
+  { href: '/arbre', slug: 'arbre-du-clan', color: 'Noir', title: 'L’arbre du clan', text: 'Ta famille en runes, en toile ou en affiche.', cta: 'Composer mon arbre' },
+];
+---
+<Base title="Créer ma pièce" description="Ton prénom en runes, ton bouclier, ton nom viking, l’arbre de ta famille : crée une pièce qui n’existe qu’une fois.">
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">Pièces uniques</p>
+      <h1>Créer ma pièce</h1>
+      <p class="muted" style="max-width:640px">Choisis un créateur, compose ton design, vois-le sur la pièce, puis commande. Chaque création se télécharge aussi.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:28px">
+        {TOOLS.map((t) => (
+          <a class="card" href={t.href}>
+            <Mockup support="tshirt" slug={t.slug} color={t.color} />
+            <div class="body"><h3>{t.title}</h3><span class="muted">{t.text}</span><br /><strong style="color:var(--ember-text)">{t.cta} →</strong></div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
