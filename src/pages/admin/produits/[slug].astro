@@ -1,0 +1,78 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { DESIGNS, SUPPORTS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../../shared/catalog';
+import { euros } from '../../../../shared/pricing';
+
+export function getStaticPaths() {
+  return DESIGNS.map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
+}
+const { design } = Astro.props as { design: Design };
+const line = LINES.find((l) => l.id === design.line)!;
+---
+<Admin title={`Produit · ${design.name}`} active="/admin/produits">
+  <div><a href="/admin/produits" class="muted" style="font-size:13px;text-decoration:none">← Produits</a><h1 style="margin-top:6px">{design.name}</h1></div>
+  <div class="row" id="page" data-slug={design.slug} data-name={design.name} data-story={design.story}>
+    <form id="form" style="flex:2 1 460px;display:flex;flex-direction:column;gap:16px">
+      <section class="card" style="display:flex;flex-direction:column;gap:12px">
+        <label class="f">Titre<input class="f" name="title" maxlength="80" placeholder={design.name} /></label>
+        <label class="f">Description
+          <textarea class="f" name="description" rows="6" maxlength="1500" style="resize:vertical;font:15px Inter,sans-serif;padding:10px 12px;border:1px solid #d9d5cc;border-radius:10px"></textarea>
+        </label>
+        <span class="muted" style="font-size:12px">Laisse vide pour garder le texte d’origine. Ton : tutoiement, phrases courtes, « pièce » plutôt que « produit ».</span>
+      </section>
+      <section class="card" style="display:flex;flex-direction:column;gap:12px">
+        <h2 style="margin:0">Organisation</h2>
+        <label class="f">Tags (séparés par des virgules)<input class="f" name="tags" placeholder="drakkar, héritage, cadeau" /></label>
+        <label class="f">Ordre d’affichage<input class="f" name="sort_order" inputmode="numeric" value="0" /></label>
+        <span class="muted" style="font-size:12px">Plus le nombre est petit, plus le produit apparaît tôt (0 = ordre du catalogue).</span>
+      </section>
+      <div style="display:flex;gap:10px;align-items:center"><button class="btn" id="save" type="submit">Enregistrer</button><span id="msg" class="muted"></span></div>
+    </form>
+    <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px">
+      <section class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h2 style="margin:0">Statut</h2>
+        <select class="f" form="form" name="status"><option value="active">Actif</option><option value="draft">Brouillon (retiré du site)</option></select>
+      </section>
+      <section class="card">
+        <h2>Supports et prix</h2>
+        <p class="muted" style="margin:0 0 8px;font-size:13px">Ligne {line.name}{design.personalizable ? ' · personnalisable' : ''}. Fixés dans le catalogue du code.</p>
+        <table>{design.supports.map((s) => <tr><td>{SUPPORTS[s].name}</td><td>{euros(SUPPORTS[s].priceCents)}</td></tr>)}</table>
+        {design.personalizable && <p class="muted" style="margin:8px 0 0;font-size:12px">+{euros(PERSONALIZATION_CENTS)} par vêtement personnalisé.</p>}
+      </section>
+      <a class="btn ghost" style="text-align:center;text-decoration:none" href={`/produits/${design.slug}`} target="_blank" rel="noopener">Voir sur la boutique ↗</a>
+    </aside>
+  </div>
+
+  <script>
+    import { requireSession, adminApi, showError } from '../../../scripts/admin';
+    const page = document.getElementById('page')!;
+    const slug = page.dataset.slug!;
+    const form = document.getElementById('form') as HTMLFormElement;
+    const field = (n: string) => document.querySelector<HTMLInputElement & HTMLTextAreaElement & HTMLSelectElement>(`[name="${n}"]`)!;
+    const msg = document.getElementById('msg')!;
+    field('description').placeholder = page.dataset.story ?? '';
+    (async () => {
+      try {
+        await requireSession();
+        const all = await adminApi<{ design_slug: string; title: string | null; description: string | null; status: string; tags: string[]; sort_order: number }[]>('/products');
+        const o = all.find((x) => x.design_slug === slug);
+        if (!o) return;
+        field('title').value = o.title ?? ''; field('description').value = o.description ?? '';
+        field('status').value = o.status; field('tags').value = o.tags.join(', '); field('sort_order').value = String(o.sort_order);
+      } catch (e) { showError(msg, e); }
+    })();
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = document.getElementById('save') as HTMLButtonElement;
+      btn.disabled = true; msg.textContent = 'Enregistrement…';
+      try {
+        await adminApi(`/products/${slug}`, {
+          title: field('title').value, description: field('description').value, status: field('status').value,
+          tags: field('tags').value.split(',').map((t) => t.trim()).filter(Boolean), sort_order: Number(field('sort_order').value) || 0,
+        });
+        msg.textContent = 'Enregistré ✓ Pense à « Publier sur le site » depuis la liste des produits.';
+      } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
+      btn.disabled = false;
+    });
+  </script>
+</Admin>

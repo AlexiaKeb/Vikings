@@ -21,7 +21,8 @@
 - [x] Back-office : page Analyses (période libre, comparaison, par pièce, nouveaux/fidèles, pays, export CSV)
 - [x] Back-office : habillage et menu façon Shopify, page Paramètres (lecture seule)
 - [x] Réglages Général modifiables (table store_settings, route /api/admin/settings)
-- [ ] Back-office façon Shopify : paniers abandonnés, brouillons, collections, cartes cadeaux, réglages modifiables
+- [x] Produits façon Shopify : liste, fiche (titre, description, statut, tags, ordre), bouton Publier (hook Cloudflare Pages)
+- [ ] Back-office façon Shopify : paniers abandonnés, brouillons, collections, cartes cadeaux, réglages livraison/taxes
 - [ ] Brancher les dépenses Meta au tableau de bord (MER)
 - [ ] Pixel Meta côté site + flux catalogue
 - [ ] Recette : 10 commandes en mode test Stripe, 2 vraies commandes

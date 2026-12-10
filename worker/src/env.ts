@@ -14,4 +14,5 @@ export interface Env {
   META_CAPI_TOKEN: string;
   BREVO_API_KEY: string;
   SUPABASE_SERVICE_KEY: string;
+  PAGES_DEPLOY_HOOK?: string; // URL du hook de déploiement Cloudflare Pages (bouton « Publier »)
 }

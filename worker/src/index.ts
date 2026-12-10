@@ -10,6 +10,7 @@ import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
+import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
 const json = (data: unknown, status = 200, origin = '*') =>
   new Response(JSON.stringify(data), {
@@ -35,6 +36,7 @@ export default {
     }
     try {
       if (url.pathname.startsWith('/api/admin/')) return await admin(request, env, url, origin);
+      if (request.method === 'GET' && url.pathname === '/api/catalog') return json(await publicCatalog(env), 200, origin);
       if (request.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405, origin);
       switch (url.pathname) {
         case '/api/checkout': return await checkout(request, env, origin);
@@ -204,5 +206,8 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);
   if (request.method === 'POST' && path === '/settings') return json(await saveSettings(env, body), 200, origin);
+  if (request.method === 'GET' && path === '/products') return json(await listOverrides(env), 200, origin);
+  if (request.method === 'POST' && (m = path.match(/^\/products\/([a-z0-9-]+)$/))) return json(await saveOverride(env, m[1], body), 200, origin);
+  if (request.method === 'POST' && path === '/publish') return json(await publishSite(env), 200, origin);
   return json({ error: 'Introuvable' }, 404, origin);
 }

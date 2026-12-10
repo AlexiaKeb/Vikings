@@ -107,3 +107,16 @@ create table store_settings (
 insert into store_settings (id) values (1) on conflict do nothing;
 alter table store_settings enable row level security;
 create policy "admin lit les réglages" on store_settings for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+
+-- Fiches produit modifiables depuis le back-office (textes, statut, tags, ordre). Les prix restent dans shared/catalog.ts.
+-- Aucun accès direct : lecture et écriture passent par le Worker (clé service).
+create table product_overrides (
+  design_slug text primary key,
+  title text,
+  description text,
+  status text not null default 'active' check (status in ('active', 'draft')),
+  tags text[] not null default '{}',
+  sort_order int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table product_overrides enable row level security;

@@ -2,10 +2,11 @@
 import Base from '../layouts/Base.astro';
 import DesignCard from '../components/DesignCard.astro';
 import { BRAND } from '../config';
-import { DESIGNS, PACKS } from '../../shared/catalog';
+import { PACKS } from '../../shared/catalog';
+import { storefrontDesigns } from '../lib/storefront';
 import { euros } from '../../shared/pricing';
 const kit = PACKS.find((p) => p.slug === 'kit-du-clan')!;
-const featured = DESIGNS.filter((d) => !d.generator || d.generator === 'runes').slice(0, 4);
+const featured = (await storefrontDesigns()).filter((d) => !d.generator || d.generator === 'runes').slice(0, 4);
 const TOOLS = [
   { href: '/runes', glyph: 'ᛋᛁᚴᚱᛁᛏ', title: 'Ton prénom en runes', text: 'Futhark récent ou ancien, 3 styles, en haute définition.', cta: 'Gratuit →' },
   { href: '/bouclier', glyph: 'ᚢᛚᚠ', title: 'Le bouclier du clan', text: 'Ton animal totem, tes couleurs, tes runes.', cta: 'Créer →' },

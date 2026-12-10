@@ -1,0 +1,33 @@
+// Designs affichés sur le site : catalogue du code + fiches modifiées dans le back-office (textes, statut, ordre).
+// Lu au build depuis le Worker. Si le Worker ne répond pas, le site se construit avec le catalogue du code.
+import { DESIGNS, type Design } from '../../shared/catalog';
+import { BRAND } from '../config';
+
+export type StoreDesign = Design & { tags: string[] };
+interface CatalogResponse {
+  drafts: string[];
+  overrides: { design_slug: string; title: string | null; description: string | null; tags: string[]; sort_order: number }[];
+}
+
+let cache: Promise<StoreDesign[]> | undefined;
+
+async function build(): Promise<StoreDesign[]> {
+  let data: CatalogResponse = { drafts: [], overrides: [] };
+  try {
+    const res = await fetch(`${BRAND.apiUrl}/api/catalog`, { signal: AbortSignal.timeout(8000) });
+    if (res.ok) data = (await res.json()) as CatalogResponse;
+    else console.warn(`[catalogue] le Worker répond ${res.status} : catalogue du code utilisé`);
+  } catch {
+    console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
+  }
+  const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));
+  return DESIGNS.filter((d) => !data.drafts.includes(d.slug))
+    .map((d, i) => {
+      const o = data.overrides.find((x) => x.design_slug === d.slug);
+      return { index: i, design: { ...d, name: o?.title || d.name, story: o?.description || d.story, tags: o?.tags ?? [] } };
+    })
+    .sort((a, b) => (order.get(a.design.slug) ?? 0) - (order.get(b.design.slug) ?? 0) || a.index - b.index)
+    .map((x) => x.design);
+}
+
+export const storefrontDesigns = () => (cache ??= build());

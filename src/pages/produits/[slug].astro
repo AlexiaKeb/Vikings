@@ -1,10 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { DESIGNS, SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
+import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
+import { storefrontDesigns } from '../../lib/storefront';
 
-export function getStaticPaths() {
-  return DESIGNS.map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
+export async function getStaticPaths() {
+  return (await storefrontDesigns()).map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
 }
 const { design } = Astro.props as { design: Design };
 const line = LINES.find((l) => l.id === design.line)!;
@@ -97,6 +98,7 @@ const productLd = {
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
+import { storefrontDesigns } from '../../lib/storefront';
     import type { SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };

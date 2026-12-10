@@ -1,14 +1,14 @@
 ---
-import Admin from '../../layouts/Admin.astro';
-import { SUPPORTS, PACKS, PERSONALIZATION_CENTS, PACK_CREATION_RATE } from '../../../shared/catalog';
-import { FREE_SHIPPING_THRESHOLD_CENTS } from '../../../shared/pricing';
+import Admin from '../../../layouts/Admin.astro';
+import { SUPPORTS, PACKS, PERSONALIZATION_CENTS, PACK_CREATION_RATE } from '../../../../shared/catalog';
+import { FREE_SHIPPING_THRESHOLD_CENTS } from '../../../../shared/pricing';
 const catalog = {
   supports: Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name, kind: s.kind, priceCents: s.priceCents })),
   packs: PACKS.map((p) => ({ slug: p.slug, name: p.name, priceCents: p.priceCents, items: p.items })),
   perso: PERSONALIZATION_CENTS, packRate: PACK_CREATION_RATE, freeShip: FREE_SHIPPING_THRESHOLD_CENTS,
 };
 ---
-<Admin title="Produits et marges" active="/admin/produits">
+<Admin title="Produits et marges" active="/admin/produits/marges">
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
     <div style="flex:1 1 300px">
       <h1>Produits et marges</h1>
@@ -26,7 +26,7 @@ const catalog = {
   <div style="display:flex;gap:10px;align-items:center"><button type="button" class="btn" id="save">Enregistrer les coûts</button><span id="msg" class="muted"></span></div>
 
   <script>
-    import { supabase, requireSession, euros, el, showError } from '../../scripts/admin';
+    import { supabase, requireSession, euros, el, showError } from '../../../scripts/admin';
 
     type Sup = { id: string; name: string; kind: 'apparel' | 'object'; priceCents: number };
     const cat = JSON.parse(document.getElementById('catalog')!.dataset.catalog!) as { supports: Sup[]; packs: { slug: string; name: string; priceCents: number; items: string[] }[]; perso: number; packRate: number; freeShip: number };

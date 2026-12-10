@@ -48,6 +48,7 @@ npx wrangler secret put GELATO_WEBHOOK_TOKEN
 npx wrangler secret put META_CAPI_TOKEN
 npx wrangler secret put BREVO_API_KEY
 npx wrangler secret put SUPABASE_SERVICE_KEY
+npx wrangler secret put PAGES_DEPLOY_HOOK   # URL du hook de déploiement Cloudflare Pages (bouton « Publier » du back-office)
 # puis renseigner les [vars] de wrangler.toml (SITE_URL, SUPABASE_URL…)
 npx wrangler deploy
 ```

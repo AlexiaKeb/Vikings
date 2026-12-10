@@ -1,0 +1,71 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { DESIGNS, SUPPORTS, LINES } from '../../../../shared/catalog';
+const items = DESIGNS.map((d) => ({
+  slug: d.slug, name: d.name, line: LINES.find((l) => l.id === d.line)!.name, personalizable: !!d.personalizable,
+  supports: d.supports.length, fromCents: Math.min(...d.supports.map((s) => SUPPORTS[s].priceCents)),
+}));
+---
+<Admin title="Produits" active="/admin/produits">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+    <h1 style="flex:1 1 200px">Produits</h1>
+    <a class="btn ghost" href="/admin/produits/marges" style="text-decoration:none">Coûts et marges</a>
+    <button type="button" class="btn" id="publish">Publier sur le site</button>
+  </div>
+  <p class="alert" id="msg" hidden></p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <div class="chips" id="tabs"></div>
+    <input id="q" class="f" aria-label="Rechercher un produit" placeholder="Rechercher un produit…" style="margin-left:auto;max-width:300px" />
+  </div>
+  <div class="table-wrap" id="catalog" data-items={JSON.stringify(items)}>
+    <table><thead><tr><th>Produit</th><th>Statut</th><th>Ligne</th><th>Supports</th><th>Prix dès</th><th>Tags</th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table>
+  </div>
+  <p class="muted" style="margin:0;font-size:13px">Les titres, descriptions, statuts et tags se modifient ici. Les prix et les supports restent fixés dans le catalogue du code. Après un changement, clique sur « Publier sur le site ».</p>
+
+  <script>
+    import { requireSession, adminApi, euros, el, showError } from '../../../scripts/admin';
+    type Item = { slug: string; name: string; line: string; personalizable: boolean; supports: number; fromCents: number };
+    type Ov = { design_slug: string; title: string | null; status: 'active' | 'draft'; tags: string[] };
+    const items = JSON.parse(document.getElementById('catalog')!.dataset.items!) as Item[];
+    let ov = new Map<string, Ov>();
+    let tab = 'all';
+    const TABS: [string, string][] = [['all', 'Tous'], ['active', 'Actifs'], ['draft', 'Brouillons']];
+    const status = (i: Item) => ov.get(i.slug)?.status ?? 'active';
+
+    function render() {
+      const q = (document.getElementById('q') as HTMLInputElement).value.trim().toLowerCase();
+      document.getElementById('tabs')!.replaceChildren(...TABS.map(([id, label]) => {
+        const b = el('button', { type: 'button', className: `chip${id === tab ? ' on' : ''}`, textContent: `${label} · ${items.filter((i) => id === 'all' || status(i) === id).length}` });
+        b.addEventListener('click', () => { tab = id; render(); });
+        return b;
+      }));
+      const list = items.filter((i) => (tab === 'all' || status(i) === tab) && (!q || `${ov.get(i.slug)?.title ?? i.name} ${i.line} ${(ov.get(i.slug)?.tags ?? []).join(' ')}`.toLowerCase().includes(q)));
+      document.getElementById('rows')!.replaceChildren(...(list.length ? list.map((i) => {
+        const o = ov.get(i.slug);
+        const a = el('a', { href: `/admin/produits/${i.slug}`, className: 'linkish', style: 'text-decoration:none', textContent: o?.title || i.name });
+        return el('tr', {},
+          el('td', {}, a, i.personalizable ? el('span', { className: 'muted', style: 'font-size:12px;margin-left:8px', textContent: 'Personnalisable' }) : ''),
+          el('td', {}, el('span', { className: `pill ${status(i) === 'active' ? 'green' : 'grey'}`, textContent: status(i) === 'active' ? 'Actif' : 'Brouillon' })),
+          el('td', { textContent: i.line }), el('td', { textContent: String(i.supports) }), el('td', { textContent: euros(i.fromCents) }),
+          el('td', { className: 'muted', textContent: (o?.tags ?? []).join(', ') || '—' }));
+      }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucun produit.' }))]));
+    }
+
+    document.getElementById('q')!.addEventListener('input', render);
+    document.getElementById('publish')!.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement; const msg = document.getElementById('msg')!;
+      btn.disabled = true; msg.hidden = false; msg.className = 'alert'; msg.textContent = 'Republication en cours…';
+      try { await adminApi('/publish', {}); msg.className = 'alert green'; msg.textContent = 'Republication lancée : le site se met à jour dans une ou deux minutes.'; }
+      catch (e) { msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
+      btn.disabled = false;
+    });
+
+    (async () => {
+      try {
+        await requireSession();
+        ov = new Map((await adminApi<Ov[]>('/products')).map((o) => [o.design_slug, o]));
+      } catch (e) { showError(document.getElementById('msg')!, e); document.getElementById('msg')!.hidden = false; }
+      render();
+    })();
+  </script>
+</Admin>

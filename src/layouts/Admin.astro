@@ -13,7 +13,7 @@ type Item = [string, string, string, [string | null, string][]?];
 const ITEMS: Item[] = [
   ['/admin', 'Accueil', '⌂'],
   ['/admin/commandes', 'Commandes', '▤', [[null, 'Brouillons'], [null, 'Paniers abandonnés']]],
-  ['/admin/produits', 'Produits', '◆', [[null, 'Collections'], [null, 'Cartes cadeaux']]],
+  ['/admin/produits', 'Produits', '◆', [['/admin/produits/marges', 'Coûts et marges'], [null, 'Collections'], [null, 'Cartes cadeaux']]],
   ['/admin/clients', 'Clients', '☺'],
   ['/admin/creations', 'Marketing', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],
   ['/admin/reductions', 'Réductions', '%'],

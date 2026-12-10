@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import DesignCard from '../../components/DesignCard.astro';
-import { DESIGNS, LINES, PACKS, SUPPORTS } from '../../../shared/catalog';
+import { LINES, PACKS, SUPPORTS } from '../../../shared/catalog';
+import { storefrontDesigns } from '../../lib/storefront';
 import { euros } from '../../../shared/pricing';
 
 export function getStaticPaths() {
@@ -9,7 +10,7 @@ export function getStaticPaths() {
 }
 const { slug } = Astro.params;
 const line = LINES.find((l) => l.id === slug);
-const designs = line ? DESIGNS.filter((d) => d.line === line.id) : [];
+const designs = line ? (await storefrontDesigns()).filter((d) => d.line === line.id) : [];
 ---
 <Base title={line ? `Ligne ${line.name}` : 'Packs'}>
   <section>
