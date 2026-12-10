@@ -93,11 +93,18 @@ export function mockupSvg(support: SupportId, color: string, slug: string): stri
     <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug, isApparel && color !== 'Sable')}</svg></svg>`;
 }
 
-/** Aperçu à afficher : la vraie photo Printful si elle existe pour ce support et cette couleur, sinon l'illustration. */
-export function mockupHtml(support: SupportId, color: string, slug: string, photos: Record<string, string> = {}): string {
+/** Aperçu à afficher : la vraie photo Printful (vue n° `view`) si elle existe pour ce support et cette couleur, sinon l'illustration. */
+export function mockupHtml(support: SupportId, color: string, slug: string, photos: Record<string, string[]> = {}, view = 0): string {
   const isApparel = support === 'tshirt' || support === 'hoodie' || support === 'sweat';
-  const url = photos[`${support}|${isApparel ? color : 'Standard'}`];
+  const list = photos[`${support}|${isApparel ? color : 'Standard'}`] ?? [];
+  const url = list[view] ?? list[0];
   return url
     ? `<img src="${url}" alt="Aperçu ${slug} en ${support}" loading="lazy" style="display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#fff">`
     : mockupSvg(support, color, slug);
+}
+
+/** Toutes les vues disponibles (photos) pour ce support et cette couleur. */
+export function mockupViews(support: SupportId, color: string, photos: Record<string, string[]> = {}): string[] {
+  const isApparel = support === 'tshirt' || support === 'hoodie' || support === 'sweat';
+  return photos[`${support}|${isApparel ? color : 'Standard'}`] ?? [];
 }

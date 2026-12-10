@@ -32,6 +32,7 @@ const productLd = {
   <div class="wrap product">
     <div class="gallery">
       <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug, photos)} />
+      <div class="thumbs" id="views" hidden></div>
       <div class="thumbs" id="thumbs">
         {design.supports.map((sp) => generatorPage
           ? <div class="t" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />
@@ -106,7 +107,7 @@ const productLd = {
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
-import { mockupHtml } from '../../lib/mockup';
+import { mockupHtml, mockupViews } from '../../lib/mockup';
     import type { SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };
@@ -123,7 +124,8 @@ import { mockupHtml } from '../../lib/mockup';
     const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
     const preview = document.getElementById('rune-preview');
     const mock = document.getElementById('mock')!;
-    const photos: Record<string, string> = JSON.parse(mock.dataset.photos ?? '{}');
+    let view = 0, lastKey = '';
+    const photos: Record<string, string[]> = JSON.parse(mock.dataset.photos ?? '{}');
     const thumbs = [...document.querySelectorAll<HTMLButtonElement>('#thumbs button')];
     thumbs.forEach((t) => t.addEventListener('click', () => {
       const radio = form.querySelector<HTMLInputElement>(`[name=format][value="support:${t.dataset.support}"]`);
@@ -158,7 +160,17 @@ import { mockupHtml } from '../../lib/mockup';
       const color = apparel ? (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value : 'Standard';
       const shown = f.items[0] as SupportId;
       const garmentColor = supports[shown].kind === 'apparel' ? color : 'Noir';
-      mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos);
+      const views = mockupViews(shown, garmentColor, photos);
+      const key = `${shown}|${garmentColor}`;
+      if (key !== lastKey) { view = 0; lastKey = key; }
+      mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos, view);
+      const vbox = document.getElementById('views')!;
+      vbox.hidden = views.length < 2;
+      vbox.replaceChildren(...views.map((u, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Vue ${i + 1}`); b.setAttribute('aria-pressed', String(i === view));
+        const img = document.createElement('img'); img.src = u; img.alt = ''; img.loading = 'lazy'; img.style.cssText = 'display:block;width:100%;aspect-ratio:1;object-fit:cover';
+        b.append(img); b.addEventListener('click', () => { view = i; render(); }); return b;
+      }));
       thumbs.forEach((t) => {
         const sp = t.dataset.support as SupportId;
         t.innerHTML = mockupHtml(sp, supports[sp].kind === 'apparel' ? garmentColor : 'Noir', form.dataset.slug!, photos);

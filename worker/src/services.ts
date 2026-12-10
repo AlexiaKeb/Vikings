@@ -16,7 +16,8 @@ export async function db<T = unknown>(env: Env, path: string, init: RequestInit 
     },
   });
   if (!res.ok) throw new Error(`Supabase ${path} : ${res.status} ${await res.text()}`);
-  return (res.status === 204 ? null : await res.json()) as T;
+  const text = res.status === 204 ? '' : await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 // ---------- Gelato ----------

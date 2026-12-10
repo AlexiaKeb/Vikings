@@ -96,10 +96,15 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
   const missingColors = colors.filter((c) => !variants[c]);
   if (!Object.keys(variants).length) throw new AdminError(`Aucune couleur trouvée chez Printful pour ce modèle (${colors.join(', ')}).`);
 
-  const styles = await pf<{ data?: { placement: string; technique?: string; print_area_width?: number; print_area_height?: number }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
+  const styles = await pf<{ data?: { placement: string; technique?: string; print_area_width?: number; print_area_height?: number; mockup_styles?: { id: number; category_name?: string; view_name?: string }[] }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
   const list = styles.data ?? [];
   const area = list.find((s) => s.placement === 'front') ?? list.find((s) => s.placement === 'default') ?? list[0];
   if (!area) throw new AdminError('Printful ne propose aucun emplacement d’impression pour ce modèle.');
+
+  // Plusieurs vues : à plat, sur mannequin, en situation… (4 au maximum par pièce, pour rester sous la limite de Printful).
+  const seenViews = new Set<string>();
+  const styleIds = (area.mockup_styles ?? []).filter((m) => { const k = `${m.category_name ?? ''}|${m.view_name ?? ''}`; if (seenViews.has(k)) return false; seenViews.add(k); return true; }).slice(0, 4).map((m) => m.id);
+  const styleLabel = new Map((area.mockup_styles ?? []).map((m) => [String(m.id), [m.category_name, m.view_name].filter(Boolean).join(' · ')]));
 
   // Un seul fichier par envoi : clair pour les pièces sombres, sinon foncé. Sable et objets = foncé.
   const results: { support: string; color: string; url: string }[] = [];
@@ -113,7 +118,7 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
     }
     const created = await pf<{ data?: { id: number }[] | { id: number } }>(env, '/v2/mockup-tasks', {
       format: 'jpg',
-      products: [{ source: 'catalog', catalog_product_id: productId, catalog_variant_ids: group.map((c) => variants[c]), placements: [{ placement: area.placement, technique: area.technique, layers: [layer] }] }],
+      products: [{ source: 'catalog', catalog_product_id: productId, catalog_variant_ids: group.map((c) => variants[c]), ...(styleIds.length ? { mockup_style_ids: styleIds } : {}), placements: [{ placement: area.placement, technique: area.technique, layers: [layer] }] }],
     });
     const taskId = Array.isArray(created.data) ? created.data[0]?.id : created.data?.id;
     if (!taskId) throw new AdminError('Printful n’a pas créé la tâche d’aperçu.', 502);
@@ -127,31 +132,63 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
     }
     if (task?.status !== 'completed') throw new AdminError('L’aperçu met trop de temps : réessaie dans une minute.', 504);
 
+    const rows: { design_slug: string; support: string; color: string; style_id: string; label: string; url: string; updated_at: string }[] = [];
     for (const c of group) {
       const vm = (task.catalog_variant_mockups ?? []).find((v: any) => v.catalog_variant_id === variants[c]);
-      const imageUrl: string | undefined = vm?.mockups?.[0]?.mockup_url;
-      if (!imageUrl) { missingColors.push(c); continue; }
-      const img = await fetch(imageUrl);
-      if (!img.ok) throw new AdminError('Impossible de récupérer l’image chez Printful.', 502);
-      const path = `${slug}/${support}-${c.toLowerCase().replace(/[^a-z]+/g, '-')}.jpg`;
-      const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/mockups/${path}`, {
-        method: 'POST',
-        headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'image/jpeg', 'x-upsert': 'true' },
-        body: await img.arrayBuffer(),
-      });
-      if (!up.ok) throw new AdminError(`Enregistrement de l’image impossible (${up.status}).`, 502);
-      const publicUrl = `${env.SUPABASE_URL}/storage/v1/object/public/mockups/${path}?v=${Date.now()}`;
-      await db(env, 'design_mockups?on_conflict=design_slug,support,color', {
-        method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ design_slug: slug, support, color: c, url: publicUrl, updated_at: new Date().toISOString() }),
-      });
-      results.push({ support, color: c, url: publicUrl });
+      const mockups: any[] = vm?.mockups ?? [];
+      if (!mockups.length) { missingColors.push(c); continue; }
+      for (const m of mockups.slice(0, 4)) {
+        if (!m.mockup_url) continue;
+        const styleId = String(m.style_id ?? m.id ?? rows.length);
+        const img = await fetch(m.mockup_url);
+        if (!img.ok) throw new AdminError('Impossible de récupérer l’image chez Printful.', 502);
+        const path = `${slug}/${support}-${c.toLowerCase().replace(/[^a-z]+/g, '-')}-${styleId}.jpg`;
+        const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/mockups/${path}`, {
+          method: 'POST',
+          headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'image/jpeg', 'x-upsert': 'true' },
+          body: await img.arrayBuffer(),
+        });
+        if (!up.ok) throw new AdminError(`Enregistrement de l’image impossible (${up.status}).`, 502);
+        rows.push({ design_slug: slug, support, color: c, style_id: styleId, label: (styleLabel.get(styleId) || m.display_name || m.view_name || 'Vue').slice(0, 80),
+          url: `${env.SUPABASE_URL}/storage/v1/object/public/mockups/${path}?v=${Date.now()}`, updated_at: new Date().toISOString() });
+      }
+    }
+    if (rows.length) {
+      await db(env, 'design_mockup_images?on_conflict=design_slug,support,color,style_id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
+      // Première génération : la première vue devient la vue principale.
+      for (const c of new Set(rows.map((r) => r.color))) {
+        const q = `design_slug=eq.${encodeURIComponent(slug)}&support=eq.${support}&color=eq.${encodeURIComponent(c)}`;
+        const has = await db<{ id: string }[]>(env, `design_mockup_images?${q}&is_primary=eq.true&select=id`);
+        if (!has.length) {
+          const first = await db<{ id: string }[]>(env, `design_mockup_images?${q}&select=id&order=updated_at.asc&limit=1`);
+          if (first[0]) await db(env, `design_mockup_images?id=eq.${first[0].id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ is_primary: true }) });
+        }
+      }
+      results.push(...rows.map((r) => ({ support, color: r.color, url: r.url })));
     }
   }
   return { support, model: pname, results, missing: missingColors };
 }
 
 export async function listMockups(env: Env, slug: string) {
-  const items = await db<{ support: string; color: string; url: string }[]>(env, `design_mockups?design_slug=eq.${encodeURIComponent(slug)}&select=support,color,url`);
+  const items = await db<{ id: string; support: string; color: string; style_id: string; label: string; url: string; shown: boolean; is_primary: boolean }[]>(
+    env, `design_mockup_images?design_slug=eq.${encodeURIComponent(slug)}&select=id,support,color,style_id,label,url,shown,is_primary&order=support,color,is_primary.desc,updated_at.asc`);
   return { hasFile: designHasFile(slug), combos: designHasFile(slug) ? mockupCombos(slug) : [], items };
+}
+
+/** Choisir ce qui s'affiche : montrer/cacher une vue, ou la définir comme vue principale de sa pièce et couleur. */
+export async function selectMockup(env: Env, body: Record<string, unknown>) {
+  const id = String(body.id ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new AdminError('Vue invalide');
+  const [row] = await db<{ design_slug: string; support: string; color: string }[]>(env, `design_mockup_images?id=eq.${id}&select=design_slug,support,color`);
+  if (!row) throw new AdminError('Vue introuvable', 404);
+  const patch: Record<string, boolean> = {};
+  if (typeof body.shown === 'boolean') patch.shown = body.shown;
+  if (body.primary === true) {
+    patch.is_primary = true; patch.shown = true;
+    await db(env, `design_mockup_images?design_slug=eq.${encodeURIComponent(row.design_slug)}&support=eq.${row.support}&color=eq.${encodeURIComponent(row.color)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ is_primary: false }) });
+  }
+  if (!Object.keys(patch).length) throw new AdminError('Rien à modifier');
+  await db(env, `design_mockup_images?id=eq.${id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+  return { ok: true };
 }

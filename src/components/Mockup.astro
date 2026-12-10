@@ -1,7 +1,7 @@
 ---
 import type { SupportId } from '../../shared/catalog';
 import { mockupHtml } from '../lib/mockup';
-interface Props { support: SupportId; slug: string; color?: string; photos?: Record<string, string> }
+interface Props { support: SupportId; slug: string; color?: string; photos?: Record<string, string[]> }
 const { support, slug, color = 'Noir', photos = {} } = Astro.props;
 ---
 <div class="stage" set:html={mockupHtml(support, color, slug, photos)} />

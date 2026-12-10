@@ -44,7 +44,7 @@ const line = LINES.find((l) => l.id === design.line)!;
         <span class="muted" style="font-size:13px">Génère les vraies photos de cette pièce sur chaque format et couleur. Puis clique sur « Publier » pour les voir sur le site.</span>
         <button class="btn" type="button" id="mk-go">Générer les aperçus</button>
         <div id="mk-out" style="font-size:13px;display:flex;flex-direction:column;gap:4px"></div>
-        <div id="mk-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px"></div>
+        <div id="mk-grid" style="display:grid;gap:10px"></div>
       </section>
       <a class="btn ghost" style="text-align:center;text-decoration:none" href={`/produits/${design.slug}`} target="_blank" rel="noopener">Voir sur la boutique ↗</a>
     </aside>
@@ -58,11 +58,26 @@ const line = LINES.find((l) => l.id === design.line)!;
     const field = (n: string) => document.querySelector<HTMLInputElement & HTMLTextAreaElement & HTMLSelectElement>(`[name="${n}"]`)!;
     const msg = document.getElementById('msg')!;
     field('description').placeholder = page.dataset.story ?? '';
-    type Mk = { hasFile: boolean; combos: { support: string; colors: string[] }[]; items: { support: string; color: string; url: string }[] };
-    const drawGrid = (items: Mk['items']) => document.getElementById('mk-grid')!.replaceChildren(...items.map((i) => {
-      const img = el('img', { src: i.url, alt: `${i.support} ${i.color}`, title: `${i.support} · ${i.color}`, loading: 'lazy', style: 'width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #ddd;border-radius:8px' });
-      return img;
-    }));
+    type Img = { id: string; support: string; color: string; label: string; url: string; shown: boolean; is_primary: boolean };
+    type Mk = { hasFile: boolean; combos: { support: string; colors: string[] }[]; items: Img[] };
+    const select = async (id: string, patch: { shown?: boolean; primary?: boolean }) => adminApi('/mockups/select', { id, ...patch });
+    const drawGrid = (items: Img[]) => {
+      const groups = new Map<string, Img[]>();
+      for (const i of items) { const k = `${i.support} · ${i.color}`; groups.set(k, [...(groups.get(k) ?? []), i]); }
+      document.getElementById('mk-grid')!.replaceChildren(...[...groups].map(([k, imgs]) => el('div', { style: 'grid-column:1/-1' },
+        el('strong', { style: 'font-size:12px', textContent: k }),
+        el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:4px' }, ...imgs.map((i) => {
+          const show = el('input', { type: 'checkbox', checked: i.shown }) as HTMLInputElement;
+          const star = el('input', { type: 'radio', name: `p-${k}`, checked: i.is_primary }) as HTMLInputElement;
+          show.addEventListener('change', async () => { try { await select(i.id, { shown: show.checked }); } catch (e) { show.checked = !show.checked; alert(e instanceof Error ? e.message : 'Échec'); } });
+          star.addEventListener('change', async () => { try { await select(i.id, { primary: true }); show.checked = true; } catch (e) { alert(e instanceof Error ? e.message : 'Échec'); } });
+          return el('div', { style: 'display:flex;flex-direction:column;gap:3px;font-size:11px' },
+            el('img', { src: i.url, alt: i.label, loading: 'lazy', style: 'width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #ddd;border-radius:8px' }),
+            el('span', { className: 'muted', textContent: i.label || 'Vue' }),
+            el('label', { style: 'display:flex;gap:4px;align-items:center' }, show, 'Afficher'),
+            el('label', { style: 'display:flex;gap:4px;align-items:center' }, star, 'Principale'));
+        })))));
+    };
     (async () => {
       try {
         await requireSession();
@@ -78,7 +93,7 @@ const line = LINES.find((l) => l.id === design.line)!;
           });
           go.addEventListener('click', async () => {
             go.disabled = true; out.replaceChildren();
-            let done = [...mk.items];
+            let done: Img[] = [...mk.items];
             for (const c of mk.combos) {
               const label = c.support;
               const line = el('div', { className: 'muted', textContent: `${label} : en cours…` });
@@ -86,9 +101,9 @@ const line = LINES.find((l) => l.id === design.line)!;
               for (let attempt = 0; attempt < 4; attempt++) {
                 try {
                   const r = await adminApi<{ results: { support: string; color: string; url: string }[]; missing: string[] }>('/mockups/generate', { slug, support: c.support });
+                  done = [];
                   line.style.color = ''; line.textContent = `${label} : ${r.results.length} aperçu(s) prêt(s) ✓${r.missing.length ? ` (couleur manquante : ${r.missing.join(', ')})` : ''}`;
-                  for (const x of r.results) done = [...done.filter((d) => !(d.support === x.support && d.color === x.color)), x];
-                  drawGrid(done);
+                  const fresh = await adminApi<Mk>(`/mockups/${slug}`); done = fresh.items; drawGrid(done);
                   break;
                 } catch (e) {
                   const m = e instanceof Error ? e.message : 'échec';

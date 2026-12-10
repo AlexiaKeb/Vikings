@@ -148,16 +148,21 @@ create policy "admin lit les profils clients" on customer_profiles for select us
 alter table orders add column if not exists phone text;
 
 -- Aperçus produit générés par Printful (photos copiées dans le bucket public « mockups »).
--- Lecture publique via le Worker (/api/catalog) ; écriture uniquement par le Worker (clé service).
+-- Plusieurs vues par pièce et par couleur (à plat, sur mannequin…). Lecture publique via le Worker (/api/catalog).
 insert into storage.buckets (id, name, public) values ('mockups', 'mockups', true) on conflict (id) do nothing;
-create table if not exists design_mockups (
+create table if not exists design_mockup_images (
+  id uuid primary key default gen_random_uuid(),
   design_slug text not null,
   support text not null,
   color text not null,
+  style_id text not null,
+  label text not null default '',
   url text not null,
+  shown boolean not null default true,
+  is_primary boolean not null default false,
   updated_at timestamptz not null default now(),
-  primary key (design_slug, support, color)
+  unique (design_slug, support, color, style_id)
 );
-alter table design_mockups enable row level security;
-drop policy if exists "admin lit les apercus" on design_mockups;
-create policy "admin lit les apercus" on design_mockups for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+alter table design_mockup_images enable row level security;
+drop policy if exists "admin lit les vues apercus" on design_mockup_images;
+create policy "admin lit les vues apercus" on design_mockup_images for select using (exists (select 1 from admins a where a.user_id = auth.uid()));

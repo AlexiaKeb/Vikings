@@ -11,7 +11,7 @@ interface CatalogResponse {
 }
 
 let cache: Promise<StoreDesign[]> | undefined;
-let photoCache: Record<string, Record<string, string>> = {};
+let photoCache: Record<string, Record<string, string[]>> = {};
 
 async function build(): Promise<StoreDesign[]> {
   let data: CatalogResponse = { drafts: [], overrides: [] };
@@ -23,7 +23,7 @@ async function build(): Promise<StoreDesign[]> {
     console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
   }
   photoCache = {};
-  for (const m of data.mockups ?? []) (photoCache[m.design_slug] ??= {})[`${m.support}|${m.color}`] = m.url;
+  for (const m of data.mockups ?? []) ((photoCache[m.design_slug] ??= {})[`${m.support}|${m.color}`] ??= []).push(m.url);
   const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));
   return DESIGNS.filter((d) => !data.drafts.includes(d.slug))
     .map((d, i) => {
@@ -36,8 +36,8 @@ async function build(): Promise<StoreDesign[]> {
 
 export const storefrontDesigns = () => (cache ??= build());
 
-/** Photos d'aperçu Printful d'un design : clé « support|couleur » → URL. Vide tant que rien n'est généré. */
-export async function storefrontPhotos(slug: string): Promise<Record<string, string>> {
+/** Photos d'aperçu Printful d'un design : clé « support|couleur » → vues (la principale d'abord). Vide tant que rien n'est généré. */
+export async function storefrontPhotos(slug: string): Promise<Record<string, string[]>> {
   await storefrontDesigns();
   return photoCache[slug] ?? {};
 }
