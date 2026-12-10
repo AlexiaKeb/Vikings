@@ -11,7 +11,7 @@ export const SAMPLES: Record<string, Creation> = {
   'nom-viking': { generator: 'nom-viking', label: 'Ragna Louve', runes: r('Ragna'), params: { name: 'Ragna', patronym: 'fille de Sven', nickname: 'la Louve', frame: 'cadre', emblem: 'loup' }, ...base },
   quiz: { generator: 'quiz', label: 'Skald', runes: r('Skald'), params: { title: 'Skald', first: 'Chroniqueur du clan', motto: 'Les mots survivent aux épées.', frame: 'plaque', emblem: 'loup' }, ...base },
   saga: { generator: 'saga', label: 'Claire & Thomas', runes: r('Notre mariage'), params: { names: 'Claire & Thomas', date: '15 juin 2019', place: 'Saint-Malo', occasionLabel: 'Mariage', frame: 'cadre' }, ...base },
-  equipage: { generator: 'equipage', label: 'Les Corsaires', runes: r('Corsaires'), params: { team: 'Les Corsaires', members: ['Léa', 'Hugo', 'Emma', 'Noé'], frame: 'frise', emblem: 'loup' }, ...base },
+  equipage: { generator: 'equipage', label: 'Les Corsaires', runes: r('Corsaires'), params: { team: 'Les Corsaires', members: ['Léa', 'Hugo', 'Emma', 'Noé'], frame: 'frise', emblem: 'drakkar' }, ...base },
   phrase: { generator: 'phrase', label: 'Ensemble', runes: r('Toujours ensemble'), params: { text: 'Toujours ensemble', frame: 'plaque' }, ...base },
   arbre: { generator: 'arbre', label: 'Clan Dubois', runes: r('Dubois'), params: { family: 'Dubois', year: '1987', parents: ['Marc', 'Sophie'], kids: ['Léa', 'Hugo'], frame: 'cadre' }, ...base },
   'g-naissance': { generator: 'saga', label: 'Léo', runes: r('Sa naissance'), params: { names: 'Léo', date: '3 mars 2025', place: 'Nantes', occasionLabel: 'Naissance', frame: 'plaque', tone: 'or' }, ...base },
