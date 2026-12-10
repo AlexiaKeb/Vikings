@@ -3,8 +3,8 @@ export const BRAND = {
   name: 'Viking Avenue',
   promise: 'Porte ton clan.',
   community: '160 000 membres dans le clan',
-  // URL du Worker (paiement, liste d'attente). En local : http://localhost:8787
-  apiUrl: import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8787',
+  // URL du Worker (paiement, liste d'attente, back-office). Pour un Worker local : PUBLIC_API_URL=http://localhost:8787
+  apiUrl: import.meta.env.PUBLIC_API_URL || 'https://boutique-clan-api.vikings-94c.workers.dev',
   // Identifiant du pixel Meta (public, pas un secret).
   metaPixelId: import.meta.env.PUBLIC_META_PIXEL_ID ?? '',
   // Supabase côté navigateur (back-office) : URL et clé publique « anon », protégées par les règles RLS.
