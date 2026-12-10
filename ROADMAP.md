@@ -19,6 +19,8 @@
 - [x] Back-office : tableau de bord, commandes (production, remboursement), marges, créations (relance), clients, codes promo
 - [ ] Génération automatique des fichiers d'impression personnalisés (aujourd'hui : dépôt manuel dans R2)
 - [x] Back-office : page Analyses (période libre, comparaison, par pièce, nouveaux/fidèles, pays, export CSV)
+- [x] Back-office : habillage et menu façon Shopify, page Paramètres (lecture seule)
+- [ ] Back-office façon Shopify : paniers abandonnés, brouillons, collections, cartes cadeaux, réglages modifiables
 - [ ] Brancher les dépenses Meta au tableau de bord (MER)
 - [ ] Pixel Meta côté site + flux catalogue
 - [ ] Recette : 10 commandes en mode test Stripe, 2 vraies commandes

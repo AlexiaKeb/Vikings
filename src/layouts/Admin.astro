@@ -8,10 +8,19 @@ import { BRAND } from '../config';
 
 interface Props { title: string; active: string }
 const { title, active } = Astro.props;
-const ITEMS = [
-  ['/admin', 'Tableau de bord'], ['/admin/commandes', 'Commandes'], ['/admin/analyses', 'Analyses'], ['/admin/produits', 'Produits et marges'],
-  ['/admin/creations', 'Créations clients'], ['/admin/clients', 'Clients'], ['/admin/reductions', 'Réductions'],
+// [lien, libellé, icône, sous-menus]. Un lien null = page pas encore construite (affichée grisée).
+type Item = [string, string, string, [string | null, string][]?];
+const ITEMS: Item[] = [
+  ['/admin', 'Accueil', '⌂'],
+  ['/admin/commandes', 'Commandes', '▤', [[null, 'Brouillons'], [null, 'Paniers abandonnés']]],
+  ['/admin/produits', 'Produits', '◆', [[null, 'Collections'], [null, 'Cartes cadeaux']]],
+  ['/admin/clients', 'Clients', '☺'],
+  ['/admin/creations', 'Marketing', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],
+  ['/admin/reductions', 'Réductions', '%'],
+  ['/admin/analyses', 'Analyses', '▥'],
+  [null as unknown as string, 'Boutique en ligne', '▣', [[null, 'Thème'], [null, 'Pages'], [null, 'Navigation']]],
 ];
+const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h === active);
 ---
 <!doctype html>
 <html lang="fr">
@@ -21,21 +30,27 @@ const ITEMS = [
     <meta name="robots" content="noindex, nofollow" />
     <title>{title} · Admin {BRAND.name}</title>
     <style is:global>
-      body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #1a1b1d; background: #f5f4f1; }
+      body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #303030; background: #f1f1f1; }
       a { color: inherit; }
-      .shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
-      .side { flex: 0 0 240px; background: #121416; color: #d9d4c8; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
-      .side .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; color: #f2eee6; }
-      .side a { display: block; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: #c9c3b6; font-size: 14px; border-left: 3px solid transparent; }
-      .side a.on { background: #23272b; color: #fff; font-weight: 600; border-left-color: #d4722e; }
-      .side .foot { margin-top: auto; border-top: 1px solid #2a2e32; padding: 14px 10px 0; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
-      .side button { background: none; border: 0; color: #c9c3b6; text-align: left; padding: 0; font: inherit; cursor: pointer; }
-      main.admin { flex: 999 1 640px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
+      .top { flex: 0 0 100%; height: 52px; background: #1a1a1a; color: #f2eee6; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-sizing: border-box; }
+      .top .muted-top { font-size: 12px; color: #9a9589; }
+      .top .topbtn { margin-left: auto; color: #d9d4c8; font-size: 13px; text-decoration: none; }
+      .shell { display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 100vh; }
+      .side { flex: 0 0 236px; background: #ebebeb; color: #303030; padding: 12px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
+      .side a, .side .soon { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: #303030; font-size: 13.5px; font-weight: 500; }
+      .side i { font-style: normal; width: 18px; text-align: center; color: #616161; }
+      .side a:hover { background: #e0e0e0; }
+      .side a.on { background: #fff; font-weight: 650; box-shadow: 0 0 0 1px #d6d6d6; }
+      .side .soon { color: #9a9a9a; cursor: default; }
+      .side .sub { padding-left: 38px; font-size: 13px; }
+      .side .foot { margin-top: auto; border-top: 1px solid #d6d6d6; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+      .side button { background: none; border: 0; color: #616161; text-align: left; font: inherit; cursor: pointer; }
+      main.admin { flex: 999 1 640px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; }
       @media (max-width: 760px) { .side { flex-basis: 100%; } main.admin { padding: 20px 16px; } }
       h1 { margin: 0; font-size: 26px; }
       h2 { margin: 0 0 12px; font-size: 16px; }
       .muted { color: #6b6860; }
-      .card { background: #fff; border: 1px solid #e6e3dc; border-radius: 12px; padding: 18px 20px; }
+      .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,.07); padding: 18px 20px; }
       .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
       .kpi strong { display: block; font-size: 26px; margin-top: 4px; }
       .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
@@ -49,7 +64,7 @@ const ITEMS = [
       .pill { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
       .pill.amber { background: #fdf0d5; color: #7a4f00; } .pill.blue { background: #e3ecf8; color: #1d4f8c; }
       .pill.green { background: #e3f3ea; color: #1f7a4a; } .pill.red { background: #fbe5df; color: #a2321e; } .pill.grey { background: #efedea; color: #55524c; }
-      .btn { background: #d4722e; color: #121416; border: 0; border-radius: 10px; padding: 11px 16px; font: 700 14px Inter, sans-serif; cursor: pointer; }
+      .btn { background: #303030; color: #fff; border: 0; border-radius: 10px; padding: 11px 16px; font: 700 14px Inter, sans-serif; cursor: pointer; }
       .btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .btn.ghost { background: #fff; color: #1a1b1d; border: 1px solid #d9d5cc; font-weight: 600; }
       .btn.danger { background: #fff; color: #a2321e; border: 1px solid #e6b8ac; font-weight: 600; }
@@ -68,10 +83,18 @@ const ITEMS = [
   <body>
     <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
     <div class="shell">
+      <header class="top"><span class="runic" style="font-size:20px;color:#c9a24b">ᚠ</span><strong>{BRAND.name}</strong><span class="muted-top">Back-office</span><a href="/" class="topbtn">Voir la boutique ↗</a></header>
       <nav class="side" aria-label="Menu du back-office">
-        <div class="brand"><span class="runic" style="font-size:22px;color:#c9a24b">ᚠ</span><strong>{BRAND.name}</strong><span style="margin-left:auto;font-size:11px;color:#9a9589">Admin</span></div>
-        {ITEMS.map(([href, label]) => <a href={href} class={href === active ? 'on' : ''}>{label}</a>)}
-        <div class="foot"><a href="/" style="padding:0">Voir la boutique ↗</a><button type="button" id="logout">Se déconnecter</button></div>
+        {ITEMS.map((it) => (
+          <>
+            {it[0] ? <a href={it[0]} class={it[0] === active ? 'on' : ''}><i>{it[2]}</i>{it[1]}</a> : <span class="soon"><i>{it[2]}</i>{it[1]}</span>}
+            {open(it) && (it[3] ?? []).map(([h, l]) => h ? <a href={h} class={`sub${h === active ? ' on' : ''}`}>{l}</a> : <span class="sub soon">{l}</span>)}
+          </>
+        ))}
+        <div class="foot">
+          <a href="/admin/parametres" class={active === '/admin/parametres' ? 'on' : ''}><i>⚙</i>Paramètres</a>
+          <a href="/" style="padding:6px 12px">Voir la boutique ↗</a><button type="button" id="logout" style="padding:6px 12px">Se déconnecter</button>
+        </div>
       </nav>
       <main class="admin"><slot /></main>
     </div>
