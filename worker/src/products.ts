@@ -11,7 +11,9 @@ const COLS = 'design_slug,title,description,status,tags,sort_order';
 /** Public : sert au build du site. Ne révèle que les fiches actives et la liste des slugs en brouillon. */
 export async function publicCatalog(env: Env) {
   const rows = await db<Override[]>(env, `product_overrides?select=${COLS}`);
+  const mockups = await db<{ design_slug: string; support: string; color: string; url: string }[]>(env, 'design_mockups?select=design_slug,support,color,url').catch(() => []);
   return {
+    mockups,
     drafts: rows.filter((r) => r.status === 'draft').map((r) => r.design_slug),
     overrides: rows.filter((r) => r.status === 'active').map(({ design_slug, title, description, tags, sort_order }) => ({ design_slug, title, description, tags, sort_order })),
   };

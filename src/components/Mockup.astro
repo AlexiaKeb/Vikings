@@ -1,7 +1,7 @@
 ---
 import type { SupportId } from '../../shared/catalog';
-import { mockupSvg } from '../lib/mockup';
-interface Props { support: SupportId; slug: string; color?: string }
-const { support, slug, color = 'Noir' } = Astro.props;
+import { mockupHtml } from '../lib/mockup';
+interface Props { support: SupportId; slug: string; color?: string; photos?: Record<string, string> }
+const { support, slug, color = 'Noir', photos = {} } = Astro.props;
 ---
-<div class="stage" set:html={mockupSvg(support, color, slug)} />
+<div class="stage" set:html={mockupHtml(support, color, slug, photos)} />

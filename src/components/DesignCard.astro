@@ -2,17 +2,19 @@
 import { SUPPORTS, type Design } from '../../shared/catalog';
 import { euros } from '../../shared/pricing';
 import Mockup from './Mockup.astro';
+import { storefrontPhotos } from '../lib/storefront';
 
 interface Props { design: Design }
 const { design } = Astro.props;
 const from = Math.min(...design.supports.map((s) => SUPPORTS[s].priceCents));
+const photos = await storefrontPhotos(design.slug);
 const main = design.supports.includes('hoodie') ? 'hoodie' : design.supports[0];
 ---
 <a class="card" href={`/produits/${design.slug}`}>
   <div style="position:relative">
     {design.limitedUntil && <span class="tag">Édition limitée</span>}
     {!design.limitedUntil && design.personalizable && <span class="tag">Personnalisable</span>}
-    <Mockup support={main} slug={design.slug} />
+    <Mockup support={main} slug={design.slug} photos={photos} />
   </div>
   <div class="body">
     <h3>{design.name}</h3>

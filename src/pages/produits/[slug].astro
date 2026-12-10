@@ -3,12 +3,14 @@ import Base from '../../layouts/Base.astro';
 import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
 import { storefrontDesigns } from '../../lib/storefront';
-import { mockupSvg } from '../../lib/mockup';
+import { mockupHtml } from '../../lib/mockup';
+import { storefrontPhotos } from '../../lib/storefront';
 
 export async function getStaticPaths() {
   return (await storefrontDesigns()).map((d) => ({ params: { slug: d.slug }, props: { design: d } }));
 }
 const { design } = Astro.props as { design: Design };
+const photos = await storefrontPhotos(design.slug);
 const line = LINES.find((l) => l.id === design.line)!;
 const packs = PACKS.filter((p) => p.items.every((i) => design.supports.includes(i)));
 const formats = [
@@ -29,11 +31,11 @@ const productLd = {
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
   <div class="wrap product">
     <div class="gallery">
-      <div class="stage" id="mock" set:html={mockupSvg(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug)} />
+      <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug, photos)} />
       <div class="thumbs" id="thumbs">
         {design.supports.map((sp) => generatorPage
-          ? <div class="t" set:html={mockupSvg(sp, 'Noir', design.slug)} />
-          : <button type="button" data-support={sp} aria-label={SUPPORTS[sp].name} aria-pressed="false" set:html={mockupSvg(sp, 'Noir', design.slug)} />)}
+          ? <div class="t" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />
+          : <button type="button" data-support={sp} aria-label={SUPPORTS[sp].name} aria-pressed="false" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />)}
       </div>
       <p class="muted" style="font-size:0.85rem">Aperçu illustratif du design sur la pièce. Les photos portées arrivent avec les échantillons.</p>
     </div>
@@ -104,7 +106,7 @@ const productLd = {
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
-import { mockupSvg } from '../../lib/mockup';
+import { mockupHtml } from '../../lib/mockup';
     import type { SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };
@@ -121,6 +123,7 @@ import { mockupSvg } from '../../lib/mockup';
     const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
     const preview = document.getElementById('rune-preview');
     const mock = document.getElementById('mock')!;
+    const photos: Record<string, string> = JSON.parse(mock.dataset.photos ?? '{}');
     const thumbs = [...document.querySelectorAll<HTMLButtonElement>('#thumbs button')];
     thumbs.forEach((t) => t.addEventListener('click', () => {
       const radio = form.querySelector<HTMLInputElement>(`[name=format][value="support:${t.dataset.support}"]`);
@@ -155,10 +158,10 @@ import { mockupSvg } from '../../lib/mockup';
       const color = apparel ? (form.querySelector<HTMLInputElement>('[name=color]:checked')!).value : 'Standard';
       const shown = f.items[0] as SupportId;
       const garmentColor = supports[shown].kind === 'apparel' ? color : 'Noir';
-      mock.innerHTML = mockupSvg(shown, garmentColor, form.dataset.slug!);
+      mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos);
       thumbs.forEach((t) => {
         const sp = t.dataset.support as SupportId;
-        t.innerHTML = mockupSvg(sp, supports[sp].kind === 'apparel' ? garmentColor : 'Noir', form.dataset.slug!);
+        t.innerHTML = mockupHtml(sp, supports[sp].kind === 'apparel' ? garmentColor : 'Noir', form.dataset.slug!, photos);
         t.setAttribute('aria-pressed', String(sp === shown && f.items.length === 1));
       });
       if (perso && preview) preview.textContent = toRunes(perso.value, 'recent');

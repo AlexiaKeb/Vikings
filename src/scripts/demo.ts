@@ -151,6 +151,7 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     db.profiles = (db.profiles ?? []).filter((x) => x.email !== body.email).concat({ email: body.email, note: body.note ?? '', tags: body.tags ?? [] });
     return done(body);
   }
+  if (path.startsWith('/mockups/')) return done({ hasFile: false, combos: [], items: [] });
   if (path.startsWith('/printful/catalog')) return done([{ id: 71, name: 'Unisex Staple T-Shirt (démo)' }, { id: 146, name: 'Unisex Heavy Blend Hoodie (démo)' }, { id: 19, name: 'White Glossy Mug (démo)' }]);
   if (path === '/integrations') return done([
     { id: 'stripe', name: 'Stripe', role: 'Paiement par carte', configured: false, missing: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] },
