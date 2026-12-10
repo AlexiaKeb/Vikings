@@ -67,6 +67,20 @@ export const SUPPORTS: Record<SupportId, Support> = {
 
 /** Supplément par vêtement personnalisé. Les objets personnalisés n'ont pas de supplément. */
 export const PERSONALIZATION_CENTS = 500;
+let personalizationCents = PERSONALIZATION_CENTS;
+/** Supplément actuel (celui du code, ou celui que tu as réglé dans Coûts et marges). */
+export const getPersonalizationCents = () => personalizationCents;
+
+/** Applique tes prix de vente (TTC, en centimes). Clés : support:hoodie, pack:kit-du-clan, personalization. */
+export function registerPrices(rows: { key: string; cents: number }[]) {
+  for (const { key, cents } of rows) {
+    if (!Number.isInteger(cents) || cents < 0) continue;
+    const [kind, id] = key.split(':');
+    if (key === 'personalization') personalizationCents = cents;
+    else if (kind === 'support' && SUPPORTS[id as SupportId]) SUPPORTS[id as SupportId].priceCents = cents;
+    else if (kind === 'pack') { const p = PACKS.find((x) => x.slug === id); if (p) p.priceCents = cents; }
+  }
+}
 
 /** Pack Création : -15 % dès 2 pièces du même design personnalisé (règle du plan : jamais plus de 20 %). */
 export const PACK_CREATION_RATE = 0.15;

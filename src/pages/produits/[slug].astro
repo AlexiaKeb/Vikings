@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, COLOR_HEX, type Design } from '../../../shared/catalog';
+import { SUPPORTS, PACKS, LINES, getPersonalizationCents, COLOR_HEX, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
 import { storefrontDesigns } from '../../lib/storefront';
 import { mockupHtml } from '../../lib/mockup';
@@ -51,7 +51,7 @@ const productLd = {
         <a class="btn" href={generatorPage}>Créer mon design →</a>
       </div>
     ) : (
-    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={PERSONALIZATION_CENTS}>
+    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={getPersonalizationCents()}>
       <span class="muted">Ligne {line.name}</span>
       <h1>{design.name}</h1>
       <p class="price" id="price">{euros(formats[0].cents)}</p>
@@ -79,7 +79,7 @@ const productLd = {
 
       {design.personalizable && (
         <label style="display:block;margin:14px 0">
-          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(PERSONALIZATION_CENTS)} par vêtement, 20 caractères max)</span>
+          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(getPersonalizationCents())} par vêtement, 20 caractères max)</span>
           <input class="field" name="personalization" maxlength="20" placeholder="ex. Bjorn" required />
           <span id="rune-preview" style="font-family:'Noto Sans Runic',serif;font-size:1.8rem;display:block;min-height:2.4rem;margin-top:6px"></span>
         </label>

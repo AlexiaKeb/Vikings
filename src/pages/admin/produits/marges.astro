@@ -12,8 +12,9 @@ const catalog = {
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
     <div style="flex:1 1 300px">
       <h1>Produits et marges</h1>
-      <p class="muted" style="margin:4px 0 0">Saisis tes coûts Printful réels : la marge, le ROAS seuil et le CAC maximum se recalculent. TVA 20 % et frais de paiement Stripe (1,5 % + 0,25 €) déduits.</p>
+      <p class="muted" style="margin:4px 0 0">Règle tes prix de vente et saisis tes coûts Printful : la marge, le ROAS seuil et le CAC maximum se recalculent. TVA 20 % et frais de paiement Stripe (1,5 % + 0,25 €) déduits.</p>
     </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600">Supplément personnalisation (€) <input class="f" id="perso" inputmode="decimal" style="max-width:80px;padding:6px 8px" /></label>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600"><input type="checkbox" id="pack" /> Simuler le Pack Création (-15 %)</label>
   </div>
   <div class="table-wrap" id="catalog" data-catalog={JSON.stringify(catalog)}>
@@ -23,7 +24,7 @@ const catalog = {
     </table>
   </div>
   <p class="muted" style="margin:0;font-size:13px">* Le port n’est à ta charge qu’au-dessus de 69 € (livraison offerte). En dessous, le client paie 4,90 €. Les coûts non saisis sont des estimations.</p>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pull">Récupérer les prix Printful</button><button type="button" class="btn" id="save">Enregistrer les coûts</button><span id="msg" class="muted"></span></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pull">Récupérer les prix Printful</button><button type="button" class="btn" id="save">Enregistrer prix et coûts</button><span id="msg" class="muted"></span></div>
 
   <script>
     import { supabase, requireSession, adminApi, euros, el, showError } from '../../../scripts/admin';
@@ -36,6 +37,11 @@ const catalog = {
       canvas: { cost: 2200, ship: 690 }, poster: { cost: 1200, ship: 490 }, mug: { cost: 900, ship: 490 }, tote: { cost: 1100, ship: 490 },
     };
     const saved = new Set<string>();
+    // Prix de vente TTC : ceux du code au départ, puis ceux que tu as enregistrés.
+    const prices: Record<string, number> = { personalization: cat.perso };
+    cat.supports.forEach((x) => { prices[`support:${x.id}`] = x.priceCents; });
+    cat.packs.forEach((x) => { prices[`pack:${x.slug}`] = x.priceCents; });
+    const toCents = (v: string) => Math.round(parseFloat(v.replace(',', '.')) * 100);
 
     const margin = (priceTtc: number, items: string[]) => {
       const sale = (document.getElementById('pack') as HTMLInputElement).checked ? Math.round(priceTtc * (1 - cat.packRate)) : priceTtc;
@@ -47,7 +53,7 @@ const catalog = {
     };
     const advice = (m: number) => m >= 1800 ? ['Peut porter la pub froide', 'green'] : m >= 1000 ? ['En vente additionnelle ou en pack', 'amber'] : ['Jamais seul en publicité', 'red'];
 
-    function row(label: string, sub: string, price: number, items: string[], editable?: string) {
+    function row(label: string, sub: string, price: number, items: string[], editable?: string, priceKey?: string) {
       const r = margin(price, items);
       const [adv, tone] = advice(r.m);
       const costCell = editable
@@ -68,7 +74,15 @@ const catalog = {
         : el('td', { className: 'muted', textContent: r.ship ? euros(r.ship) : '—' });
       return el('tr', {},
         el('td', {}, el('strong', { textContent: label }), el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: sub })),
-        el('td', { textContent: euros(r.sale) }), costCell, shipCell,
+        priceKey
+          ? el('td', {}, (() => {
+              const i = el('input', { className: 'f', value: (prices[priceKey] / 100).toFixed(2).replace('.', ','), inputMode: 'decimal', style: 'max-width:90px;padding:6px 8px' });
+              i.setAttribute('aria-label', `Prix de vente ${label}`);
+              i.addEventListener('change', () => { const v = toCents(i.value); if (v >= 500) { prices[priceKey] = v; render(); } else i.value = (prices[priceKey] / 100).toFixed(2).replace('.', ','); });
+              return i;
+            })())
+          : el('td', { textContent: euros(r.sale) }),
+        costCell, shipCell,
         el('td', { style: `font-weight:700;color:${r.m >= 1800 ? '#1f7a4a' : r.m >= 1000 ? '#b8720a' : '#a2321e'}`, textContent: euros(r.m) }),
         el('td', { textContent: r.roas }),
         el('td', {}, el('span', { className: `pill ${tone}`, textContent: adv })));
@@ -77,13 +91,16 @@ const catalog = {
     function render() {
       const rows: HTMLElement[] = [];
       for (const s of cat.supports) {
-        rows.push(row(s.name, 'Design du catalogue', s.priceCents, [s.id], s.id));
-        if (s.kind === 'apparel') rows.push(row(`${s.name} personnalisé`, `+${euros(cat.perso)} de personnalisation`, s.priceCents + cat.perso, [s.id]));
+        rows.push(row(s.name, 'Design du catalogue', prices[`support:${s.id}`], [s.id], s.id, `support:${s.id}`));
+        if (s.kind === 'apparel') rows.push(row(`${s.name} personnalisé`, `+${euros(prices.personalization)} de personnalisation`, prices[`support:${s.id}`] + prices.personalization, [s.id]));
       }
-      for (const p of cat.packs) rows.push(row(p.name, 'Pack', p.priceCents, p.items));
+      for (const p of cat.packs) rows.push(row(p.name, 'Pack', prices[`pack:${p.slug}`], p.items, undefined, `pack:${p.slug}`));
       document.getElementById('rows')!.replaceChildren(...rows);
     }
 
+    const persoEl = document.getElementById('perso') as HTMLInputElement;
+    persoEl.value = (cat.perso / 100).toFixed(2).replace('.', ',');
+    persoEl.addEventListener('change', () => { const v = toCents(persoEl.value); if (v >= 0 && v <= 5000) prices.personalization = v; persoEl.value = (prices.personalization / 100).toFixed(2).replace('.', ','); render(); });
     document.getElementById('pack')!.addEventListener('change', render);
     document.getElementById('pull')!.addEventListener('click', async () => {
       const msg = document.getElementById('msg')!;
@@ -100,8 +117,9 @@ const catalog = {
         const payload = Object.entries(costs).map(([support_id, c]) => ({ support_id, cost_cents: c.cost, shipping_cents: c.ship, updated_at: new Date().toISOString() }));
         const { error } = await supabase().from('product_costs').upsert(payload);
         if (error) throw error;
+        await adminApi('/prices', { prices });
         Object.keys(costs).forEach((k) => saved.add(k));
-        msg.textContent = 'Coûts enregistrés.';
+        msg.textContent = 'Prix et coûts enregistrés. Clique sur « Publier sur le site » (Studio) pour afficher les nouveaux prix en ligne.';
         render();
       } catch (e) {
         msg.textContent = e instanceof Error ? e.message : 'Enregistrement impossible';
@@ -111,6 +129,11 @@ const catalog = {
     async function load() {
       try {
         await requireSession();
+        try {
+          const r = await adminApi<{ prices: { key: string; cents: number }[] }>('/prices');
+          r.prices.forEach((x) => { prices[x.key] = x.cents; });
+          persoEl.value = (prices.personalization / 100).toFixed(2).replace('.', ',');
+        } catch { /* prix du code */ }
         const { data, error } = await supabase().from('product_costs').select('support_id,cost_cents,shipping_cents');
         if (error) throw error;
         (data ?? []).forEach((r: { support_id: string; cost_cents: number; shipping_cents: number }) => {

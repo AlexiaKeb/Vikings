@@ -181,3 +181,11 @@ create table if not exists public.support_colors (
   primary key (support, name)
 );
 alter table public.support_colors enable row level security;
+
+-- Prix de vente modifiables depuis le back-office (Coûts et marges). Clés : support:hoodie, pack:kit-du-clan, personalization.
+create table if not exists public.price_settings (
+  key text primary key,
+  cents int not null check (cents >= 0 and cents <= 100000),
+  updated_at timestamptz not null default now()
+);
+alter table public.price_settings enable row level security;

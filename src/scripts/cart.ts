@@ -1,13 +1,17 @@
 // Panier côté navigateur. Il ne contient aucun prix : le Worker recalcule tout au paiement.
 import type { CartLine } from '../../shared/pricing';
 
-import { SUPPORTS, COLOR_HEX, type SupportId } from '../../shared/catalog';
+import { SUPPORTS, COLOR_HEX, registerPrices, type SupportId } from '../../shared/catalog';
 
 // Couleurs vendues (choisies dans le back-office) : le navigateur les applique pour valider et chiffrer le panier.
 try {
   const raw = document.getElementById('support-colors')?.textContent;
-  if (raw) for (const [id, list] of Object.entries(JSON.parse(raw) as Record<string, [string, string][]>)) {
-    if (SUPPORTS[id as SupportId]) { SUPPORTS[id as SupportId].colors = list.map(([n]) => n); for (const [n, h] of list) COLOR_HEX[n] = h; }
+  if (raw) {
+    const data = JSON.parse(raw) as { colors: Record<string, [string, string][]>; prices: { key: string; cents: number }[] };
+    for (const [id, list] of Object.entries(data.colors)) {
+      if (SUPPORTS[id as SupportId]) { SUPPORTS[id as SupportId].colors = list.map(([n]) => n); for (const [n, h] of list) COLOR_HEX[n] = h; }
+    }
+    registerPrices(data.prices);
   }
 } catch { /* couleurs par défaut */ }
 

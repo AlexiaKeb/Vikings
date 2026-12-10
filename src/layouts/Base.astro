@@ -10,11 +10,14 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/noto-sans-runic/400.css';
 import '../styles/global.css';
 import { BRAND } from '../config';
-import { SUPPORTS, COLOR_HEX } from '../../shared/catalog';
+import { SUPPORTS, PACKS, COLOR_HEX, getPersonalizationCents } from '../../shared/catalog';
 import { storefrontDesigns } from '../lib/storefront';
 await storefrontDesigns();
 // Couleurs vendues, transmises au navigateur (panier, prix).
-const colorData = JSON.stringify(Object.fromEntries(Object.values(SUPPORTS).filter((x) => x.kind === 'apparel').map((x) => [x.id, x.colors.map((c) => [c, COLOR_HEX[c] ?? '#1f2123'])])));
+const colorData = JSON.stringify({
+  colors: Object.fromEntries(Object.values(SUPPORTS).filter((x) => x.kind === 'apparel').map((x) => [x.id, x.colors.map((c) => [c, COLOR_HEX[c] ?? '#1f2123'])])),
+  prices: [...Object.values(SUPPORTS).map((x) => ({ key: `support:${x.id}`, cents: x.priceCents })), ...PACKS.map((p) => ({ key: `pack:${p.slug}`, cents: p.priceCents })), { key: 'personalization', cents: getPersonalizationCents() }],
+});
 import { LINES } from '../../shared/catalog';
 
 interface Props { title: string; description?: string }

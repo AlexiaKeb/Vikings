@@ -1,6 +1,6 @@
 ---
 // Bloc affiché sous chaque générateur : la création du client posée sur tous les supports, avec le Pack Création.
-import { SUPPORTS, PERSONALIZATION_CENTS, COLOR_HEX, COLOR_IMAGE, getDesign, type SupportId } from '../../shared/catalog';
+import { SUPPORTS, getPersonalizationCents, COLOR_HEX, COLOR_IMAGE, getDesign, type SupportId } from '../../shared/catalog';
 import { storefrontDesigns } from '../lib/storefront';
 import { euros } from '../../shared/pricing';
 import { BRAND } from '../config';
@@ -14,7 +14,7 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
   const s = SUPPORTS[id];
   // Vêtements : vraies photos vierges Printful, une par couleur vendue. Le texte du client se pose dessus.
   const colors = s.kind === 'apparel' ? s.colors.filter((c) => COLOR_IMAGE[`${id}|${c}`]).map((c) => ({ name: c, hex: COLOR_HEX[c] ?? '#1f2123', image: COLOR_IMAGE[`${id}|${c}`] })) : [];
-  return { ...s, price: s.priceCents + (s.kind === 'apparel' ? PERSONALIZATION_CENTS : 0), colors };
+  return { ...s, price: s.priceCents + (s.kind === 'apparel' ? getPersonalizationCents() : 0), colors };
 });
 const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat: '33%' };
 ---

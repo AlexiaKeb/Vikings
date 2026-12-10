@@ -1,6 +1,6 @@
 // Calcul du panier : utilisé par le site pour l'affichage ET par le Worker pour facturer.
 // Le Worker fait foi : il recalcule tout à partir du catalogue, jamais à partir du navigateur.
-import { SUPPORTS, PACKS, PERSONALIZATION_CENTS, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
+import { SUPPORTS, PACKS, getPersonalizationCents, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 6900;
 export const SHIPPING_CENTS = 490;
@@ -85,7 +85,7 @@ export function priceLine(line: CartLine): PricedLine {
     if (!design.personalizable) throw new CartError('Ce design n’est pas personnalisable');
     if ((line.personalization ?? '').length > 30) throw new CartError('Personnalisation trop longue (30 caractères max)');
     const apparel = items.filter((s) => SUPPORTS[s].kind === 'apparel').length;
-    unitCents += PERSONALIZATION_CENTS * apparel;
+    unitCents += getPersonalizationCents() * apparel;
     if (line.personalization) label += ` · « ${line.personalization} »`;
   }
   return { ...line, quantity: qty, label, unitCents, totalCents: unitCents * qty, discountCents: 0 };

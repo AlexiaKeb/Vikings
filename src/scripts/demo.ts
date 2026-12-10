@@ -162,6 +162,7 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     { name: 'Bleu marine', hex: '#1c2a4a', pf: 'Navy', sizes: ['S', 'M', 'L', 'XL'], image: null, enabled: false }] })));
   if (path === '/variants/sync') return done({ support: body.support, found: 3, enabled: 2 });
   if (path === '/variants/select') return done({ ok: true });
+  if (path === '/prices') return done(body ? { ok: true } : { saved: false, prices: [] });
   if (path === '/costs/sync') return done({ updated: 0, report: [{ support: 'Démo', ok: false, detail: 'Printful n’est pas joignable en démonstration' }] });
   if (path.startsWith('/mockups/')) return done({ hasFile: false, combos: [], items: [] });
   if (path.startsWith('/printful/catalog')) return done([{ id: 71, name: 'Unisex Staple T-Shirt (démo)' }, { id: 146, name: 'Unisex Heavy Blend Hoodie (démo)' }, { id: 19, name: 'White Glossy Mug (démo)' }]);
