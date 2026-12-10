@@ -23,8 +23,8 @@ export async function getIntegrations(env: Env): Promise<Integration[]> {
   };
   const list: Integration[] = [
     def('stripe', 'Stripe', 'Paiement par carte', { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET }),
-    def('gelato', 'Gelato', 'Production et envoi des commandes', { GELATO_API_KEY: env.GELATO_API_KEY, GELATO_WEBHOOK_TOKEN: env.GELATO_WEBHOOK_TOKEN }),
-    def('printful', 'Printful', 'Aperçus produit réalistes (mockups)', { PRINTFUL_API_TOKEN: env.PRINTFUL_API_TOKEN }),
+    def('printful', 'Printful', 'Production, envoi et aperçus produit', { PRINTFUL_API_TOKEN: env.PRINTFUL_API_TOKEN }),
+    def('printful-suivi', 'Suivi d’expédition', 'Email de suivi envoyé quand Printful expédie', { PRINTFUL_WEBHOOK_TOKEN: env.PRINTFUL_WEBHOOK_TOKEN }),
     def('brevo', 'Brevo', 'Emails de commande et relances', { BREVO_API_KEY: env.BREVO_API_KEY }),
     def('meta', 'Meta', 'Pixel et API de conversions', { META_CAPI_TOKEN: env.META_CAPI_TOKEN, META_PIXEL_ID: env.META_PIXEL_ID }),
     def('supabase', 'Supabase', 'Base de données et connexion', { SUPABASE_SERVICE_KEY: env.SUPABASE_SERVICE_KEY }),

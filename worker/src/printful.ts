@@ -1,9 +1,10 @@
-// Aperçus produit réalistes : Printful pose le design sur de vraies pièces (générateur de mockups).
-// Printful ne fabrique rien ici : la production reste chez Gelato. Les photos sont copiées dans Supabase Storage.
+// Printful : aperçus produit réalistes (mockups) ET production/envoi des commandes.
+// Les photos d'aperçu sont copiées dans Supabase Storage.
 import type { Env } from './env';
-import { db } from './services';
+import { db, printFilePath, type Address } from './services';
+import type { PricedLine } from '../../shared/pricing';
 import { AdminError } from './admin';
-import { getDesign, SUPPORTS, type SupportId } from '../../shared/catalog';
+import { getDesign, getPack, SUPPORTS, type SupportId } from '../../shared/catalog';
 
 /** Fichiers d'impression disponibles (servis par le site). Clair = pour les pièces sombres. */
 const DESIGN_FILES: Record<string, { light: string; dark: string }> = {
@@ -16,7 +17,7 @@ const PF_PRODUCT: Record<SupportId, number | null> = {
   hoodie: 146, // Unisex Heavy Blend Hoodie | Gildan 18500
   sweat: 145, // Unisex Heavy Blend Crewneck Sweatshirt | Gildan 18000 (vérifié par le nom avant usage)
   mug: 19, // White Glossy Mug
-  poster: 2, // Enhanced Matte Paper Framed Poster (in)
+  poster: 304, // Enhanced Matte Paper Framed Poster (cm)
   canvas: null,
   tote: null,
 };
@@ -190,5 +191,81 @@ export async function selectMockup(env: Env, body: Record<string, unknown>) {
   }
   if (!Object.keys(patch).length) throw new AdminError('Rien à modifier');
   await db(env, `design_mockup_images?id=eq.${id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+  return { ok: true };
+}
+
+// ---------- Production : commandes Printful ----------
+const slugColor = (c: string) => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-');
+
+/** Variante Printful d'une pièce : couleur + taille pour un vêtement, première variante (ou 30×40) pour un objet. */
+async function resolveVariant(env: Env, productId: number, support: SupportId, color: string, size: string): Promise<number> {
+  const apparel = SUPPORTS[support].kind === 'apparel';
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = await pf<{ data?: { id: number; color?: string; size?: string }[] }>(env, `/v2/catalog-products/${productId}/catalog-variants?limit=100&offset=${offset}`);
+    const rows = page.data ?? [];
+    const hit = apparel
+      ? rows.find((v) => COLOR_RE[color]?.test(v.color ?? '') && (v.size ?? '').toLowerCase() === size.toLowerCase())
+      : rows.find((v) => /30\s*[×x]\s*40/.test(v.size ?? '')) ?? rows[0];
+    if (hit) return hit.id;
+    if (rows.length < 100) break;
+  }
+  throw new Error(`Variante Printful introuvable : ${SUPPORTS[support].name} ${color} ${size}`);
+}
+
+async function placementFor(env: Env, productId: number) {
+  const styles = await pf<{ data?: { placement: string; technique?: string }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
+  const list = styles.data ?? [];
+  const area = list.find((s) => s.placement === 'front') ?? list.find((s) => s.placement === 'default') ?? list[0];
+  if (!area) throw new Error('Emplacement d’impression Printful introuvable');
+  return area;
+}
+
+/** Crée la commande chez Printful (brouillon), puis la confirme si PRINTFUL_AUTO_CONFIRM = on. Retourne l'identifiant Printful. */
+export async function createPrintfulOrder(env: Env, reference: string, orderId: string, lines: PricedLine[], to: Address): Promise<{ id: string; confirmed: boolean }> {
+  const placements = new Map<number, Awaited<ReturnType<typeof placementFor>>>();
+  const items: unknown[] = [];
+  for (const [i, l] of lines.entries()) {
+    const supports: SupportId[] = l.pack ? getPack(l.pack)!.items : [l.support!];
+    const sizes = l.size.split(',');
+    for (const [k, support] of supports.entries()) {
+      const productId = PF_PRODUCT[support];
+      if (!productId) throw new Error(`Modèle Printful non choisi pour « ${SUPPORTS[support].name} »`);
+      const files = DESIGN_FILES[l.design];
+      const dark = l.color === 'Sable' || SUPPORTS[support].kind === 'object';
+      const url = !l.creation && !l.personalization && files ? `${env.SITE_URL}${dark ? files.dark : files.light}` : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
+      if (!placements.has(productId)) placements.set(productId, await placementFor(env, productId));
+      const area = placements.get(productId)!;
+      items.push({
+        source: 'catalog', external_id: `${orderId}-${i}-${k}`, quantity: l.quantity,
+        catalog_variant_id: await resolveVariant(env, productId, support, l.color, sizes[k] ?? sizes[0]),
+        placements: [{ placement: area.placement, technique: area.technique, layers: [{ type: 'file', url }] }],
+      });
+    }
+  }
+  const created = await pf<{ data?: { id: number } }>(env, '/v2/orders', {
+    external_id: reference, // = identifiant de session Stripe
+    shipping: 'STANDARD',
+    recipient: { name: to.name, address1: to.line1, address2: to.line2 ?? undefined, city: to.city, country_code: to.country, zip: to.postalCode, email: to.email, phone: to.phone ?? undefined },
+    order_items: items,
+  });
+  const id = created.data?.id;
+  if (!id) throw new Error('Printful n’a pas créé la commande');
+  if (env.PRINTFUL_AUTO_CONFIRM === 'on') {
+    await pf(env, `/v2/orders/${id}/confirmation`, {});
+    return { id: String(id), confirmed: true };
+  }
+  return { id: String(id), confirmed: false };
+}
+
+/** Déclare chez Printful l'adresse qui reçoit les notifications d'expédition. */
+export async function registerPrintfulWebhook(env: Env, workerOrigin: string) {
+  if (!env.PRINTFUL_WEBHOOK_TOKEN) throw new AdminError('Ajoute d’abord le secret PRINTFUL_WEBHOOK_TOKEN dans Cloudflare (une suite de lettres et chiffres au hasard).');
+  const res = await fetch('https://api.printful.com/v2/webhooks', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', 'X-PF-Store-Id': await getStoreId(env) },
+    body: JSON.stringify({ default_url: `${workerOrigin}/api/webhooks/printful?token=${env.PRINTFUL_WEBHOOK_TOKEN}`, events: [{ type: 'package_shipped' }] }),
+  });
+  const data = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) throw new AdminError(`Printful (${res.status}) : ${data?.error?.message ?? data?.message ?? 'erreur inconnue'}`, 502);
   return { ok: true };
 }

@@ -151,12 +151,13 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     db.profiles = (db.profiles ?? []).filter((x) => x.email !== body.email).concat({ email: body.email, note: body.note ?? '', tags: body.tags ?? [] });
     return done(body);
   }
+  if (path === '/printful/webhook') return done({ ok: true });
   if (path.startsWith('/mockups/')) return done({ hasFile: false, combos: [], items: [] });
   if (path.startsWith('/printful/catalog')) return done([{ id: 71, name: 'Unisex Staple T-Shirt (démo)' }, { id: 146, name: 'Unisex Heavy Blend Hoodie (démo)' }, { id: 19, name: 'White Glossy Mug (démo)' }]);
   if (path === '/integrations') return done([
     { id: 'stripe', name: 'Stripe', role: 'Paiement par carte', configured: false, missing: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] },
-    { id: 'gelato', name: 'Gelato', role: 'Production et envoi des commandes', configured: false, missing: ['GELATO_API_KEY', 'GELATO_WEBHOOK_TOKEN'] },
-    { id: 'printful', name: 'Printful', role: 'Aperçus produit réalistes (mockups)', configured: true, missing: [], check: { ok: true, detail: 'Connexion à Printful réussie.' } },
+    { id: 'printful', name: 'Printful', role: 'Production, envoi et aperçus produit', configured: true, missing: [], check: { ok: true, detail: 'Connexion à Printful réussie.' } },
+    { id: 'printful-suivi', name: 'Suivi d’expédition', role: 'Email de suivi envoyé quand Printful expédie', configured: false, missing: ['PRINTFUL_WEBHOOK_TOKEN'] },
     { id: 'brevo', name: 'Brevo', role: 'Emails de commande et relances', configured: false, missing: ['BREVO_API_KEY'] },
     { id: 'meta', name: 'Meta', role: 'Pixel et API de conversions', configured: false, missing: ['META_CAPI_TOKEN'] },
     { id: 'supabase', name: 'Supabase', role: 'Base de données et connexion', configured: true, missing: [] },

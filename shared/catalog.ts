@@ -1,5 +1,5 @@
 // Catalogue unique, lu par le site (pages) ET par le Worker (recalcul des prix).
-// Prix en centimes TTC. Les productUid Gelato sont à renseigner depuis le catalogue Gelato.
+// Prix en centimes TTC. Production et envoi par Printful (numéros de modèles dans worker/src/printful.ts).
 
 export type LineId = 'clan' | 'heritage' | 'humour';
 export type SupportId = 'tshirt' | 'hoodie' | 'sweat' | 'mug' | 'canvas' | 'poster' | 'tote';
@@ -19,8 +19,6 @@ export interface Support {
   priceCents: number;
   sizes: string[];
   colors: string[];
-  /** productUid Gelato par couleur et taille : à compléter (voir README). */
-  gelatoUid: (color: string, size: string) => string;
 }
 
 export interface Design {
@@ -53,18 +51,14 @@ export const LINES: Line[] = [
 const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 const COLORS = ['Noir', 'Vert forêt', 'Sable'];
 
-// À REMPLACER par les vrais productUid Gelato (format : apparel_product_gca_t-shirt_..._gsi_m_gco_black...)
-const todoUid = (support: string) => (color: string, size: string) =>
-  `TODO_GELATO_UID_${support}_${color}_${size}`.replace(/\s+/g, '-');
-
 const object = (id: SupportId, name: string, priceCents: number, size: string): Support =>
-  ({ id, name, kind: 'object', priceCents, sizes: [size], colors: ['Standard'], gelatoUid: todoUid(id) });
+  ({ id, name, kind: 'object', priceCents, sizes: [size], colors: ['Standard'] });
 
 export const SUPPORTS: Record<SupportId, Support> = {
-  hoodie: { id: 'hoodie', name: 'Sweat à capuche', kind: 'apparel', priceCents: 6990, sizes: SIZES, colors: COLORS, gelatoUid: todoUid('hoodie') },
-  tshirt: { id: 'tshirt', name: 'T-shirt heavyweight', kind: 'apparel', priceCents: 3990, sizes: SIZES, colors: COLORS, gelatoUid: todoUid('tshirt') },
-  sweat: { id: 'sweat', name: 'Sweat col rond', kind: 'apparel', priceCents: 5990, sizes: SIZES, colors: COLORS, gelatoUid: todoUid('sweat') },
-  // Prix de départ proposés : à valider avec les coûts Gelato réels (écran Produits et marges).
+  hoodie: { id: 'hoodie', name: 'Sweat à capuche', kind: 'apparel', priceCents: 6990, sizes: SIZES, colors: COLORS },
+  tshirt: { id: 'tshirt', name: 'T-shirt heavyweight', kind: 'apparel', priceCents: 3990, sizes: SIZES, colors: COLORS },
+  sweat: { id: 'sweat', name: 'Sweat col rond', kind: 'apparel', priceCents: 5990, sizes: SIZES, colors: COLORS },
+  // Prix de départ proposés : à valider avec les coûts Printful réels (écran Produits et marges).
   canvas: object('canvas', 'Tableau sur toile', 5990, '30×40'),
   poster: object('poster', 'Affiche encadrée', 2990, '30×40'),
   mug: object('mug', 'Mug céramique', 2490, 'Unique'),

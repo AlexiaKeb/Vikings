@@ -6,7 +6,7 @@ const eur = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currency'
 // [titre, description, état]. Les réglages fixés dans le code ne se modifient pas encore depuis cette page.
 const SECTIONS: [string, string, string, string?][] = [
   ['Général', `Nom de la boutique : ${BRAND.name}. Devise : euro (EUR). Langue : français.`, 'Modifiable', '/admin/parametres/general'],
-  ['Expédition et livraison', `Port ${eur(SHIPPING_CENTS)}, offert dès ${eur(FREE_SHIPPING_THRESHOLD_CENTS)}. Production et envoi par Gelato.`, 'Lecture seule'],
+  ['Expédition et livraison', `Port ${eur(SHIPPING_CENTS)}, offert dès ${eur(FREE_SHIPPING_THRESHOLD_CENTS)}. Production et envoi par Printful.`, 'Lecture seule'],
   ['Taxes et droits', `TVA française ${Math.round(VAT_RATE * 100)} % incluse dans les prix affichés.`, 'Lecture seule'],
   ['Paiements', 'Stripe Checkout (page de paiement hébergée, carte bancaire).', 'Lecture seule'],
   ['Notifications', 'Emails clients envoyés via Brevo (confirmation de commande). Nom de l’expéditeur modifiable dans Général.', 'Lecture seule'],

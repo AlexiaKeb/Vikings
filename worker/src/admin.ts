@@ -1,6 +1,7 @@
 // Actions du back-office. Chaque appel exige le jeton de connexion Supabase d'un compte listé dans la table admins.
 import type { Env } from './env';
-import { db, toGelatoItems, createGelatoOrder, sendEmail, type Address } from './services';
+import { db, sendEmail, type Address } from './services';
+import { createPrintfulOrder } from './printful';
 import { stripeRequest } from './stripe';
 import type { PricedLine } from '../../shared/pricing';
 
@@ -36,14 +37,16 @@ async function loadOrder(env: Env, id: string) {
   return order;
 }
 
-/** Envoie en production une commande en attente (personnalisée, ou bloquée chez Gelato). */
+/** Envoie en production une commande en attente (personnalisée, ou bloquée chez Printful). */
 export async function produceOrder(env: Env, id: string) {
   const order = await loadOrder(env, id);
   if (!['paid_manual', 'paid'].includes(order.status)) throw new AdminError('Cette commande n’est pas en attente de production');
   if (!order.shipping_address) throw new AdminError('Adresse de livraison manquante');
-  const g = await createGelatoOrder(env, order.stripe_session_id, toGelatoItems(env, order.id, order.lines), order.shipping_address);
-  await db(env, `orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'in_production', gelato_order_id: g.id }) });
-  return { status: 'in_production' };
+  const g = await createPrintfulOrder(env, order.stripe_session_id, order.id, order.lines, order.shipping_address);
+  // Colonne gelato_order_id : conservée, elle contient l'identifiant de commande Printful.
+  const status = g.confirmed ? 'in_production' : order.status;
+  await db(env, `orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status, gelato_order_id: g.id }) });
+  return { status, draft: !g.confirmed };
 }
 
 /** Rembourse intégralement une commande par Stripe. */

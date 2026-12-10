@@ -1,4 +1,4 @@
-// Appels aux services externes : Supabase, Gelato, Meta (API de conversion), Brevo.
+// Appels aux services externes : Supabase, Meta (API de conversion), Brevo.
 import type { Env } from './env';
 import { SUPPORTS, getPack, type SupportId } from '../../shared/catalog';
 import type { PricedLine } from '../../shared/pricing';
@@ -20,7 +20,7 @@ export async function db<T = unknown>(env: Env, path: string, init: RequestInit 
   return (text ? JSON.parse(text) : null) as T;
 }
 
-// ---------- Gelato ----------
+// ---------- Fichiers d'impression ----------
 /**
  * Chemin du fichier d'impression dans le bucket R2 :
  * - design du catalogue : <design>/<couleur>.png (ex. le-drakkar/noir.png)
@@ -36,48 +36,6 @@ export function printFilePath(orderId: string, index: number, l: { design: strin
 export interface Address {
   name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string;
   email: string; phone?: string | null;
-}
-
-/** Transforme les lignes du panier en articles Gelato (un pack = plusieurs articles). */
-export function toGelatoItems(env: Env, orderId: string, lines: PricedLine[]) {
-  const items: { itemReferenceId: string; productUid: string; quantity: number; files: { type: string; url: string }[] }[] = [];
-  lines.forEach((l, i) => {
-    const supports: SupportId[] = l.pack ? getPack(l.pack)!.items : [l.support!];
-    const sizes = l.size.split(',');
-    supports.forEach((s, k) => {
-      const colorSlug = l.color.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '-');
-      items.push({
-        itemReferenceId: `${orderId}-${i}-${k}`,
-        productUid: SUPPORTS[s].gelatoUid(l.color, sizes[k]),
-        quantity: l.quantity,
-        files: [{ type: 'default', url: `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, colorSlug)}` }],
-      });
-    });
-  });
-  return items;
-}
-
-export async function createGelatoOrder(env: Env, reference: string, items: ReturnType<typeof toGelatoItems>, to: Address) {
-  const [firstName, ...rest] = to.name.trim().split(/\s+/);
-  const res = await fetch('https://order.gelatoapis.com/v4/orders', {
-    method: 'POST',
-    headers: { 'x-api-key': env.GELATO_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      orderType: 'order',
-      orderReferenceId: reference, // = identifiant de session Stripe : évite les doublons
-      customerReferenceId: to.email,
-      currency: 'EUR',
-      items,
-      shippingAddress: {
-        firstName, lastName: rest.join(' ') || firstName,
-        addressLine1: to.line1, addressLine2: to.line2 ?? '', city: to.city, postCode: to.postalCode,
-        country: to.country, email: to.email, phone: to.phone ?? '',
-      },
-    }),
-  });
-  const data = (await res.json()) as { id?: string; message?: string };
-  if (!res.ok) throw new Error(`Gelato : ${data.message ?? res.status}`);
-  return data;
 }
 
 // ---------- Meta, API de conversion ----------

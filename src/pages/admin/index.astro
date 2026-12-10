@@ -99,8 +99,8 @@ import Admin from '../../layouts/Admin.astro';
       const steps: Step[] = [
         ['Renseigner les informations de la boutique', '/admin/parametres/general', 'Nom, contact, adresse, SIRET', done.shop],
         ['Compléter les fiches produit', '/admin/produits', 'Titres, descriptions, statuts', false],
-        ['Brancher les paiements (Stripe)', '/admin/parametres', 'Clés Stripe dans le Worker', false],
-        ['Brancher la production (Gelato)', '/admin/parametres', 'Clé API et identifiants des pièces', false],
+        ['Brancher les paiements (Stripe)', '/admin/parametres/applications', 'Clés Stripe dans le Worker', false],
+        ['Brancher la production (Printful)', '/admin/parametres/applications', 'Clé API Printful et suivi d’expédition', false],
         ['Rédiger les textes légaux', '/admin/parametres', 'CGV, mentions légales, retours', false],
       ];
       document.getElementById('setup-steps')!.replaceChildren(...steps.map(([label, href, sub, ok]) =>

@@ -1,6 +1,6 @@
 # Boutique du Clan
 
-Site e-commerce sur mesure (Astro + Cloudflare + Stripe + Gelato + Supabase + Brevo), sans abonnement
+Site e-commerce sur mesure (Astro + Cloudflare + Stripe + Printful + Supabase + Brevo), sans abonnement
 mensuel. Instructions pour Claude Code : `CLAUDE.md`. Feuille de route : `ROADMAP.md`.
 
 ## Démarrer en local
@@ -24,9 +24,11 @@ Back-office : `/admin` (tableau de bord), `/admin/commandes`, `/admin/produits` 
 2. **Stripe** : créer le compte, récupérer la clé secrète (commencer en mode test). Activer Apple Pay,
    Google Pay et le paiement en plusieurs fois dans le tableau de bord. Créer un webhook vers
    `https://<worker>/api/webhooks/stripe` sur les événements `checkout.session.completed` (commande payée) et `checkout.session.expired` (panier abandonné).
-3. **Gelato** : créer une clé API. Renseigner les vrais `productUid` dans `shared/catalog.ts`
-   (fonction `gelatoUid`). Déclarer le webhook `https://<worker>/api/webhooks/gelato?token=<jeton>`.
-   Vérifier le format exact des notifications d'expédition dans la documentation Gelato.
+3. **Printful** : créer une clé API privée et une boutique « Manual order / API ». Secrets du Worker :
+   `PRINTFUL_API_TOKEN`, `PRINTFUL_WEBHOOK_TOKEN` (chaîne aléatoire). Puis, dans le back-office,
+   Applications → « Déclarer le suivi d'expédition ». Les commandes sont créées en brouillon chez Printful ;
+   ajouter le secret `PRINTFUL_AUTO_CONFIRM` = `on` pour les confirmer (et les payer) automatiquement.
+   Les numéros de modèles sont dans `worker/src/printful.ts`.
 4. **Fichiers d'impression** (bucket Cloudflare R2 public) :
    - designs du catalogue : `<design>/<couleur>.png` (ex. `le-drakkar/noir.png`) ;
    - créations des générateurs : `creations/<id>.png` ;

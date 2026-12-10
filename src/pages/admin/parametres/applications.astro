@@ -10,6 +10,10 @@ import Admin from '../../../layouts/Admin.astro';
     <span class="muted" style="font-size:13px">Cherche un modèle (ex. « t-shirt », « hoodie », « mug ») pour retrouver son numéro. Il servira à générer les aperçus.</span>
     <form id="pf-form" style="display:flex;gap:8px"><input class="input" id="pf-q" placeholder="t-shirt" style="flex:1"><button class="btn" type="submit">Chercher</button></form>
     <div id="pf-out" class="muted" style="font-size:13px"></div>
+    <hr style="border:0;border-top:1px solid #ebebeb;width:100%">
+    <span class="muted" style="font-size:13px">Pour envoyer l’email de suivi au client, Printful doit prévenir ta boutique à chaque expédition. Ajoute d’abord le secret <code>PRINTFUL_WEBHOOK_TOKEN</code> dans Cloudflare (lettres et chiffres au hasard), puis clique :</span>
+    <button class="btn" type="button" id="pf-hook" style="align-self:flex-start">Déclarer le suivi d’expédition</button>
+    <span id="pf-hook-msg" class="muted" style="font-size:13px"></span>
   </section>
 
   <script>
@@ -35,6 +39,10 @@ import Admin from '../../../layouts/Admin.astro';
         if (items.find((i) => i.id === 'printful')?.configured) {
           const pf = document.getElementById('pf')!; pf.style.display = 'flex';
           const out = document.getElementById('pf-out')!;
+          document.getElementById('pf-hook')!.addEventListener('click', async () => {
+            const m = document.getElementById('pf-hook-msg')!; m.textContent = 'Envoi…';
+            try { await adminApi('/printful/webhook', {}); m.textContent = 'Suivi d’expédition déclaré chez Printful ✓'; } catch (e) { m.textContent = e instanceof Error ? e.message : 'Échec'; }
+          });
           document.getElementById('pf-form')!.addEventListener('submit', async (ev) => {
             ev.preventDefault(); out.textContent = 'Recherche…';
             try {

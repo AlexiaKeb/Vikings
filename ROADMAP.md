@@ -6,9 +6,9 @@
 - [x] Pages : accueil, collections, fiche produit, panier, liste d'attente, pages légales (à rédiger)
 - [x] Générateur de prénom en runes (aimant à emails)
 - [x] Worker : création de session Stripe Checkout avec prix recalculés et frais de port
-- [x] Worker : webhook Stripe signé → commande Gelato → événement Meta → email Brevo
+- [x] Worker : webhook Stripe signé → commande Printful → événement Meta → email Brevo
 - [x] Schéma Supabase (produits, commandes, clients, liste d'attente, avis) avec RLS
-- [ ] Renseigner les vrais `productUid` Gelato et les URL des fichiers d'impression
+- [ ] Renseigner les numéros de modèles Printful et les URL des fichiers d'impression
 - [ ] Photos réelles des échantillons
 - [ ] Rédaction et validation juridique : CGV, mentions légales, retours, livraison
 - [x] Paniers abandonnés : sessions Stripe expirées → page du back-office, relance par email (manuelle ou automatique, avec accord marketing)

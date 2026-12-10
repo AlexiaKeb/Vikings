@@ -1,6 +1,6 @@
 # Boutique du Clan — instructions pour Claude Code
 
-Boutique de vêtements et produits viking en print-on-demand (Gelato), construite sur mesure
+Boutique de vêtements et produits viking en print-on-demand (Printful), construite sur mesure
 pour remplacer Shopify sans abonnement mensuel. Lire ce fichier avant toute modification.
 
 ## Stack
@@ -12,7 +12,7 @@ pour remplacer Shopify sans abonnement mensuel. Lire ce fichier avant toute modi
 | Fonctions serveur (paiement, commandes, emails, Meta) | Cloudflare Worker | `worker/` |
 | Base de données et connexion admin | Supabase (Postgres + RLS) | `supabase/` |
 | Paiement | Stripe Checkout (page hébergée) | appelé par le Worker |
-| Production et envoi | API Gelato | appelée par le Worker |
+| Production et envoi | API Printful (aperçus et production) | appelée par le Worker |
 | Emails | Brevo | appelé par le Worker |
 
 ## Règles de prix (ne jamais changer sans validation d'Alexia)
@@ -21,7 +21,7 @@ pour remplacer Shopify sans abonnement mensuel. Lire ce fichier avant toute modi
 - T-shirt 39,90 € · Sweat à capuche 69,90 € · Sweat col rond 59,90 €
 - Pack 2 t-shirts 69,90 € · Kit du Clan (sweat à capuche + t-shirt) 94,90 €
 - Personnalisation : +5 € par vêtement (pas de supplément sur les objets)
-- Mug 24,90 € · Affiche 29,90 € · Tote bag 29,90 € · Toile 59,90 € (prix de départ, à valider avec les coûts Gelato)
+- Mug 24,90 € · Affiche 29,90 € · Tote bag 29,90 € · Toile 59,90 € (prix de départ, à valider avec les coûts Printful)
 - Pack Création : -15 % dès 2 pièces de la même création personnalisée (hors packs déjà remisés)
 - Livraison : 4,90 € sous 69 € de panier, offerte à partir de 69 €.
 - Pas de remise de plus de 20 % : le Worker refuse tout code promo au-delà.
@@ -53,12 +53,12 @@ pour remplacer Shopify sans abonnement mensuel. Lire ce fichier avant toute modi
 
 ## Sécurité (non négociable)
 
-1. Les clés secrètes (Stripe, Gelato, Meta, Brevo, Supabase service role) vivent uniquement dans les
+1. Les clés secrètes (Stripe, Printful, Meta, Brevo, Supabase service role) vivent uniquement dans les
    secrets du Worker (`wrangler secret put ...`). Jamais dans `src/`, jamais dans git.
 2. Le webhook Stripe vérifie la signature (`Stripe-Signature`) avant toute action.
 3. Les prix sont recalculés côté serveur (voir plus haut).
 4. RLS activé sur toutes les tables Supabase. Le site public n'utilise que la clé `anon`.
-5. Les commandes Gelato sont idempotentes : `orderReferenceId` = identifiant de session Stripe.
+5. Les commandes Printful sont idempotentes : `external_id` = identifiant de session Stripe.
 
 ## Méthode de travail
 

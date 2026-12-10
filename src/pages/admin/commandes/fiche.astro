@@ -24,7 +24,7 @@ import Admin from '../../../layouts/Admin.astro';
         b.addEventListener('click', async () => {
           if (!confirm(ask)) return;
           b.disabled = true; msg.hidden = true;
-          try { const r = await adminApi<{ status: string }>(path, {}); o.status = r.status; render(o); }
+          try { const r = await adminApi<{ status: string; draft?: boolean }>(path, {}); o.status = r.status; render(o); if (r.draft) { msg.hidden = false; msg.className = 'alert amber'; msg.textContent = 'Commande créée chez Printful en brouillon. Ouvre-la dans Printful pour la confirmer et la payer.'; } }
           catch (e) { msg.hidden = false; msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Échec'; b.disabled = false; }
         });
         return b;

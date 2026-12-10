@@ -12,13 +12,13 @@ const catalog = {
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
     <div style="flex:1 1 300px">
       <h1>Produits et marges</h1>
-      <p class="muted" style="margin:4px 0 0">Saisis tes coûts Gelato réels : la marge, le ROAS seuil et le CAC maximum se recalculent. TVA 20 % et frais de paiement Stripe (1,5 % + 0,25 €) déduits.</p>
+      <p class="muted" style="margin:4px 0 0">Saisis tes coûts Printful réels : la marge, le ROAS seuil et le CAC maximum se recalculent. TVA 20 % et frais de paiement Stripe (1,5 % + 0,25 €) déduits.</p>
     </div>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600"><input type="checkbox" id="pack" /> Simuler le Pack Création (-15 %)</label>
   </div>
   <div class="table-wrap" id="catalog" data-catalog={JSON.stringify(catalog)}>
     <table>
-      <thead><tr><th>Produit</th><th>Prix TTC</th><th>Coût Gelato</th><th>Port à ta charge*</th><th>Marge par vente</th><th>ROAS seuil</th><th>Conseil</th></tr></thead>
+      <thead><tr><th>Produit</th><th>Prix TTC</th><th>Coût Printful</th><th>Port à ta charge*</th><th>Marge par vente</th><th>ROAS seuil</th><th>Conseil</th></tr></thead>
       <tbody id="rows"><tr><td colspan="7">Chargement…</td></tr></tbody>
     </table>
   </div>
@@ -53,7 +53,7 @@ const catalog = {
       const costCell = editable
         ? el('td', {}, (() => {
             const i = el('input', { className: 'f', value: (costs[editable].cost / 100).toFixed(2).replace('.', ','), inputMode: 'decimal', style: 'max-width:90px;padding:6px 8px' });
-            i.setAttribute('aria-label', `Coût Gelato ${label}`);
+            i.setAttribute('aria-label', `Coût Printful ${label}`);
             i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.')); if (v >= 0) { costs[editable].cost = Math.round(v * 100); render(); } });
             return i;
           })(), saved.has(editable) ? '' : el('span', { className: 'muted', style: 'font-size:11px;display:block', textContent: 'estimation' }))

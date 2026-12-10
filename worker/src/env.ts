@@ -9,8 +9,8 @@ export interface Env {
   // Secrets
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
-  GELATO_API_KEY: string;
-  GELATO_WEBHOOK_TOKEN: string; // jeton aléatoire ajouté à l'URL du webhook Gelato
+  PRINTFUL_WEBHOOK_TOKEN?: string; // jeton aléatoire ajouté à l'URL du webhook Printful
+  PRINTFUL_AUTO_CONFIRM?: string; // « on » : les commandes sont confirmées (et facturées) automatiquement chez Printful
   META_CAPI_TOKEN: string;
   BREVO_API_KEY: string;
   SUPABASE_SERVICE_KEY: string;

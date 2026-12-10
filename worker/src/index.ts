@@ -1,18 +1,18 @@
 // Worker Cloudflare : le chef d'orchestre de la boutique.
 //   POST /api/checkout          panier → prix recalculés → commande « pending » → session Stripe
-//   POST /api/webhooks/stripe   paiement confirmé (signature vérifiée) → Gelato → Meta → Brevo
-//   POST /api/webhooks/gelato   expédition → email de suivi
+//   POST /api/webhooks/stripe   paiement confirmé (signature vérifiée) → Printful → Meta → Brevo
+//   POST /api/webhooks/printful expédition → email de suivi
 //   POST /api/waitlist          liste d'attente et générateur de runes → Supabase + Brevo
 //   POST /api/creations         enregistre une création des générateurs → son identifiant
 import type { Env } from './env';
 import { priceCart, CartError, type CartLine, type PricedLine } from '../../shared/pricing';
 import { createCheckoutSession, stripeRequest, verifyStripeSignature } from './stripe';
-import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
+import { db, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
 import { saveCustomerProfile } from './customers';
 import { getIntegrations, searchPrintfulCatalog } from './integrations';
-import { generateMockup, listMockups, selectMockup } from './printful';
+import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
@@ -50,7 +50,7 @@ export default {
       switch (url.pathname) {
         case '/api/checkout': return await checkout(request, env, origin);
         case '/api/webhooks/stripe': return await stripeWebhook(request, env, ctx);
-        case '/api/webhooks/gelato': return await gelatoWebhook(request, env, url);
+        case '/api/webhooks/printful': return await printfulWebhook(request, env, url);
         case '/api/waitlist': return await waitlist(request, env, origin);
         case '/api/creations': return await saveCreation(request, env, origin);
         default: return json({ error: 'Introuvable' }, 404, origin);
@@ -149,8 +149,8 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
     ];
     if (!personalized) {
       tasks.push(
-        createGelatoOrder(env, session.id, toGelatoItems(env, orderId, order.lines), address)
-          .then((g) => db(env, `orders?id=eq.${orderId}`, { method: 'PATCH', body: JSON.stringify({ gelato_order_id: g.id, status: 'in_production' }) })),
+        createPrintfulOrder(env, session.id, orderId, order.lines, address)
+          .then((g) => db(env, `orders?id=eq.${orderId}`, { method: 'PATCH', body: JSON.stringify({ gelato_order_id: g.id, ...(g.confirmed ? { status: 'in_production' } : {}) }) })),
       );
     }
     const results = await Promise.allSettled(tasks);
@@ -175,22 +175,18 @@ async function sessionExpired(session: StripeSession, env: Env) {
   return json({ received: true });
 }
 
-async function gelatoWebhook(request: Request, env: Env, url: URL) {
-  // Gelato ne signe pas ses notifications : l'URL déclarée chez Gelato contient un jeton secret.
-  if (url.searchParams.get('token') !== env.GELATO_WEBHOOK_TOKEN) return json({ error: 'Interdit' }, 403);
-  const event = (await request.json()) as {
-    event?: string; orderReferenceId?: string; fulfillmentStatus?: string;
-    items?: { fulfillments?: { trackingUrl?: string; trackingCode?: string }[] }[];
-  };
-  if (event.event !== 'order_status_updated' || event.fulfillmentStatus !== 'shipped' || !event.orderReferenceId) {
-    return json({ received: true });
-  }
-  const [order] = await db<{ id: string; email: string; status: string }[]>(env, `orders?stripe_session_id=eq.${encodeURIComponent(event.orderReferenceId)}&select=id,email,status`);
+async function printfulWebhook(request: Request, env: Env, url: URL) {
+  // Printful ne signe pas ses notifications : l'URL déclarée chez Printful contient un jeton secret.
+  if (!env.PRINTFUL_WEBHOOK_TOKEN || url.searchParams.get('token') !== env.PRINTFUL_WEBHOOK_TOKEN) return json({ error: 'Interdit' }, 403);
+  const event = (await request.json()) as { type?: string; data?: { order?: { external_id?: string }; shipment?: { tracking_url?: string }; tracking_url?: string } };
+  const reference = event.data?.order?.external_id;
+  if (event.type !== 'package_shipped' || !reference) return json({ received: true });
+  const [order] = await db<{ id: string; email: string; status: string }[]>(env, `orders?stripe_session_id=eq.${encodeURIComponent(reference)}&select=id,email,status`);
   if (!order || order.status === 'shipped') return json({ received: true });
-  const tracking = event.items?.flatMap((i) => i.fulfillments ?? []).find((f) => f.trackingUrl);
-  await db(env, `orders?id=eq.${order.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'shipped', tracking_url: tracking?.trackingUrl ?? null }) });
+  const tracking = event.data?.shipment?.tracking_url ?? event.data?.tracking_url;
+  await db(env, `orders?id=eq.${order.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'shipped', tracking_url: tracking ?? null }) });
   await sendEmail(env, order.email, 'Ta pièce est en route',
-    `<p>Ta commande a quitté l’atelier.</p>${tracking?.trackingUrl ? `<p><a href="${tracking.trackingUrl}">Suivre mon colis</a></p>` : ''}<p>Le Clan</p>`);
+    `<p>Ta commande a quitté l’atelier.</p>${tracking ? `<p><a href="${tracking}">Suivre mon colis</a></p>` : ''}<p>Le Clan</p>`);
   return json({ received: true });
 }
 
@@ -244,6 +240,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && (m = path.match(/^\/mockups\/([a-z0-9-]+)$/))) return json(await listMockups(env, m[1]), 200, origin);
   if (request.method === 'POST' && path === '/mockups/select') return json(await selectMockup(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId), 200, origin);
+  if (request.method === 'POST' && path === '/printful/webhook') return json(await registerPrintfulWebhook(env, url.origin), 200, origin);
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);
