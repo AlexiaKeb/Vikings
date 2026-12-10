@@ -70,13 +70,25 @@ import Admin from '../../../layouts/Admin.astro';
           ev.preventDefault();
           photoBtn.disabled = true; say(`${s.name} · ${c.name} : lecture des photos Printful…`);
           try {
-            const r = await wait(() => adminApi<{ images: { url: string; label: string }[] }>(`/variants/images?support=${encodeURIComponent(s.id)}&color=${encodeURIComponent(c.name)}`));
+            const r = await wait(() => adminApi<{ images: { url: string; label: string; index: number }[] }>(`/variants/images?support=${encodeURIComponent(s.id)}&color=${encodeURIComponent(c.name)}`));
             say(r.images.length > 1 ? `${s.name} · ${c.name} : clique sur la photo à afficher.` : `${s.name} · ${c.name} : Printful ne propose pas d’autre photo pour cette couleur.`);
+            const allCb = el('input', { type: 'checkbox', checked: true });
             picker.replaceChildren(el('strong', { textContent: `${s.name} · ${c.name} — choisis la photo`, style: 'flex:1 0 100%' }),
+              el('label', { style: 'flex:1 0 100%;display:flex;gap:6px;align-items:center;font-size:13px' }, allCb, 'Appliquer cette vue à toutes les couleurs de ce modèle (recommandé)'),
               ...r.images.map((im) => { const b = el('button', { type: 'button', title: im.label, style: 'border:2px solid #e3e3e3;border-radius:8px;background:#fff;padding:2px;cursor:pointer;width:110px' },
                 el('img', { src: im.url, alt: im.label, style: 'width:100%;aspect-ratio:1;object-fit:contain;display:block' }));
                 b.addEventListener('click', async () => {
-                  try { await adminApi('/variants/image', { support: s.id, color: c.name, image: im.url }); say(`${s.name} · ${c.name} : photo enregistrée. Clique sur « Publier sur le site » (Studio) pour la voir en ligne.`); c.image = im.url; if (pic instanceof HTMLImageElement) pic.src = im.url; picker.style.display = 'none'; }
+                  try {
+                    if (allCb.checked && im.index >= 0) {
+                      say(`${s.name} : application à toutes les couleurs…`);
+                      const r2 = await wait(() => adminApi<{ updated: number; total: number }>('/variants/image', { support: s.id, all: true, index: im.index }));
+                      say(`${s.name} : photo appliquée à ${r2.updated} couleur${r2.updated > 1 ? 's' : ''} sur ${r2.total}. Clique sur « Publier sur le site » (Studio) pour la voir en ligne.`);
+                      await load();
+                    } else {
+                      await adminApi('/variants/image', { support: s.id, color: c.name, image: im.url }); say(`${s.name} · ${c.name} : photo enregistrée. Clique sur « Publier sur le site » (Studio) pour la voir en ligne.`); c.image = im.url; if (pic instanceof HTMLImageElement) pic.src = im.url;
+                    }
+                    picker.style.display = 'none';
+                  }
                   catch (e) { showError(out, e); }
                 }); return b; }),
               el('button', { type: 'button', className: 'btn', textContent: 'Fermer', style: 'align-self:center' }));
