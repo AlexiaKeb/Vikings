@@ -1,0 +1,6 @@
+{
+  // Déploiement du site statique (Astro) sur Cloudflare. Le Worker de l'API a sa propre config dans worker/.
+  "name": "vikings",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
