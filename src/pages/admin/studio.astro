@@ -127,14 +127,22 @@ const formats = Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name }))
       else {
         const log = el('div', { style: 'display:flex;flex-direction:column;gap:3px;font-size:13px' });
         const wait = (sec: number, line: HTMLElement, label: string) => new Promise<void>((resolve) => { let left = sec; line.textContent = `${label} : pause Printful (${left} s)…`; const t = setInterval(() => { left -= 1; line.textContent = `${label} : pause Printful (${left} s)…`; if (left <= 0) { clearInterval(t); resolve(); } }, 1000); });
+        const resume: Record<string, number> = {}, done: Record<string, number> = {}, miss: Record<string, string[]> = {};
         const generate = async (supports: string[], btns: HTMLButtonElement[]) => {
-          btns.forEach((b) => (b.disabled = true)); log.replaceChildren();
+          btns.forEach((b) => (b.disabled = true)); log.replaceChildren(); for (const k of Object.keys(done)) { delete done[k]; delete miss[k]; }
           for (const support of supports) {
             const line = el('div', { className: 'muted', textContent: `${fname(support)} : en cours…` }); log.append(line);
             for (let attempt = 0; attempt < 4; attempt++) {
               try {
-                const r = await adminApi<{ results: unknown[]; missing: string[] }>('/mockups/generate', { slug: d.slug, support });
-                line.style.color = ''; line.textContent = `${fname(support)} : ${r.results.length} aperçu(s) ✓${r.missing.length ? ` (couleur manquante : ${r.missing.join(', ')})` : ''}`; break;
+                let from: number | null = resume[support] ?? 0;
+                while (from !== null) {
+                  const r: { results: unknown[]; missing: string[]; next: number | null } = await adminApi('/mockups/generate', { slug: d.slug, support, from });
+                  done[support] = (done[support] ?? 0) + r.results.length; miss[support] = [...(miss[support] ?? []), ...r.missing];
+                  from = r.next; resume[support] = from ?? 0;
+                  line.textContent = `${fname(support)} : ${done[support]} aperçu(s)…`;
+                }
+                resume[support] = 0;
+                line.style.color = ''; line.textContent = `${fname(support)} : ${done[support] ?? 0} aperçu(s) ✓${miss[support]?.length ? ` (couleur manquante : ${miss[support].join(', ')})` : ''}`; break;
               } catch (e) {
                 const m = e instanceof Error ? e.message : 'échec'; const sec = /dans (\d+) secondes/.exec(m)?.[1];
                 if (sec && attempt < 3) { await wait(Number(sec), line, fname(support)); continue; }

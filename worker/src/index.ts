@@ -261,7 +261,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && (m = path.match(/^\/studio\/designs\/([a-z0-9-]+)\/delete$/))) return json(await deleteStudioDesign(env, m[1]), 200, origin);
   if (request.method === 'POST' && path === '/studio/files') return json(await saveDesignFile(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/select') return json(await selectMockup(env, body), 200, origin);
-  if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId), 200, origin);
+  if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId, Math.max(0, Number(body.from) || 0)), 200, origin);
   if (request.method === 'POST' && path === '/printful/webhook') return json(await registerPrintfulWebhook(env, url.origin), 200, origin);
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);

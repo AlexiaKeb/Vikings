@@ -85,7 +85,9 @@ export async function findVariants(env: Env, productId: number, support: Support
   return found;
 }
 
-export async function generateMockup(env: Env, slug: string, support: SupportId) {
+/** Couleurs traitées par appel : le Worker est limité en sous-requêtes (50 sur l'offre gratuite), le Studio relance pour la suite. */
+const MOCKUP_CHUNK = 2;
+export async function generateMockup(env: Env, slug: string, support: SupportId, from = 0) {
   if (!getDesign(slug)) throw new AdminError('Produit inconnu', 404);
   const files = await designFileUrls(env, slug);
   if (!files) throw new AdminError('Pas encore de fichier de design pour cette pièce : ajoute-le dans le Studio.');
@@ -116,7 +118,10 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
 
   // Un seul fichier par envoi : clair pour les pièces sombres, sinon foncé. Sable et objets = foncé.
   const results: { support: string; color: string; url: string }[] = [];
-  for (const group of [colors.filter((c) => variants[c] && SUPPORTS[support].kind === 'apparel' && !isLightColor(c)), colors.filter((c) => variants[c] && (SUPPORTS[support].kind === 'object' || isLightColor(c)))]) {
+  const usable = colors.filter((c) => variants[c]);
+  const chunk = usable.slice(from, from + MOCKUP_CHUNK);
+  const next = from + MOCKUP_CHUNK < usable.length ? from + MOCKUP_CHUNK : null;
+  for (const group of [chunk.filter((c) => SUPPORTS[support].kind === 'apparel' && !isLightColor(c)), chunk.filter((c) => SUPPORTS[support].kind === 'object' || isLightColor(c))]) {
     if (!group.length) continue;
     const dark = group.some((c) => c === 'Standard' || isLightColor(c));
     const layer: Record<string, unknown> = { type: 'file', url: dark ? files.dark : files.light };
@@ -145,7 +150,7 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
       const vm = (task.catalog_variant_mockups ?? []).find((v: any) => v.catalog_variant_id === variants[c]);
       const mockups: any[] = vm?.mockups ?? [];
       if (!mockups.length) { missingColors.push(c); continue; }
-      for (const m of mockups.slice(0, 4)) {
+      for (const m of mockups.slice(0, 3)) {
         if (!m.mockup_url) continue;
         const styleId = String(m.style_id ?? m.id ?? rows.length);
         const img = await fetch(m.mockup_url);
@@ -163,19 +168,17 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
     }
     if (rows.length) {
       await db(env, 'design_mockup_images?on_conflict=design_slug,support,color,style_id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
-      // Première génération : la première vue devient la vue principale.
+      // Première génération : la première vue devient la vue principale (une seule requête pour toutes les couleurs).
+      const withPrimary = new Set((await db<{ color: string }[]>(env, `design_mockup_images?design_slug=eq.${encodeURIComponent(slug)}&support=eq.${support}&is_primary=eq.true&select=color`)).map((r) => r.color));
       for (const c of new Set(rows.map((r) => r.color))) {
-        const q = `design_slug=eq.${encodeURIComponent(slug)}&support=eq.${support}&color=eq.${encodeURIComponent(c)}`;
-        const has = await db<{ id: string }[]>(env, `design_mockup_images?${q}&is_primary=eq.true&select=id`);
-        if (!has.length) {
-          const first = await db<{ id: string }[]>(env, `design_mockup_images?${q}&select=id&order=updated_at.asc&limit=1`);
-          if (first[0]) await db(env, `design_mockup_images?id=eq.${first[0].id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ is_primary: true }) });
-        }
+        if (withPrimary.has(c)) continue;
+        const first = rows.find((r) => r.color === c)!;
+        await db(env, `design_mockup_images?design_slug=eq.${encodeURIComponent(slug)}&support=eq.${support}&color=eq.${encodeURIComponent(c)}&style_id=eq.${encodeURIComponent(first.style_id)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ is_primary: true }) });
       }
       results.push(...rows.map((r) => ({ support, color: r.color, url: r.url })));
     }
   }
-  return { support, model: pname, results, missing: missingColors };
+  return { support, model: pname, results, missing: missingColors, next };
 }
 
 export async function listMockups(env: Env, slug: string) {
