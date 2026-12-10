@@ -41,7 +41,8 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
   if (poster) { ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H); }
   const p = c.params as Record<string, unknown>;
   const tone = TONE_INK[(p.tone as Tone) in TONE_INK ? (p.tone as Tone) : 'ivoire'];
-  const ink = poster ? (tone.poster ?? c.ink) : (p.tone ? tone[variant as 'light' | 'dark'] : INK[variant as 'light' | 'dark']);
+  const lightBg = /^#(?:[c-f][0-9a-f]){3}$/i.test(c.bg);
+  const ink = poster ? (p.tone ? (lightBg ? tone.dark : (tone.poster ?? c.ink)) : c.ink) : (p.tone ? tone[variant as 'light' | 'dark'] : INK[variant as 'light' | 'dark']);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const runic = "'Noto Sans Runic', serif";
   const cx = W / 2;

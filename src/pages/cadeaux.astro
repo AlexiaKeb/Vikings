@@ -20,7 +20,7 @@ const GIFTS = [
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:28px">
         {GIFTS.map((g) => (
           <a class="card" href={g.href}>
-            <img data-sample={g.sample} alt={`Exemple : ${g.title}`} width="300" height="400" style="width:100%;display:block;aspect-ratio:3/4;object-fit:cover;background:#1c2a30" />
+            <div style="background:linear-gradient(#e7dfcf,#d9cfba);padding:22px 22px 26px"><img data-sample={g.sample} alt={`Exemple : ${g.title}`} width="300" height="400" style="width:100%;display:block;height:auto;aspect-ratio:3/4;object-fit:cover" /></div>
             <div class="body"><h3>{g.title}</h3><span class="muted">{g.text}</span><br /><strong style="color:var(--ember-text)">Personnaliser →</strong></div>
           </a>
         ))}

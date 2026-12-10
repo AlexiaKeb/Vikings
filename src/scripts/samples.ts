@@ -4,7 +4,7 @@ import type { Creation } from './creation';
 import { renderArt } from './printart';
 
 const r = (t: string) => toRunes(t, 'recent');
-const base = { bg: '#1c2a30', ink: '#c9a24b' };
+const base = { bg: '#efe4cf', ink: '#1b1a17' };
 export const SAMPLES: Record<string, Creation> = {
   runes: { generator: 'runes', label: 'Astrid', runes: r('Astrid'), params: { name: 'Astrid', futhark: 'recent', frame: 'cadre' }, ...base },
   bouclier: { generator: 'bouclier', label: 'Clan Ragnar', runes: r('Ragnar'), params: { clan: 'Ragnar', frame: 'plaque' }, ...base },
@@ -30,5 +30,6 @@ export async function fillSamples() {
     const c = SAMPLES[img.dataset.sample ?? ''];
     if (!c) continue;
     img.src = URL.createObjectURL(await renderArt(c, 'poster'));
+    img.classList.add('art-sample');
   }
 }
