@@ -1,0 +1,53 @@
+---
+import Admin from '../../../../layouts/Admin.astro';
+---
+<Admin title="Brouillons" active="/admin/commandes/brouillons">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+    <div style="flex:1 1 300px"><a href="/admin/commandes" class="muted" style="font-size:13px;text-decoration:none">← Commandes</a><h1 style="margin-top:6px">Brouillons</h1>
+      <p class="muted" style="margin:4px 0 0">Compose une commande à la main (vente par message, cadeau…), puis envoie un lien de paiement ou marque-la payée.</p></div>
+    <a class="btn" href="/admin/commandes/brouillons/nouveau" style="text-decoration:none">Créer une commande</a>
+  </div>
+  <p class="alert" id="msg" hidden></p>
+  <div class="card list"><div class="table-wrap"><table>
+    <thead><tr><th>Brouillon</th><th>Date</th><th>Client</th><th>Pièces</th><th>Total</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody>
+  </table></div></div>
+
+  <script>
+    import { supabase, requireSession, adminApi, euros, shortDate, el, showError } from '../../../../scripts/admin';
+    type Line = { label: string; quantity: number };
+    type Draft = { id: string; created_at: string; email: string | null; shipping_address: { name: string } | null; lines: Line[]; total_cents: number; note: string | null };
+    const msg = document.getElementById('msg')!;
+    const say = (text: string, tone = '') => { msg.hidden = false; msg.className = `alert ${tone}`; msg.textContent = text; };
+
+    async function act(d: Draft, path: string, ask: string, ok: string) {
+      if (ask && !confirm(ask)) return;
+      say('En cours…');
+      try { await adminApi(`/drafts/${d.id}/${path}`, {}); await load(); say(ok, 'green'); }
+      catch (e) { say(e instanceof Error ? e.message : 'Erreur', 'red'); }
+    }
+
+    function render(list: Draft[]) {
+      document.getElementById('rows')!.replaceChildren(...(list.length ? list.map((d) => {
+        const btn = (label: string, cls: string, fn: () => void) => { const b = el('button', { type: 'button', className: `btn ${cls}`, textContent: label, style: 'padding:4px 10px' }); b.addEventListener('click', fn); return b; };
+        return el('tr', {},
+          el('td', {}, el('strong', { textContent: `#${d.id.slice(0, 6).toUpperCase()}` }), d.note ? el('div', { className: 'muted', style: 'font-size:12px', textContent: d.note }) : ''),
+          el('td', { className: 'muted', textContent: shortDate(d.created_at) }),
+          el('td', { textContent: d.shipping_address?.name ?? d.email ?? '—' }),
+          el('td', { className: 'muted', textContent: String(d.lines.reduce((n, l) => n + l.quantity, 0)) }),
+          el('td', { textContent: euros(d.total_cents) }),
+          el('td', { style: 'display:flex;gap:6px;justify-content:flex-end' },
+            btn('Envoyer le lien de paiement', 'ghost', () => act(d, 'invoice', `Envoyer le lien de paiement à ${d.email ?? ''} ?`, 'Lien de paiement envoyé.')),
+            btn('Marquer payée', 'ghost', () => act(d, 'paid', 'Le paiement a bien été reçu hors ligne (virement, espèces…) ?', 'Commande marquée payée : elle apparaît dans « À préparer ».')),
+            btn('Supprimer', 'danger', () => act(d, 'delete', 'Supprimer ce brouillon ?', 'Brouillon supprimé.'))));
+      }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucun brouillon. Clique sur « Créer une commande ».' }))]));
+    }
+
+    async function load() {
+      const { data, error } = await supabase().from('orders').select('id,created_at,email,shipping_address,lines,total_cents,note').eq('status', 'draft').order('created_at', { ascending: false }).limit(200);
+      if (error) throw error;
+      render((data ?? []) as Draft[]);
+    }
+    (async () => { try { await requireSession(); await load(); } catch (e) { showError(msg, e); msg.hidden = false; document.getElementById('rows')!.replaceChildren(); } })();
+  </script>
+</Admin>

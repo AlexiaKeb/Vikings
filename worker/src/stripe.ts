@@ -24,12 +24,13 @@ export async function stripeRequest<T = unknown>(env: Env, path: string, body?: 
   return data;
 }
 
-export function createCheckoutSession(env: Env, cart: PricedCart, orderId: string) {
+export function createCheckoutSession(env: Env, cart: PricedCart, orderId: string, customerEmail?: string) {
   return stripeRequest<{ id: string; url: string }>(env, 'checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
     success_url: `${env.SITE_URL}/merci?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${env.SITE_URL}/panier`,
+    customer_email: customerEmail, // brouillon : l'email du client est prérempli
     allow_promotion_codes: true, // codes promo créés dans le tableau de bord Stripe
     shipping_address_collection: { allowed_countries: ['FR', 'BE', 'LU', 'CH', 'MC'] },
     phone_number_collection: { enabled: true },

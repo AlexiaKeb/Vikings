@@ -10,6 +10,7 @@ import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
+import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
@@ -108,7 +109,7 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   const [order] = await db<{ id: string; status: string; lines: PricedLine[] }[]>(env, `orders?id=eq.${orderId}&select=id,status,lines`);
   if (!order) return json({ error: 'Commande introuvable' }, 400);
   // « abandoned » : le client est revenu payer par le lien de relance Stripe.
-  if (!['pending', 'abandoned'].includes(order.status)) return json({ received: true, duplicate: true });
+  if (!['pending', 'abandoned', 'draft'].includes(order.status)) return json({ received: true, duplicate: true });
 
   const ship = session.collected_information?.shipping_details ?? session.shipping_details;
   const customer = session.customer_details!;
@@ -233,6 +234,11 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/products') return json(await listOverrides(env), 200, origin);
   if (request.method === 'POST' && (m = path.match(/^\/products\/([a-z0-9-]+)$/))) return json(await saveOverride(env, m[1], body), 200, origin);
   if (request.method === 'POST' && path === '/abandoned/relaunch') return json(await relaunchAbandoned(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/drafts') return json(await createDraft(env, body), 200, origin);
+  if (request.method === 'POST' && (m = path.match(/^\/drafts\/([^/]+)\/(invoice|paid|delete)$/))) {
+    const act = { invoice: sendDraftInvoice, paid: markDraftPaid, delete: deleteDraft }[m[2] as 'invoice' | 'paid' | 'delete'];
+    return json(await act(env, m[1]), 200, origin);
+  }
   if (request.method === 'POST' && path === '/publish') return json(await publishSite(env), 200, origin);
   return json({ error: 'Introuvable' }, 404, origin);
 }

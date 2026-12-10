@@ -76,6 +76,8 @@ function seed(): Db {
   }
   // Quelques clients fidèles : ils rachètent.
   for (let i = 0; i < 6; i++) { const base = orders[i * 3]; const { order } = makeOrder(r, now - r() * 20 * DAY, 'shipped', base.email); order.shipping_address = base.shipping_address; orders.push(order); }
+  // Brouillons de commande.
+  for (let i = 0; i < 2; i++) { const { order } = makeOrder(r, now - (i + 0.5) * DAY, 'draft'); order.paid_total_cents = null; order.note = i ? 'Cadeau pour un membre du clan' : 'Vente Instagram'; orders.push(order); }
   // Paniers abandonnés.
   for (let i = 0; i < 14; i++) { const { order } = makeOrder(r, now - (2 + r() * 20) * DAY, 'abandoned', r() < 0.85 ? undefined : '' ); if (!order.email) order.email = null; orders.push(order); }
   // Créations sans achat (à relancer).
@@ -151,6 +153,22 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     db.overrides = [...db.overrides.filter((o) => o.design_slug !== m![1]), row]; return done(row);
   }
   if (path === '/publish') return done({ ok: true });
+  if (path === '/drafts') {
+    const cart = priceCart(body.lines ?? []);
+    const c = body.customer ?? {};
+    const ship = body.freeShipping ? 0 : cart.shippingCents;
+    const id = UUID(rng(Date.now()));
+    db.orders.unshift({ id, created_at: new Date().toISOString(), status: 'draft', email: c.email || null, lines: cart.lines, subtotal_cents: cart.subtotalCents, shipping_cents: ship, total_cents: cart.subtotalCents + ship, paid_total_cents: null, note: body.note || null,
+      shipping_address: c.line1 ? { name: c.name, line1: c.line1, city: c.city, postalCode: c.postalCode, country: c.country, email: c.email } : (c.name ? { name: c.name, line1: '', city: '', postalCode: '', country: 'FR', email: c.email } : null) });
+    return done({ id });
+  }
+  if ((m = path.match(/^\/drafts\/([^/]+)\/(invoice|paid|delete)$/))) {
+    const i = db.orders.findIndex((x) => x.id === m![1] && x.status === 'draft'); if (i < 0) throw new Error('Brouillon introuvable');
+    const o = db.orders[i];
+    if (m[2] === 'invoice') { if (!o.email) throw new Error('Ajoute l’email du client pour lui envoyer le lien'); return done({ sent: true }); }
+    if (m[2] === 'paid') { if (!o.shipping_address?.line1) throw new Error('Ajoute l’adresse de livraison avant de marquer la commande payée'); o.status = 'paid_manual'; o.paid_total_cents = o.total_cents; return done({ status: o.status }); }
+    db.orders.splice(i, 1); return done({ deleted: true });
+  }
   if (path === '/promo-codes') {
     if (!body) return done(db.promos);
     const code = String(body.code ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '');

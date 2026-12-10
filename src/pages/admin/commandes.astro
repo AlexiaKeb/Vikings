@@ -121,7 +121,7 @@ import Admin from '../../layouts/Admin.astro';
         await requireSession();
         const { data, error } = await supabase().from('orders')
           .select('id,created_at,status,email,total_cents,paid_total_cents,shipping_cents,shipping_address,lines,tracking_url,gelato_order_id')
-          .not('status', 'in', '(pending,abandoned)').order('created_at', { ascending: false }).limit(500);
+          .not('status', 'in', '(pending,abandoned,draft)').order('created_at', { ascending: false }).limit(500);
         if (error) throw error;
         orders = (data ?? []) as Order[];
         selected = orders[0]?.id ?? null;

@@ -127,3 +127,7 @@ alter table orders add column if not exists abandoned_at timestamptz;
 alter table orders add column if not exists recovery_url text;
 alter table orders add column if not exists recovery_sent_at timestamptz;
 alter table orders add column if not exists marketing_consent boolean not null default false;
+
+-- Brouillons de commande (créés à la main depuis le back-office) : lien de paiement Stripe ou paiement reçu hors ligne.
+alter type order_status add value if not exists 'draft';
+alter table orders add column if not exists note text;

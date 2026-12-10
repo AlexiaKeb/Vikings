@@ -1,0 +1,124 @@
+---
+import Admin from '../../../../layouts/Admin.astro';
+import { DESIGNS, SUPPORTS, PACKS, PERSONALIZATION_CENTS } from '../../../../../shared/catalog';
+// Designs saisissables à la main : ceux du catalogue et « Ton nom en runes » (texte libre). Les autres générateurs exigent une création client.
+const data = {
+  designs: DESIGNS.filter((d) => !d.generator || d.generator === 'runes').map((d) => ({ slug: d.slug, name: d.name, supports: d.supports, personalizable: !!d.personalizable })),
+  supports: Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, { name: s.name, sizes: s.sizes, colors: s.colors, priceCents: s.priceCents }])),
+  packs: PACKS.map((p) => ({ slug: p.slug, name: p.name, items: p.items, priceCents: p.priceCents })),
+  perso: PERSONALIZATION_CENTS,
+};
+---
+<Admin title="Créer une commande" active="/admin/commandes/brouillons">
+  <div><a href="/admin/commandes/brouillons" class="muted" style="font-size:13px;text-decoration:none">← Brouillons</a><h1 style="margin-top:6px">Créer une commande</h1></div>
+  <div class="row" id="page" data-catalog={JSON.stringify(data)}>
+    <div style="flex:2 1 460px;display:flex;flex-direction:column;gap:16px">
+      <section class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h2 style="margin:0">Pièces</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+          <label class="f">Design<select class="f" id="design"></select></label>
+          <label class="f">Format<select class="f" id="format"></select></label>
+          <label class="f">Couleur<select class="f" id="color"></select></label>
+          <label class="f">Quantité<input class="f" id="qty" inputmode="numeric" value="1" /></label>
+        </div>
+        <div id="sizes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"></div>
+        <label class="f" id="perso-wrap" hidden>Personnalisation (prénom, nom de clan…)<input class="f" id="perso" maxlength="30" /></label>
+        <div><button type="button" class="btn ghost" id="add">Ajouter à la commande</button></div>
+        <p class="alert red" id="line-err" hidden></p>
+      </section>
+      <div class="card list"><div class="table-wrap"><table><thead><tr><th>Pièce</th><th>Qté</th><th>Prix</th><th></th></tr></thead><tbody id="lines"><tr><td colspan="4" class="muted">Aucune pièce pour l’instant.</td></tr></tbody></table></div></div>
+    </div>
+    <div style="flex:1 1 300px;display:flex;flex-direction:column;gap:16px">
+      <section class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h2 style="margin:0">Client</h2>
+        <label class="f">Nom<input class="f" id="name" maxlength="80" /></label>
+        <label class="f">Email<input class="f" id="email" type="email" maxlength="120" /></label>
+        <label class="f">Adresse<input class="f" id="line1" maxlength="120" /></label>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><label class="f">Code postal<input class="f" id="postalCode" maxlength="12" /></label><label class="f">Ville<input class="f" id="city" maxlength="80" /></label></div>
+        <label class="f">Pays<select class="f" id="country"><option value="FR">France</option><option value="BE">Belgique</option><option value="LU">Luxembourg</option><option value="CH">Suisse</option><option value="MC">Monaco</option></select></label>
+        <label class="f">Note interne<input class="f" id="note" maxlength="300" placeholder="Ex. : vente Instagram" /></label>
+      </section>
+      <section class="card" style="display:flex;flex-direction:column;gap:8px">
+        <h2 style="margin:0">Total</h2>
+        <div id="totals"></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="free" /> Offrir la livraison</label>
+        <button type="button" class="btn" id="save" disabled>Enregistrer le brouillon</button>
+        <p class="alert" id="msg" hidden></p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import { requireSession, adminApi, euros, el } from '../../../../scripts/admin';
+    import { priceCart, type CartLine } from '../../../../../shared/pricing';
+
+    type Cat = { designs: { slug: string; name: string; supports: string[]; personalizable: boolean }[]; supports: Record<string, { name: string; sizes: string[]; colors: string[]; priceCents: number }>; packs: { slug: string; name: string; items: string[]; priceCents: number }[]; perso: number };
+    const cat = JSON.parse(document.getElementById('page')!.dataset.catalog!) as Cat;
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const lines: CartLine[] = [];
+
+    const design = () => cat.designs.find((d) => d.slug === $<HTMLSelectElement>('design').value)!;
+    const formats = () => [...design().supports.map((s) => ({ v: `support:${s}`, label: cat.supports[s].name, items: [s] })),
+      ...cat.packs.filter((p) => p.items.every((i) => design().supports.includes(i))).map((p) => ({ v: `pack:${p.slug}`, label: p.name, items: p.items }))];
+    const format = () => formats().find((f) => f.v === $<HTMLSelectElement>('format').value)!;
+    const fill = (sel: HTMLSelectElement, opts: [string, string][]) => sel.replaceChildren(...opts.map(([v, l]) => el('option', { value: v, textContent: l })));
+
+    function onDesign() {
+      fill($('format'), formats().map((f) => [f.v, f.label]));
+      $('perso-wrap').hidden = !design().personalizable; ($('perso') as HTMLInputElement).value = '';
+      onFormat();
+    }
+    function onFormat() {
+      const items = format().items;
+      fill($('color'), cat.supports[items[0]].colors.map((c) => [c, c]));
+      $('sizes').replaceChildren(...items.map((s, i) => {
+        const sel = el('select', { className: 'f' }); sel.dataset.i = String(i);
+        fill(sel, cat.supports[s].sizes.map((z) => [z, z]));
+        return el('label', { className: 'f', textContent: items.length > 1 ? `Taille — ${cat.supports[s].name}` : 'Taille' }, sel);
+      }));
+    }
+
+    const cart = () => { try { return priceCart(lines); } catch { return null; } };
+    const freeShip = () => ($('free') as HTMLInputElement).checked;
+
+    function render() {
+      const c = cart();
+      $('lines').replaceChildren(...(lines.length && c ? c.lines.map((l, i) => {
+        const rm = el('button', { type: 'button', className: 'linkish', textContent: 'Retirer' }); rm.addEventListener('click', () => { lines.splice(i, 1); render(); });
+        return el('tr', {}, el('td', {}, el('strong', { textContent: l.label }), el('div', { className: 'muted', style: 'font-size:12px', textContent: `${l.color} · ${l.size}` })), el('td', { textContent: String(l.quantity) }), el('td', { textContent: euros(l.totalCents) }), el('td', {}, rm));
+      }) : [el('tr', {}, el('td', { colSpan: 4, className: 'muted', textContent: 'Aucune pièce pour l’instant.' }))]));
+      const ship = c ? (freeShip() ? 0 : c.shippingCents) : 0;
+      $('totals').replaceChildren(
+        ...(c ? [['Sous-total', euros(c.subtotalCents)], ...(c.discountCents ? [['dont Pack Création', `-${euros(c.discountCents)}`]] : []), ['Livraison', ship ? euros(ship) : 'Offerte'], ['Total TTC', euros(c.subtotalCents + ship)]] : [['Total TTC', euros(0)]])
+          .map(([a, b], i, all) => el('div', { style: `display:flex;justify-content:space-between;${i === all.length - 1 ? 'font-weight:650;border-top:1px solid #ebebeb;padding-top:6px;margin-top:4px' : ''}` }, el('span', { textContent: a }), el('span', { textContent: b }))));
+      ($('save') as HTMLButtonElement).disabled = !lines.length;
+    }
+
+    $('design').addEventListener('change', onDesign);
+    $('format').addEventListener('change', onFormat);
+    $('free').addEventListener('change', render);
+    $('add').addEventListener('click', () => {
+      const err = $('line-err'); err.hidden = true;
+      const f = format();
+      const sizes = [...$('sizes').querySelectorAll('select')].map((s) => (s as HTMLSelectElement).value).join(',');
+      const perso = ($('perso') as HTMLInputElement).value.trim();
+      const line: CartLine = { design: design().slug, color: ($('color') as HTMLSelectElement).value, size: sizes, quantity: Math.floor(Number(($('qty') as HTMLInputElement).value)) || 1,
+        ...(f.v.startsWith('pack:') ? { pack: f.v.slice(5) } : { support: f.v.slice(8) as CartLine['support'] }), ...(perso ? { personalization: perso } : {}) };
+      try { priceCart([...lines, line]); lines.push(line); render(); }
+      catch (e) { err.hidden = false; err.textContent = e instanceof Error ? e.message : 'Pièce invalide'; }
+    });
+    $('save').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement; const msg = $('msg');
+      btn.disabled = true; msg.hidden = false; msg.className = 'alert'; msg.textContent = 'Enregistrement…';
+      const v = (id: string) => ($(id) as HTMLInputElement).value.trim();
+      try {
+        await adminApi('/drafts', { lines, freeShipping: freeShip(), note: v('note'), customer: { name: v('name'), email: v('email'), line1: v('line1'), postalCode: v('postalCode'), city: v('city'), country: v('country') } });
+        location.href = '/admin/commandes/brouillons';
+      } catch (e) { msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Erreur'; btn.disabled = false; }
+    });
+
+    fill($('design'), cat.designs.map((d) => [d.slug, d.name]));
+    onDesign(); render();
+    requireSession();
+  </script>
+</Admin>
