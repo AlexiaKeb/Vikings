@@ -27,10 +27,22 @@ import Admin from '../../../layouts/Admin.astro';
       }
     }
 
+    const folded = new Set<string>(JSON.parse(sessionStorage.getItem('variantes-repliees') ?? '[]'));
+    const remember = () => sessionStorage.setItem('variantes-repliees', JSON.stringify([...folded]));
+
     function card(s: S) {
       const chosen = new Set(s.colors.filter((c) => c.enabled).map((c) => c.name));
       const count = el('span', { className: 'muted', style: 'font-size:13px' });
       const upd = () => { count.textContent = s.colors.length ? `${chosen.size} couleur${chosen.size > 1 ? 's' : ''} vendue${chosen.size > 1 ? 's' : ''} sur ${s.colors.length}` : 'Pas encore récupéré'; };
+      const dots = el('span', { style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center' });
+      const toggle = el('button', { className: 'btn', type: 'button' });
+      const body = el('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+      const fold = (on: boolean) => {
+        on ? folded.add(s.id) : folded.delete(s.id); remember();
+        body.hidden = on; dots.hidden = !on; toggle.textContent = on ? 'Déplier ▾' : 'Replier ▴';
+        dots.replaceChildren(...s.colors.filter((c) => chosen.has(c.name)).map((c) => el('span', { title: c.name, style: `width:16px;height:16px;border-radius:50%;border:1px solid #bbb;background:${/^#[0-9a-f]{3,8}$/i.test(c.hex) ? c.hex : '#888'}` })));
+      };
+      toggle.addEventListener('click', () => fold(!body.hidden));
       upd();
       const sync = el('button', { className: 'btn', type: 'button', textContent: s.colors.length ? 'Actualiser depuis Printful' : 'Récupérer chez Printful' });
       const save = el('button', { className: 'btn', type: 'button', textContent: 'Enregistrer mes couleurs' });
@@ -42,7 +54,7 @@ import Admin from '../../../layouts/Admin.astro';
       });
       save.addEventListener('click', async () => {
         save.disabled = true;
-        try { await adminApi('/variants/select', { support: s.id, enabled: [...chosen] }); say(`${s.name} : couleurs enregistrées. Clique sur « Publier sur le site » dans le Studio pour les voir en ligne.`); }
+        try { await adminApi('/variants/select', { support: s.id, enabled: [...chosen] }); say(`${s.name} : couleurs enregistrées. Clique sur « Publier sur le site » dans le Studio pour les voir en ligne.`); fold(true); }
         catch (e) { showError(out, e); }
         save.disabled = false;
       });
@@ -59,11 +71,14 @@ import Admin from '../../../layouts/Admin.astro';
             el('strong', { textContent: c.name, style: 'font-size:13px' })),
           el('span', { className: 'muted', style: 'font-size:11px', textContent: c.name === c.pf ? c.sizes.join(' · ') : `${c.pf} · ${c.sizes.join(' · ')}` }));
       }));
-      return el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' },
-        el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;align-items:center' },
-          el('h2', { textContent: s.name, style: 'margin:0;font-size:16px' }), count,
-          el('span', { style: 'margin-left:auto;display:flex;gap:8px;flex-wrap:wrap' }, sync, save)),
+      body.append(el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, sync, save),
         s.productId ? grid : el('p', { className: 'muted', textContent: 'Modèle Printful pas encore choisi pour ce vêtement.' }));
+      const section = el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' },
+        el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;align-items:center' },
+          el('h2', { textContent: s.name, style: 'margin:0;font-size:16px' }), count, dots,
+          el('span', { style: 'margin-left:auto' }, toggle)), body);
+      fold(folded.has(s.id) && s.colors.length > 0);
+      return section;
     }
 
     async function load() {
