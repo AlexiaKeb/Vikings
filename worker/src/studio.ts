@@ -25,7 +25,8 @@ export async function listStudioDesigns(env: Env) {
   ]);
   const count = (slug: string) => images.filter((i) => i.design_slug === slug).length;
   const file = (slug: string) => files.find((f) => f.slug === slug);
-  const builtin = DESIGNS.filter((d) => !d.generator).map((d) => ({ slug: d.slug, name: d.name, line: d.line, story: d.story, supports: d.supports, visible: true, custom: false }));
+  const customSlugs = new Set(custom.map((r) => r.slug));
+  const builtin = DESIGNS.filter((d) => !d.generator && !customSlugs.has(d.slug)).map((d) => ({ slug: d.slug, name: d.name, line: d.line, story: d.story, supports: d.supports, visible: true, custom: false }));
   return [...custom.map((r) => ({ ...r, custom: true })), ...builtin].map((d) => ({
     ...d, images: count(d.slug), files: file(d.slug) ?? (d.slug === 'valknut' ? { dark_url: '/designs/valknut-noir.png', light_url: '/designs/valknut-clair.png' } : null),
   }));
