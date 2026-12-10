@@ -34,6 +34,10 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
     <style is:global>
       body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #303030; background: #f1f1f1; }
       a { color: inherit; }
+      #demo-bar { position: sticky; top: 0; z-index: 10; background: #d4722e; color: #1a1a1a; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 18px; font-size: 13px; }
+      #demo-bar[hidden] { display: none; }
+      #demo-bar button { background: #1a1a1a; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+      #demo-bar span { margin-right: auto; }
       .shell { display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 100vh; }
       .side { flex: 0 0 236px; background: #1a1a1a; color: #e3e3e3; padding: 14px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
       .side .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; font-size: 13px; color: #b5b5b5; }
@@ -86,6 +90,10 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
   </head>
   <body>
     <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
+    <div id="demo-bar" hidden>
+      <strong>Mode démo</strong><span>Données fictives : rien n’est envoyé ni enregistré.</span>
+      <button type="button" id="sim-order">+ Simuler une commande</button><button type="button" id="sim-cart">+ Simuler un panier abandonné</button><button type="button" id="demo-reset">Réinitialiser</button><button type="button" id="demo-quit">Quitter la démo</button>
+    </div>
     <div class="shell">
       <nav class="side" aria-label="Menu du back-office">
         <div class="brand"><span class="runic">ᚠ</span><span>Back-office</span></div>
@@ -107,6 +115,14 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
     </div>
     <script>
       import { supabase, adminApi } from '../scripts/admin';
+      import { isDemo, startDemo, stopDemo, simulateOrder, simulateAbandoned } from '../scripts/demo';
+      if (isDemo()) {
+        document.getElementById('demo-bar')!.hidden = false;
+        document.getElementById('sim-order')!.addEventListener('click', () => { simulateOrder(); location.reload(); });
+        document.getElementById('sim-cart')!.addEventListener('click', () => { simulateAbandoned(); location.reload(); });
+        document.getElementById('demo-reset')!.addEventListener('click', () => { startDemo(); location.reload(); });
+        document.getElementById('demo-quit')!.addEventListener('click', () => { stopDemo(); location.href = '/admin/connexion'; });
+      }
       // Nom de la boutique : lu dans Paramètres > Général (gardé en mémoire pour l'ouverture des pages suivantes).
       const showName = (name: string) => {
         document.getElementById('store-name')!.textContent = name;

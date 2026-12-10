@@ -1,0 +1,31 @@
+---
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/700.css';
+import { BRAND } from '../../config';
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Démo · Admin {BRAND.name}</title>
+  </head>
+  <body style="margin:0;font-family:Inter,system-ui,sans-serif;background:#121416;color:#f2eee6;min-height:100vh;display:grid;place-items:center">
+    <main style="background:#1b1e21;border:1px solid #2a2e32;border-radius:14px;padding:32px;width:min(460px,90vw);display:flex;flex-direction:column;gap:14px">
+      <h1 style="margin:0;font-size:22px">Démo du back-office</h1>
+      <p style="margin:0;color:#a8a092;font-size:15px;line-height:1.5">Une boutique remplie de données <strong>fictives</strong> : une soixantaine de commandes, des paniers abandonnés, des créations à relancer.</p>
+      <ul style="margin:0;padding-left:18px;color:#a8a092;font-size:14px;line-height:1.6">
+        <li>Clique, modifie, relance : tout reste dans ton navigateur.</li>
+        <li>Aucun email, aucun paiement, aucun enregistrement réel.</li>
+        <li>Le bandeau orange te permet de simuler une commande en direct.</li>
+      </ul>
+      <button id="go" style="background:#d4722e;color:#121416;border:0;border-radius:10px;padding:13px;font:700 15px Inter,sans-serif;cursor:pointer">Lancer la démo</button>
+      <a href="/admin/connexion" style="color:#a8a092;font-size:13px;text-align:center">← Retour à la connexion</a>
+    </main>
+    <script>
+      import { startDemo } from '../../scripts/demo';
+      document.getElementById('go')!.addEventListener('click', () => { startDemo(); location.href = '/admin'; });
+    </script>
+  </body>
+</html>

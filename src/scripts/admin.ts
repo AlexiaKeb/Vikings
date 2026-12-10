@@ -1,11 +1,13 @@
 // Outils du back-office : session Supabase, appels au Worker, mise en forme.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isDemo, fakeSupabase, demoApi } from './demo';
 
 const cfg = document.getElementById('admin-config')?.dataset ?? {};
 export const API = cfg.api ?? '';
 let client: SupabaseClient | null = null;
 
 export function supabase() {
+  if (isDemo()) return fakeSupabase as unknown as SupabaseClient; // mode démo : données fictives, aucun appel réseau
   if (!client) {
     if (!cfg.supabaseUrl || !cfg.supabaseKey) throw new Error('Supabase n’est pas configuré (PUBLIC_SUPABASE_URL et PUBLIC_SUPABASE_ANON_KEY).');
     client = createClient(cfg.supabaseUrl, cfg.supabaseKey);
@@ -13,8 +15,14 @@ export function supabase() {
   return client;
 }
 
+async function realSession() {
+  const { data } = await supabase().auth.getSession();
+  return data.session!;
+}
+
 /** Renvoie la session ou redirige vers la page de connexion. */
 export async function requireSession() {
+  if (isDemo()) return { access_token: 'demo' } as Awaited<ReturnType<typeof realSession>>;
   const { data } = await supabase().auth.getSession();
   if (!data.session) {
     location.href = '/admin/connexion';
@@ -25,6 +33,7 @@ export async function requireSession() {
 
 /** Appel à une action d'administration du Worker, avec le jeton de connexion. */
 export async function adminApi<T>(path: string, body?: unknown): Promise<T> {
+  if (isDemo()) return demoApi<T>(path, body);
   const session = await requireSession();
   const res = await fetch(`${API}/api/admin${path}`, {
     method: body === undefined ? 'GET' : 'POST',

@@ -23,6 +23,7 @@
 - [x] Réglages Général modifiables (table store_settings, route /api/admin/settings)
 - [x] Produits façon Shopify : liste, fiche (titre, description, statut, tags, ordre), bouton Publier (hook Cloudflare Pages)
 - [ ] Back-office façon Shopify : paniers abandonnés, brouillons, collections, cartes cadeaux, réglages livraison/taxes
+- [x] Mode démo du back-office (/admin/demo) : données fictives, simulation de commandes en direct
 - [ ] Brancher les dépenses Meta au tableau de bord (MER)
 - [ ] Pixel Meta côté site + flux catalogue
 - [ ] Recette : 10 commandes en mode test Stripe, 2 vraies commandes
