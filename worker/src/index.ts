@@ -240,7 +240,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
   if (request.method === 'POST' && path === '/customers/profile') return json(await saveCustomerProfile(env, body), 200, origin);
   if (request.method === 'GET' && (m = path.match(/^\/mockups\/([a-z0-9-]+)$/))) return json(await listMockups(env, m[1]), 200, origin);
-  if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId, String(body.color ?? '')), 200, origin);
+  if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId), 200, origin);
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);

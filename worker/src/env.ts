@@ -14,6 +14,7 @@ export interface Env {
   META_CAPI_TOKEN: string;
   BREVO_API_KEY: string;
   SUPABASE_SERVICE_KEY: string;
+  PRINTFUL_STORE_ID?: string; // facultatif : sinon retrouvé automatiquement
   PRINTFUL_API_TOKEN?: string; // aperçus produit (générateur de mockups Printful), jamais la production
   PAGES_DEPLOY_HOOK?: string; // URL du hook de déploiement Cloudflare Pages (bouton « Publier »)
 }

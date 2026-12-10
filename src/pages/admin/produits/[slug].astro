@@ -58,7 +58,7 @@ const line = LINES.find((l) => l.id === design.line)!;
     const field = (n: string) => document.querySelector<HTMLInputElement & HTMLTextAreaElement & HTMLSelectElement>(`[name="${n}"]`)!;
     const msg = document.getElementById('msg')!;
     field('description').placeholder = page.dataset.story ?? '';
-    type Mk = { hasFile: boolean; combos: { support: string; color: string }[]; items: { support: string; color: string; url: string }[] };
+    type Mk = { hasFile: boolean; combos: { support: string; colors: string[] }[]; items: { support: string; color: string; url: string }[] };
     const drawGrid = (items: Mk['items']) => document.getElementById('mk-grid')!.replaceChildren(...items.map((i) => {
       const img = el('img', { src: i.url, alt: `${i.support} ${i.color}`, title: `${i.support} · ${i.color}`, loading: 'lazy', style: 'width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #ddd;border-radius:8px' });
       return img;
@@ -72,17 +72,31 @@ const line = LINES.find((l) => l.id === design.line)!;
           drawGrid(mk.items);
           const go = document.getElementById('mk-go') as HTMLButtonElement;
           const out = document.getElementById('mk-out')!;
+          const wait = (sec: number, line: HTMLElement, label: string) => new Promise<void>((resolve) => {
+            let left = sec; line.textContent = `${label} : pause Printful (${left} s)…`;
+            const t = setInterval(() => { left -= 1; line.textContent = `${label} : pause Printful (${left} s)…`; if (left <= 0) { clearInterval(t); resolve(); } }, 1000);
+          });
           go.addEventListener('click', async () => {
             go.disabled = true; out.replaceChildren();
             let done = [...mk.items];
             for (const c of mk.combos) {
-              const line = el('div', { className: 'muted', textContent: `${c.support} · ${c.color} : en cours…` });
+              const label = c.support;
+              const line = el('div', { className: 'muted', textContent: `${label} : en cours…` });
               out.append(line);
-              try {
-                const r = await adminApi<{ url: string }>('/mockups/generate', { slug, support: c.support, color: c.color });
-                line.textContent = `${c.support} · ${c.color} : prêt ✓`;
-                done = [...done.filter((x) => !(x.support === c.support && x.color === c.color)), { ...c, url: r.url }]; drawGrid(done);
-              } catch (e) { line.style.color = '#b42318'; line.textContent = `${c.support} · ${c.color} : ${e instanceof Error ? e.message : 'échec'}`; }
+              for (let attempt = 0; attempt < 4; attempt++) {
+                try {
+                  const r = await adminApi<{ results: { support: string; color: string; url: string }[]; missing: string[] }>('/mockups/generate', { slug, support: c.support });
+                  line.style.color = ''; line.textContent = `${label} : ${r.results.length} aperçu(s) prêt(s) ✓${r.missing.length ? ` (couleur manquante : ${r.missing.join(', ')})` : ''}`;
+                  for (const x of r.results) done = [...done.filter((d) => !(d.support === x.support && d.color === x.color)), x];
+                  drawGrid(done);
+                  break;
+                } catch (e) {
+                  const m = e instanceof Error ? e.message : 'échec';
+                  const sec = /dans (\d+) secondes/.exec(m)?.[1];
+                  if (sec && attempt < 3) { await wait(Number(sec), line, label); line.textContent = `${label} : nouvel essai…`; continue; }
+                  line.style.color = '#b42318'; line.textContent = `${label} : ${m}`; break;
+                }
+              }
             }
             go.disabled = false;
           });
