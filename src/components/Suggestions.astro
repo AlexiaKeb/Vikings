@@ -67,7 +67,7 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
                 {s.sizes.map((z) => <option value={z} selected={z === 'L'}>{z}</option>)}
               </select>
             )}
-            <button type="button" data-real style="margin-top:auto;padding:9px;font-size:13px;font-weight:600;background:none;border:1px solid var(--line);color:var(--bone);cursor:pointer">Voir sur la vraie pièce</button>
+            <button type="button" data-real style="margin-top:auto;padding:9px;font-size:13px;font-weight:600;background:none;border:1px solid var(--line);color:var(--bone);cursor:pointer">Voir sur la pièce</button>
             <span data-real-msg style="font-size:12px;color:var(--muted)" hidden></span>
             <button type="button" class="btn" data-add style="padding:11px;font-size:14px">Ajouter</button>
           </div>
@@ -154,7 +154,7 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
       const svg = box.querySelector<SVGElement>('svg');
       const overlay = box.querySelector<HTMLElement>('.overlay');
       if (urls?.length) {
-        if (!img) { img = document.createElement('img'); img.dataset.realImg = '1'; img.alt = 'Aperçu Printful de ta création'; img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;cursor:pointer'; box.append(img); }
+        if (!img) { img = document.createElement('img'); img.dataset.realImg = '1'; img.alt = 'Aperçu de ta création'; img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;cursor:pointer'; box.append(img); }
         img.dataset.view = img.dataset.view ?? '0';
         const i = Number(img.dataset.view) % urls.length;
         img.src = urls[i]; img.hidden = false;
@@ -217,29 +217,43 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
     root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => {
       const b = card.querySelector<HTMLButtonElement>('[data-real]')!;
       const msg = card.querySelector<HTMLElement>('[data-real-msg]')!;
-      b.addEventListener('click', async () => {
+      let busy = false;
+      const load = async (auto: boolean) => {
         const c = currentCreation();
-        if (!c || !c.label.trim()) { error.hidden = false; error.textContent = 'Crée d’abord ton design plus haut.'; return; }
-        error.hidden = true; msg.hidden = false; b.disabled = true;
+        if (busy) return;
+        if (!c || !c.label.trim()) { if (!auto) { error.hidden = false; error.textContent = 'Crée d’abord ton design plus haut.'; } return; }
         const color = realKey(card);
+        if (real.get(card)?.[color]) { showView(card); return; }
+        busy = true; error.hidden = true; msg.hidden = false; msg.textContent = 'Aperçu en cours…'; b.disabled = true;
         try {
-          msg.textContent = 'Préparation de ton design…';
           const id = await saveCreation(api);
-          if (!id || !(await uploadArt(api, id, c))) throw new Error('Impossible d’enregistrer ta création pour l’instant.');
-          msg.textContent = 'Printful fabrique ton aperçu (20 à 30 secondes)…';
+          if (!id || !(await uploadArt(api, id, c))) throw new Error('save');
           const res = await fetch(`${api}/api/creations/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ creation: id, support: card.dataset.support, color }) });
-          const data = (await res.json().catch(() => ({}))) as { urls?: string[]; error?: string };
-          if (!res.ok || !data.urls?.length) throw new Error(data.error ?? 'Aperçu indisponible pour l’instant.');
+          const data = (await res.json().catch(() => ({}))) as { urls?: string[] };
+          if (!res.ok || !data.urls?.length) throw new Error('preview');
           const all = real.get(card) ?? {}; all[color] = data.urls; real.set(card, all);
           card.querySelector<HTMLElement>('img[data-real-img]')?.removeAttribute('data-view');
-          showView(card);
-          msg.textContent = data.urls.length > 1 ? 'Aperçu Printful · touche l’image pour changer de vue' : 'Aperçu Printful';
-        } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Aperçu indisponible.'; }
-        b.disabled = false;
-      });
+          if (realKey(card) === color) showView(card);
+          msg.textContent = data.urls.length > 1 ? 'Touche l’image pour changer de vue' : '';
+          msg.hidden = !msg.textContent;
+        } catch { msg.textContent = auto ? '' : 'Aperçu indisponible pour l’instant, ton design reste visible ci-dessus.'; msg.hidden = !msg.textContent; }
+        busy = false; b.disabled = false;
+      };
+      b.addEventListener('click', () => load(false));
+      (card as HTMLElement & { loadReal?: (a: boolean) => Promise<void> }).loadReal = load;
     });
 
-    window.addEventListener('creation:update', (e) => { root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => { real.delete(card); showView(card); card.querySelector<HTMLElement>('[data-real-msg]')!.hidden = true; }); paint((e as CustomEvent<Creation>).detail); });
+    // Les aperçus sur la vraie pièce se préparent seuls, une carte à la fois, dès qu'elles apparaissent à l'écran.
+    const queue: HTMLElement[] = []; let running = false; let autoCount = 0;
+    const pump = async () => {
+      if (running) return; running = true;
+      while (queue.length && autoCount < 4) { const card = queue.shift()!; autoCount++; await (card as HTMLElement & { loadReal?: (a: boolean) => Promise<void> }).loadReal?.(true); }
+      running = false;
+    };
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { io!.unobserve(en.target); queue.push(en.target as HTMLElement); pump(); } }), { threshold: 0.4 }) : null;
+    root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => io?.observe(card));
+
+    window.addEventListener('creation:update', (e) => { autoCount = 0; queue.length = 0; root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => { io?.observe(card); real.delete(card); showView(card); card.querySelector<HTMLElement>('[data-real-msg]')!.hidden = true; }); paint((e as CustomEvent<Creation>).detail); });
     window.addEventListener('cart:change', refresh);
     const c = currentCreation();
     if (c) paint(c);

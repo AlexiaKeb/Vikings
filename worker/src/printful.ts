@@ -233,7 +233,12 @@ export function layerFor(url: string, area: { print_area_width?: number; print_a
   const layer: Record<string, unknown> = { type: 'file', url };
   const w = area.print_area_width, h = area.print_area_height;
   if (w && h) {
-    if (fill) layer.position = { width: w, height: h, top: 0, left: 0 };
+    if (fill) {
+      // Le fichier des créations est en 3:4 : Printful exige le même rapport (2 % près), on le centre dans la zone.
+      const ratio = 0.75;
+      const pw = Math.min(w, Math.round(h * ratio)), ph = Math.round(pw / ratio);
+      layer.position = { width: pw, height: ph, top: Math.round((h - ph) / 2), left: Math.round((w - pw) / 2) };
+    }
     else { const size = Math.round(Math.min(w, h) * 0.8); layer.position = { width: size, height: size, top: Math.round((h - size) / 2), left: Math.round((w - size) / 2) }; }
   }
   return layer;
