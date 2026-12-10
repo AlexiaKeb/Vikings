@@ -6,14 +6,41 @@ import Admin from '../../../layouts/Admin.astro';
   <div class="row" id="page"><div class="card" style="flex:1 1 100%">Chargement…</div></div>
 
   <script>
-    import { supabase, requireSession, euros, shortDate, el, pill, showError } from '../../../scripts/admin';
+    import { supabase, requireSession, adminApi, euros, shortDate, el, pill, showError } from '../../../scripts/admin';
 
     type Addr = { name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string; phone?: string | null };
     type Order = { id: string; created_at: string; status: string; total_cents: number; paid_total_cents: number | null; shipping_address: Addr | null; lines: { label: string; size: string; quantity: number }[]; marketing_consent?: boolean | null };
     const PAID = ['paid', 'paid_manual', 'in_production', 'shipped'];
     const DAY = 864e5;
 
-    function render(email: string, orders: Order[]) {
+    type Profile = { tags: string[]; note: string };
+    function profileCard(email: string, profile: Profile) {
+      const tags = [...profile.tags];
+      const list = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0' });
+      const input = el('input', { type: 'text', placeholder: 'Ajouter une étiquette…', maxLength: 30, style: 'width:100%' }) as HTMLInputElement;
+      const note = el('textarea', { rows: 4, maxLength: 2000, placeholder: 'Note privée sur ce client…', style: 'width:100%;margin-top:6px' }) as HTMLTextAreaElement;
+      note.value = profile.note;
+      const status = el('span', { className: 'muted', style: 'font-size:12px', textContent: '' });
+      const drawTags = () => list.replaceChildren(...tags.map((t, i) => {
+        const x = el('button', { type: 'button', className: 'linkish', 'aria-label': `Retirer ${t}`, textContent: '×' });
+        x.addEventListener('click', () => { tags.splice(i, 1); drawTags(); });
+        return el('span', { className: 'pill grey', style: 'gap:6px' }, el('span', { textContent: t }), x);
+      }));
+      const add = () => { const v = input.value.trim(); if (v && !tags.includes(v) && tags.length < 20) tags.push(v); input.value = ''; drawTags(); };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      const save = el('button', { type: 'button', className: 'btn', textContent: 'Enregistrer' });
+      save.addEventListener('click', async () => {
+        add(); save.disabled = true; status.textContent = 'Enregistrement…';
+        try { await adminApi('/customers/profile', { email, tags, note: note.value }); status.textContent = 'Enregistré ✓'; }
+        catch (e) { status.textContent = e instanceof Error ? e.message : 'Échec de l’enregistrement'; }
+        save.disabled = false;
+      });
+      drawTags();
+      return el('section', { className: 'card' }, el('h2', { textContent: 'Étiquettes et note' }), list, input, note,
+        el('div', { style: 'display:flex;gap:10px;align-items:center;margin-top:10px' }, save, status));
+    }
+
+    function render(email: string, orders: Order[], profile: Profile) {
       const paid = orders.filter((o) => PAID.includes(o.status));
       const spent = paid.reduce((s, o) => s + (o.paid_total_cents ?? o.total_cents), 0);
       const withAddr = orders.find((o) => o.shipping_address)?.shipping_address ?? null;
@@ -56,6 +83,7 @@ import Admin from '../../../layouts/Admin.astro';
             ...(withAddr?.phone ? [el('div', { textContent: withAddr.phone })] : [el('div', { className: 'muted', textContent: 'Téléphone non renseigné' })]),
             el('a', { className: 'btn', href: `mailto:${email}`, style: 'margin-top:12px;display:inline-block;text-decoration:none', textContent: 'Écrire au client' })),
           addrCard('Adresse de livraison', withAddr),
+          profileCard(email, profile),
           el('section', { className: 'card' }, el('h2', { textContent: 'Marketing' }),
             el('span', { className: 'muted', textContent: orders.some((o) => o.marketing_consent) ? 'A accepté de recevoir des emails' : 'Pas de consentement marketing' }))));
     }
@@ -69,7 +97,8 @@ import Admin from '../../../layouts/Admin.astro';
           .eq('email', email).neq('status', 'draft').order('created_at', { ascending: false }).limit(500);
         if (error) throw error;
         if (!data?.length) throw new Error('Client introuvable');
-        render(email, data as Order[]);
+        const { data: prof } = await supabase().from('customer_profiles').select('tags,note').eq('email', email.toLowerCase()).limit(1);
+        render(email, data as Order[], (prof?.[0] as Profile | undefined) ?? { tags: [], note: '' });
       } catch (e) { showError(document.getElementById('page')!, e); }
     })();
   </script>

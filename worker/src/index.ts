@@ -10,6 +10,7 @@ import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
+import { saveCustomerProfile } from './customers';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
@@ -229,6 +230,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/promo-codes') return json(await listPromoCodes(env), 200, origin);
   if (request.method === 'POST' && path === '/promo-codes') return json(await createPromoCode(env, body), 200, origin);
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/customers/profile') return json(await saveCustomerProfile(env, body), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);
   if (request.method === 'POST' && path === '/settings') return json(await saveSettings(env, body), 200, origin);
   if (request.method === 'GET' && path === '/products') return json(await listOverrides(env), 200, origin);

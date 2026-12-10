@@ -14,7 +14,7 @@ export const stopDemo = () => { sessionStorage.removeItem(FLAG); sessionStorage.
 type Row = Record<string, any>;
 interface Db {
   orders: Row[]; creations: Row[]; product_costs: Row[];
-  settings: Record<string, string>; overrides: Row[]; promos: Row[];
+  profiles?: Row[]; settings: Record<string, string>; overrides: Row[]; promos: Row[];
 }
 
 // ---------- Données fictives ----------
@@ -106,7 +106,7 @@ class Query implements PromiseLike<{ data: Row[] | null; error: null; count: num
   private max = Infinity;
   private head = false;
   private patch?: Row[];
-  constructor(private table: keyof Pick<Db, 'orders' | 'creations' | 'product_costs'>) {}
+  constructor(private table: keyof Pick<Db, 'orders' | 'creations' | 'product_costs' | 'profiles'>) {}
   select(_cols?: string, opts?: { head?: boolean }) { this.head = Boolean(opts?.head); return this; }
   eq(c: string, v: unknown) { this.filters.push((r) => r[c] === v); return this; }
   neq(c: string, v: unknown) { this.filters.push((r) => r[c] !== v); return this; }
@@ -126,7 +126,7 @@ class Query implements PromiseLike<{ data: Row[] | null; error: null; count: num
     save(db); this.patch = rows; return this;
   }
   then<T1 = any, T2 = never>(ok?: ((v: { data: Row[] | null; error: null; count: number | null }) => T1 | PromiseLike<T1>) | null, ko?: ((e: unknown) => T2 | PromiseLike<T2>) | null) {
-    let rows = this.patch ? [] : load()[this.table].filter((r) => this.filters.every((f) => f(r)));
+    let rows = this.patch ? [] : (load()[this.table] ?? []).filter((r) => this.filters.every((f) => f(r)));
     if (this.sort) { const [c, asc] = this.sort; rows = [...rows].sort((a, b) => (a[c] === b[c] ? 0 : (a[c] > b[c] ? 1 : -1) * (asc ? 1 : -1))); }
     const out = { data: this.head ? null : rows.slice(0, this.max), error: null, count: rows.length };
     return Promise.resolve(out).then(ok, ko);
@@ -134,7 +134,7 @@ class Query implements PromiseLike<{ data: Row[] | null; error: null; count: num
 }
 
 export const fakeSupabase = {
-  from: (table: string) => new Query(table as 'orders'),
+  from: (table: string) => new Query((table === 'customer_profiles' ? 'profiles' : table) as 'orders'),
   auth: {
     getSession: async () => ({ data: { session: { access_token: 'demo', user: { id: 'demo' } } } }),
     signOut: async () => { stopDemo(); return { error: null }; },
@@ -147,6 +147,10 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
   let m: RegExpMatchArray | null;
   const done = (v: unknown) => { save(db); return v as T; };
   if (path === '/settings') { if (body) Object.assign(db.settings, body); return done(db.settings); }
+  if (path === '/customers/profile') {
+    db.profiles = (db.profiles ?? []).filter((x) => x.email !== body.email).concat({ email: body.email, note: body.note ?? '', tags: body.tags ?? [] });
+    return done(body);
+  }
   if (path === '/products') return done(db.overrides);
   if ((m = path.match(/^\/products\/([a-z0-9-]+)$/))) {
     const row = { design_slug: m[1], title: body.title || null, description: body.description || null, status: body.status, tags: body.tags ?? [], sort_order: body.sort_order ?? 0 };

@@ -131,3 +131,15 @@ alter table orders add column if not exists marketing_consent boolean not null d
 -- Brouillons de commande (créés à la main depuis le back-office) : lien de paiement Stripe ou paiement reçu hors ligne.
 alter type order_status add value if not exists 'draft';
 alter table orders add column if not exists note text;
+
+-- Notes et étiquettes sur les clients (fiche client du back-office).
+-- Lecture réservée aux administratrices ; l'écriture passe uniquement par le Worker (clé service).
+create table if not exists customer_profiles (
+  email text primary key,
+  note text not null default '',
+  tags text[] not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table customer_profiles enable row level security;
+drop policy if exists "admin lit les profils clients" on customer_profiles;
+create policy "admin lit les profils clients" on customer_profiles for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
