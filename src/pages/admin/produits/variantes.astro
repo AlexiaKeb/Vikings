@@ -39,10 +39,10 @@ import Admin from '../../../layouts/Admin.astro';
       const body = el('div', { style: 'display:flex;flex-direction:column;gap:12px' });
       const fold = (on: boolean) => {
         on ? folded.add(s.id) : folded.delete(s.id); remember();
-        body.hidden = on; dots.hidden = !on; toggle.textContent = on ? 'Déplier ▾' : 'Replier ▴';
+        body.style.display = on ? 'none' : 'flex'; dots.style.display = on ? 'flex' : 'none'; toggle.textContent = on ? 'Déplier ▾' : 'Replier ▴';
         dots.replaceChildren(...s.colors.filter((c) => chosen.has(c.name)).map((c) => el('span', { title: c.name, style: `width:16px;height:16px;border-radius:50%;border:1px solid #bbb;background:${/^#[0-9a-f]{3,8}$/i.test(c.hex) ? c.hex : '#888'}` })));
       };
-      toggle.addEventListener('click', () => fold(!body.hidden));
+      toggle.addEventListener('click', () => fold(body.style.display !== 'none'));
       upd();
       const sync = el('button', { className: 'btn', type: 'button', textContent: s.colors.length ? 'Actualiser depuis Printful' : 'Récupérer chez Printful' });
       const save = el('button', { className: 'btn', type: 'button', textContent: 'Enregistrer mes couleurs' });
