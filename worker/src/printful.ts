@@ -11,12 +11,16 @@ import { getDesign, getPack, SUPPORTS, PF_COLOR, isLightColor, type SupportId } 
 export const PF_PRODUCT: Record<SupportId, number | null> = {
   tshirt: 71, // Unisex Staple T-Shirt | Bella + Canvas 3001
   hoodie: 146, // Unisex Heavy Blend Hoodie | Gildan 18500
-  sweat: 145, // Unisex Heavy Blend Crewneck Sweatshirt | Gildan 18000 (vérifié par le nom avant usage)
+  sweat: 145, // Unisex Crew Neck Sweatshirt | Gildan 18000
   mug: 19, // White Glossy Mug
   poster: 304, // Enhanced Matte Paper Framed Poster (cm)
-  canvas: null,
-  tote: null,
+  canvas: 3, // Canvas (pouces) : 12″×16″ ≈ 30×40 cm
+  tote: 367, // Eco Tote Bag | Econscious EC8000 (Oyster = clair, Black)
 };
+/** Objet : variante à taille 30×40 (cm) ou 12″×16″, et de préférence de couleur claire (le design foncé y ressort). */
+const pickObject = <T extends { color?: string; size?: string }>(rows: T[]): T | undefined =>
+  rows.find((v) => /30\s*[×x]\s*40|12″×16″/.test(v.size ?? '') && /^(white|oyster|natural)?$/i.test(v.color ?? ''))
+  ?? rows.find((v) => /oyster|natural|white/i.test(v.color ?? '')) ?? rows.find((v) => /30\s*[×x]\s*40|12″×16″/.test(v.size ?? '')) ?? rows[0];
 const NAME_CHECK: Partial<Record<SupportId, RegExp>> = { sweat: /sweatshirt/i };
 
 export const COLOR_RE: Record<string, RegExp> = { 'Noir': /^black$/i, 'Vert forêt': /forest|military|dark green|olive|army/i, 'Sable': /sand|natural|tan|beige|oatmeal|cream/i };
@@ -69,7 +73,7 @@ async function findVariants(env: Env, productId: number, support: SupportId, col
   for (let offset = 0; offset < 1000; offset += 100) {
     const page = await pf<{ data?: { id: number; color?: string; size?: string }[] }>(env, `/v2/catalog-products/${productId}/catalog-variants?limit=100&offset=${offset}`);
     const rows = page.data ?? [];
-    if (SUPPORTS[support].kind === 'object') { if (rows[0]) return { Standard: rows[0].id }; break; }
+    if (SUPPORTS[support].kind === 'object') { const hit = pickObject(rows); if (hit) return { Standard: hit.id }; break; }
     for (const c of colors) {
       if (found[c]) continue;
       const hit = rows.find((v) => sameColor(support, c, v.color) && /^(m|medium)$/i.test(v.size ?? ''));
@@ -208,7 +212,7 @@ export async function resolveVariant(env: Env, productId: number, support: Suppo
     const rows = page.data ?? [];
     const hit = apparel
       ? rows.find((v) => sameColor(support, color, v.color) && (v.size ?? '').toLowerCase() === size.toLowerCase())
-      : rows.find((v) => /30\s*[×x]\s*40/.test(v.size ?? '')) ?? rows[0];
+      : pickObject(rows);
     if (hit) return hit.id;
     if (rows.length < 100) break;
   }
