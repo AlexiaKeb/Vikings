@@ -67,7 +67,9 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
                 {s.sizes.map((z) => <option value={z} selected={z === 'L'}>{z}</option>)}
               </select>
             )}
-            <button type="button" class="btn" data-add style="margin-top:auto;padding:11px;font-size:14px">Ajouter</button>
+            <button type="button" data-real style="margin-top:auto;padding:9px;font-size:13px;font-weight:600;background:none;border:1px solid var(--line);color:var(--bone);cursor:pointer">Voir sur la vraie pièce</button>
+            <span data-real-msg style="font-size:12px;color:var(--muted)" hidden></span>
+            <button type="button" class="btn" data-add style="padding:11px;font-size:14px">Ajouter</button>
           </div>
         </div>
       ))}
@@ -87,6 +89,7 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
 <script>
   import { addToCart, readCart } from '../scripts/cart';
   import { saveCreation, currentCreation, type Creation } from '../scripts/creation';
+  import { uploadArt } from '../scripts/printart';
   import { priceCart, euros, CartError } from '../../shared/pricing';
   import type { SupportId } from '../../shared/catalog';
 
@@ -140,6 +143,29 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
       }
     }
 
+    // Aperçus fabriqués par Printful (design du client sur la vraie pièce), gardés par pièce et couleur.
+    const real = new WeakMap<HTMLElement, Record<string, string[]>>();
+    const realKey = (card: HTMLElement) => card.dataset.colors ? (card.querySelector<HTMLElement>('.swatches [aria-checked=true]')?.dataset.color ?? '') : 'Standard';
+    function showView(card: HTMLElement) {
+      const urls = real.get(card)?.[realKey(card)];
+      const box = card.querySelector<HTMLElement>('div[style*="aspect-ratio"]')!;
+      let img = box.querySelector<HTMLImageElement>('img[data-real-img]');
+      const blankPhoto = box.querySelector<HTMLImageElement>('img[data-photo]');
+      const svg = box.querySelector<SVGElement>('svg');
+      const overlay = box.querySelector<HTMLElement>('.overlay');
+      if (urls?.length) {
+        if (!img) { img = document.createElement('img'); img.dataset.realImg = '1'; img.alt = 'Aperçu Printful de ta création'; img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;cursor:pointer'; box.append(img); }
+        img.dataset.view = img.dataset.view ?? '0';
+        const i = Number(img.dataset.view) % urls.length;
+        img.src = urls[i]; img.hidden = false;
+        img.onclick = () => { img!.dataset.view = String((Number(img!.dataset.view) + 1) % urls.length); showView(card); };
+        if (blankPhoto) blankPhoto.style.visibility = 'hidden'; if (svg) svg.style.visibility = 'hidden'; if (overlay) overlay.style.display = 'none';
+      } else {
+        if (img) img.hidden = true;
+        if (blankPhoto) blankPhoto.style.visibility = ''; if (svg) svg.style.visibility = ''; if (overlay) overlay.style.display = 'flex';
+      }
+    }
+
     // Choix de couleur : change la photo Printful et la teinte du texte.
     const light = (hex: string) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6; };
     const pickedColor = (card: HTMLElement) => card.querySelector<HTMLElement>('.swatches [aria-checked=true]')?.dataset.color;
@@ -152,6 +178,7 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
         photo.src = c.image; photo.alt = c.name;
         overlay.style.color = light(c.hex) ? '#1b1a17' : '#e4d8c3';
         card.querySelectorAll<HTMLElement>('.swatches button').forEach((b) => { const on = b.dataset.color === name; b.setAttribute('aria-checked', String(on)); b.style.borderColor = on ? 'var(--ember)' : 'var(--line)'; });
+        showView(card);
       };
       card.querySelectorAll<HTMLElement>('.swatches button').forEach((b) => b.addEventListener('click', () => apply(b.dataset.color!)));
       apply(list[0].name);
@@ -165,8 +192,10 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
         error.hidden = true;
         btn.disabled = true;
         const creation = await saveCreation(api);
+        // Le fichier d'impression part avec la création : sans lui, la commande ne pourrait pas être fabriquée.
+        const filed = creation ? await uploadArt(api, creation, c) : false;
         btn.disabled = false;
-        if (!creation && generator !== 'runes') {
+        if (!creation || !filed) {
           error.hidden = false;
           error.textContent = 'Impossible d’enregistrer ta création pour l’instant. Réessaie dans un instant.';
           return;
@@ -185,7 +214,32 @@ const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat:
       });
     });
 
-    window.addEventListener('creation:update', (e) => paint((e as CustomEvent<Creation>).detail));
+    root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => {
+      const b = card.querySelector<HTMLButtonElement>('[data-real]')!;
+      const msg = card.querySelector<HTMLElement>('[data-real-msg]')!;
+      b.addEventListener('click', async () => {
+        const c = currentCreation();
+        if (!c || !c.label.trim()) { error.hidden = false; error.textContent = 'Crée d’abord ton design plus haut.'; return; }
+        error.hidden = true; msg.hidden = false; b.disabled = true;
+        const color = realKey(card);
+        try {
+          msg.textContent = 'Préparation de ton design…';
+          const id = await saveCreation(api);
+          if (!id || !(await uploadArt(api, id, c))) throw new Error('Impossible d’enregistrer ta création pour l’instant.');
+          msg.textContent = 'Printful fabrique ton aperçu (20 à 30 secondes)…';
+          const res = await fetch(`${api}/api/creations/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ creation: id, support: card.dataset.support, color }) });
+          const data = (await res.json().catch(() => ({}))) as { urls?: string[]; error?: string };
+          if (!res.ok || !data.urls?.length) throw new Error(data.error ?? 'Aperçu indisponible pour l’instant.');
+          const all = real.get(card) ?? {}; all[color] = data.urls; real.set(card, all);
+          card.querySelector<HTMLElement>('img[data-real-img]')?.removeAttribute('data-view');
+          showView(card);
+          msg.textContent = data.urls.length > 1 ? 'Aperçu Printful · touche l’image pour changer de vue' : 'Aperçu Printful';
+        } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Aperçu indisponible.'; }
+        b.disabled = false;
+      });
+    });
+
+    window.addEventListener('creation:update', (e) => { root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => { real.delete(card); showView(card); card.querySelector<HTMLElement>('[data-real-msg]')!.hidden = true; }); paint((e as CustomEvent<Creation>).detail); });
     window.addEventListener('cart:change', refresh);
     const c = currentCreation();
     if (c) paint(c);

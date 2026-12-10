@@ -189,3 +189,16 @@ create table if not exists public.price_settings (
   updated_at timestamptz not null default now()
 );
 alter table public.price_settings enable row level security;
+
+-- Fichiers d'impression des créations clients (bucket public « creations » : {id}/dark.png, light.png, poster.png)
+-- et aperçus Printful déjà fabriqués (évite de les redemander).
+insert into storage.buckets (id, name, public) values ('creations', 'creations', true) on conflict (id) do update set public = true;
+create table if not exists public.creation_previews (
+  creation_id uuid not null,
+  support text not null,
+  color text not null,
+  urls text[] not null default '{}',
+  created_at timestamptz not null default now(),
+  primary key (creation_id, support, color)
+);
+alter table public.creation_previews enable row level security;

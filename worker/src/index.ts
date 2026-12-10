@@ -12,6 +12,7 @@ import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, cr
 import { getSettings, saveSettings } from './settings';
 import { saveCustomerProfile } from './customers';
 import { getIntegrations, searchPrintfulCatalog } from './integrations';
+import { saveCreationArt, previewCreation } from './creations';
 import { ensurePrices, listPrices, savePrices } from './prices';
 import { syncCosts } from './costs';
 import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection, variantImages, setVariantImage } from './variants';
@@ -60,6 +61,8 @@ export default {
         case '/api/webhooks/printful': return await printfulWebhook(request, env, url);
         case '/api/waitlist': return await waitlist(request, env, origin);
         case '/api/creations': return await saveCreation(request, env, origin);
+        case '/api/creations/art': return json(await saveCreationArt(env, (await request.json().catch(() => ({}))) as Record<string, unknown>), 200, origin);
+        case '/api/creations/preview': return json(await previewCreation(env, (await request.json().catch(() => ({}))) as Record<string, unknown>), 200, origin);
         default: return json({ error: 'Introuvable' }, 404, origin);
       }
     } catch (e) {

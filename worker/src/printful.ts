@@ -5,6 +5,7 @@ import { db, printFilePath, type Address } from './services';
 import type { PricedLine } from '../../shared/pricing';
 import { AdminError } from './admin';
 import { designFileUrls } from './studio';
+import { creationArtUrl, artVariantFor } from './creations';
 import { getDesign, getPack, SUPPORTS, PF_COLOR, isLightColor, type SupportId } from '../../shared/catalog';
 
 /** Numéros du catalogue Printful (écran Applications → Catalogue Printful). null = à renseigner. */
@@ -68,7 +69,7 @@ export async function pf<T = any>(env: Env, path: string, body?: unknown): Promi
 }
 
 /** Une variante (taille M) par couleur voulue. Retourne couleur → identifiant de variante. */
-async function findVariants(env: Env, productId: number, support: SupportId, colors: string[]): Promise<Record<string, number>> {
+export async function findVariants(env: Env, productId: number, support: SupportId, colors: string[]): Promise<Record<string, number>> {
   const found: Record<string, number> = {};
   for (let offset = 0; offset < 1000; offset += 100) {
     const page = await pf<{ data?: { id: number; color?: string; size?: string }[] }>(env, `/v2/catalog-products/${productId}/catalog-variants?limit=100&offset=${offset}`);
@@ -220,11 +221,22 @@ export async function resolveVariant(env: Env, productId: number, support: Suppo
 }
 
 export async function placementFor(env: Env, productId: number) {
-  const styles = await pf<{ data?: { placement: string; technique?: string }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
+  const styles = await pf<{ data?: { placement: string; technique?: string; print_area_width?: number; print_area_height?: number; mockup_styles?: { id: number; category_name?: string; view_name?: string }[] }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
   const list = styles.data ?? [];
   const area = list.find((s) => s.placement === 'front') ?? list.find((s) => s.placement === 'default') ?? list[0];
   if (!area) throw new Error('Emplacement d’impression Printful introuvable');
   return area;
+}
+
+/** Calque du design dans la zone d'impression : carré centré à 80 % (pièces, mug, tote) ou zone entière (affiche, toile en 3:4). */
+export function layerFor(url: string, area: { print_area_width?: number; print_area_height?: number }, fill = false) {
+  const layer: Record<string, unknown> = { type: 'file', url };
+  const w = area.print_area_width, h = area.print_area_height;
+  if (w && h) {
+    if (fill) layer.position = { width: w, height: h, top: 0, left: 0 };
+    else { const size = Math.round(Math.min(w, h) * 0.8); layer.position = { width: size, height: size, top: Math.round((h - size) / 2), left: Math.round((w - size) / 2) }; }
+  }
+  return layer;
 }
 
 /** Crée la commande chez Printful (brouillon), puis la confirme si PRINTFUL_AUTO_CONFIRM = on. Retourne l'identifiant Printful. */
@@ -239,13 +251,14 @@ export async function createPrintfulOrder(env: Env, reference: string, orderId: 
       if (!productId) throw new Error(`Modèle Printful non choisi pour « ${SUPPORTS[support].name} »`);
       const files = await designFileUrls(env, l.design);
       const dark = isLightColor(l.color) || SUPPORTS[support].kind === 'object';
-      const url = !l.creation && !l.personalization && files ? (dark ? files.dark : files.light) : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
+      const url = l.creation ? creationArtUrl(env, l.creation, artVariantFor(support, l.color))
+        : !l.personalization && files ? (dark ? files.dark : files.light) : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
       if (!placements.has(productId)) placements.set(productId, await placementFor(env, productId));
       const area = placements.get(productId)!;
       items.push({
         source: 'catalog', external_id: `${orderId}-${i}-${k}`, quantity: l.quantity,
         catalog_variant_id: await resolveVariant(env, productId, support, l.color, sizes[k] ?? sizes[0]),
-        placements: [{ placement: area.placement, technique: area.technique, layers: [{ type: 'file', url }] }],
+        placements: [{ placement: area.placement, technique: area.technique, layers: [layerFor(url, area, Boolean(l.creation) && (support === 'poster' || support === 'canvas'))] }],
       });
     }
   }

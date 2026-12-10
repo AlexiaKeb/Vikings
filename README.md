@@ -76,3 +76,11 @@ Variables d'environnement : `PUBLIC_API_URL` (URL du Worker), `PUBLIC_SUPABASE_U
 - Relire la table des runes (`shared/runes.ts`) avec une source sérieuse.
 - Faire rédiger et valider CGV, mentions légales, retours.
 - 10 commandes en mode test Stripe, puis 2 vraies commandes livrées.
+
+
+## Créations des clients : fichiers d'impression et aperçus Printful
+
+- Quand un client ajoute une création au panier, le navigateur dessine 3 fichiers PNG (`src/scripts/printart.ts`) : `dark` (encre foncée, pièces claires, mug, tote), `light` (encre claire, pièces foncées) et `poster` (fond de couleur, affiche et toile). Ils sont déposés dans le bucket Supabase public `creations` (`{id}/dark.png`, `light.png`, `poster.png`) par `POST /api/creations/art`.
+- La commande Printful utilise ces fichiers (`worker/src/creations.ts`, `artVariantFor`), plus de dossier R2 à remplir à la main pour les créations des générateurs.
+- Le bouton « Voir sur la vraie pièce » appelle `POST /api/creations/preview` : le Worker fait fabriquer l'aperçu par Printful (20 à 30 s), le range dans `creations/previews/` et le garde dans `creation_previews`. Limites : 8 aperçus par création, 80 par heure au total.
+- Reste hors de ce circuit : le prénom saisi directement sur la fiche d'un design du catalogue (`perso/…png`).
