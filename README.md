@@ -64,7 +64,8 @@ Sans ligne dans la table `admins`, personne ne lit les commandes, même connect�
 
 ## Déployer le site
 
-Cloudflare Pages → connecter le dépôt → commande `npm run build`, dossier `dist`.
+Cloudflare (Workers & Pages) → connecter le dépôt → build `npm run build`, déploiement `npx wrangler deploy`
+(le fichier `wrangler.jsonc` à la racine envoie le dossier `dist`). Variable de build : `NODE_VERSION` = `22`.
 Variables d'environnement : `PUBLIC_API_URL` (URL du Worker), `PUBLIC_SUPABASE_URL` et
 `PUBLIC_SUPABASE_ANON_KEY` (clé publique « anon », jamais la clé service), `PUBLIC_META_PIXEL_ID`.
 
