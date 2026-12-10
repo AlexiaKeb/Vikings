@@ -5,6 +5,13 @@ import Admin from '../../../layouts/Admin.astro';
   <div><h1>Applications</h1><p class="muted" style="margin:4px 0 0">Les services branchés à ta boutique. Les clés restent dans les secrets Cloudflare : ici, tu vois seulement si elles sont présentes.</p></div>
   <div id="list" class="list"><div class="list-head">Chargement…</div></div>
 
+  <section class="card" id="pf" style="display:none;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:16px">Catalogue Printful</h2>
+    <span class="muted" style="font-size:13px">Cherche un modèle (ex. « t-shirt », « hoodie », « mug ») pour retrouver son numéro. Il servira à générer les aperçus.</span>
+    <form id="pf-form" style="display:flex;gap:8px"><input class="input" id="pf-q" placeholder="t-shirt" style="flex:1"><button class="btn" type="submit">Chercher</button></form>
+    <div id="pf-out" class="muted" style="font-size:13px"></div>
+  </section>
+
   <script>
     import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
     type Item = { id: string; name: string; role: string; configured: boolean; missing: string[]; check?: { ok: boolean; detail: string } };
@@ -25,6 +32,18 @@ import Admin from '../../../layouts/Admin.astro';
               el('div', { className: 'muted', style: 'flex:2 1 300px;font-size:13px', textContent: detail }),
               el('span', { className: `pill ${tone}`, textContent: label }));
           }));
+        if (items.find((i) => i.id === 'printful')?.configured) {
+          const pf = document.getElementById('pf')!; pf.style.display = 'flex';
+          const out = document.getElementById('pf-out')!;
+          document.getElementById('pf-form')!.addEventListener('submit', async (ev) => {
+            ev.preventDefault(); out.textContent = 'Recherche…';
+            try {
+              const q = (document.getElementById('pf-q') as HTMLInputElement).value;
+              const rows = await adminApi<{ id: number; name: string }[]>(`/printful/catalog?q=${encodeURIComponent(q)}`);
+              out.replaceChildren(...(rows.length ? rows.map((r) => el('div', { textContent: `${r.id} · ${r.name}` })) : [el('div', { textContent: 'Aucun résultat.' })]));
+            } catch (e) { showError(out, e); }
+          });
+        }
       } catch (e) { showError(box, e); }
     })();
   </script>

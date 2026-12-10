@@ -34,3 +34,19 @@ export async function getIntegrations(env: Env): Promise<Integration[]> {
   if (printful.configured) printful.check = await checkPrintful(env);
   return list;
 }
+
+/** Recherche dans le catalogue Printful (identifiants des modèles), pour brancher les aperçus sans deviner. */
+export async function searchPrintfulCatalog(env: Env, query: string) {
+  if (!present(env.PRINTFUL_API_TOKEN)) throw new Error('Clé Printful absente');
+  const q = query.trim().toLowerCase().slice(0, 40);
+  const found: { id: number; name: string; type?: string }[] = [];
+  for (let offset = 0; offset < 600 && found.length < 30; offset += 100) {
+    const res = await fetch(`https://api.printful.com/v2/catalog-products?limit=100&offset=${offset}`, { headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}` } });
+    if (!res.ok) throw new Error(`Printful : erreur ${res.status}`);
+    const page = (await res.json()) as { data?: { id: number; name: string; type?: string }[] };
+    const items = page.data ?? [];
+    for (const p of items) if (!q || p.name.toLowerCase().includes(q)) found.push({ id: p.id, name: p.name, type: p.type });
+    if (items.length < 100) break;
+  }
+  return found.slice(0, 30);
+}

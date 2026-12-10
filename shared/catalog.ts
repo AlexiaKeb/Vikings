@@ -100,6 +100,8 @@ export const DESIGNS: Design[] = [
     story: 'L’arbre qui relie les neuf mondes. Des racines profondes, des branches qui montent haut.' },
   { slug: 'bjorn-le-boulanger', name: 'Bjørn le Boulanger', line: 'humour', supports: ['tshirt', 'hoodie', 'mug'],
     story: 'Bjørn a conquis trois royaumes. Aujourd’hui, il fait la queue à la boulangerie.' },
+  { slug: 'valknut', name: 'Le Valknut', line: 'heritage', supports: ALL,
+    story: 'Trois triangles entrelacés, un symbole nordique que l’on retrouve gravé sur des pierres de Scandinavie.' },
   { slug: 'edition-fondateurs', name: 'Édition Fondateurs', line: 'heritage', supports: ['hoodie', 'tshirt'], limitedUntil: '2027-01-25',
     story: 'Le design des premiers membres du clan. Disponible 10 jours, puis retiré pour toujours.' },
 ];

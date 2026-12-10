@@ -52,7 +52,11 @@ const ART: Record<string, string> = {
   'ton-nom-en-runes': `<g fill="currentColor"><text x="50" y="56" text-anchor="middle" font-family="Noto Sans Runic" font-size="30" textLength="86" lengthAdjust="spacingAndGlyphs">${toRunes('Bjorn', 'recent')}</text>
     <rect x="12" y="68" width="76" height="2.4"/></g>`,
 };
-const artFor = (slug: string) => ART[slug] ?? `<text x="50" y="62" text-anchor="middle" font-family="Noto Sans Runic" font-size="46" fill="currentColor">ᚱ</text>`;
+/** Design fourni sous forme de fichier : on pose le vrai PNG (version claire sur les pièces sombres). */
+const FILE_ART: Record<string, (light: boolean) => string> = {
+  valknut: (light) => `<image href="/designs/valknut-${light ? 'clair' : 'noir'}.png" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"/>`,
+};
+const artFor = (slug: string, light = true) => FILE_ART[slug]?.(light) ?? ART[slug] ?? `<text x="50" y="62" text-anchor="middle" font-family="Noto Sans Runic" font-size="46" fill="currentColor">ᚱ</text>`;
 
 /** Silhouette de la pièce. Retourne le SVG (fond, ombre, forme) sans le design. */
 function body(support: SupportId, c: string): string {
@@ -86,5 +90,5 @@ export function mockupSvg(support: SupportId, color: string, slug: string): stri
     <defs><radialGradient id="bg-${support}" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#f1ede4"/><stop offset="1" stop-color="#ddd6c7"/></radialGradient></defs>
     <rect width="400" height="500" fill="url(#bg-${support})"/><ellipse cx="200" cy="470" rx="130" ry="10" fill="#000" opacity=".12"/>
     ${body(support, color)}
-    <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug)}</svg></svg>`;
+    <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug, isApparel && color !== 'Sable')}</svg></svg>`;
 }
