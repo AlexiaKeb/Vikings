@@ -4,9 +4,9 @@ compatibility_date = "2026-12-01"
 
 # Variables publiques (les secrets se posent avec `npx wrangler secret put NOM`, voir README)
 [vars]
-SITE_URL = "http://localhost:4321"
+SITE_URL = "https://vikings.vikings-94c.workers.dev"
 PRINT_FILES_BASE_URL = "https://fichiers.exemple-boutique.fr"
 BREVO_LIST_ID = "2"
 BREVO_SENDER_EMAIL = "clan@exemple-boutique.fr"
 META_PIXEL_ID = ""
-SUPABASE_URL = "https://VOTRE-PROJET.supabase.co"
+SUPABASE_URL = "https://kjdxqlbofkxoxuchryua.supabase.co"
