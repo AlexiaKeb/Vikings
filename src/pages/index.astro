@@ -36,7 +36,30 @@ const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0
         </a>
         <a class="path" href="/creer">
           <Mockup support="sweat" slug="ton-nom-en-runes" color="Vert forêt" />
-          <div><strong>Créer ma pièce unique</strong><span class="muted">Ton prénom en runes, ton bouclier, ton nom viking, ton arbre.</span></div>
+          <div><strong>Créer ma pièce unique</strong><span class="muted">Quiz viking, prénom en runes, notre saga, équipage, bouclier, arbre.</span></div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">Gratuit, sans compte</p><h2>Crée une pièce qui n’existe qu’une fois</h2><p class="muted">Réponds, écris, vois le résultat sur la pièce. Tu commandes seulement si tu aimes.</p></div>
+        <a class="sec-link" href="/creer">Tous les créateurs →</a>
+      </div>
+      <div class="paths">
+        <a class="path" href="/quiz">
+          <Mockup support="hoodie" slug="quel-viking-es-tu" />
+          <div><strong>Quel viking es-tu ?</strong><span class="muted">Cinq questions, un titre à porter : Jarl, Skald, Navigateur, Forgeron…</span></div>
+        </a>
+        <a class="path" href="/saga">
+          <Mockup support="canvas" slug="notre-saga" />
+          <div><strong>Notre saga</strong><span class="muted">Une date et un lieu en runes. Mariage, naissance, anniversaire : une idée cadeau.</span></div>
+        </a>
+        <a class="path" href="/equipage">
+          <Mockup support="tshirt" slug="equipage-du-clan" color="Sable" />
+          <div><strong>L’équipage du clan</strong><span class="muted">Famille, club, amis : un nom et tous les prénoms, une pièce pour chacun.</span></div>
         </a>
       </div>
     </div>
@@ -67,7 +90,7 @@ const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0
     <div class="wrap" style="display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
       <div><h3>Fabriqué à la demande</h3><p class="muted">Chaque pièce est imprimée quand tu la commandes. Zéro stock, zéro gaspillage.</p></div>
       <div><h3>Livraison offerte dès 69 €</h3><p class="muted">Et 4,90 € en dessous. Le délai complet est affiché au panier.</p></div>
-      <div><h3>Runes vérifiées</h3><p class="muted">Nos transcriptions suivent les règles des runes, pas un alphabet inventé.</p></div>
+      <div><h3>Des pièces uniques</h3><p class="muted">Ton prénom, ta date, ton équipage : chaque création est faite pour toi et pour personne d’autre.</p></div>
     </div>
   </section>
 </Base>
