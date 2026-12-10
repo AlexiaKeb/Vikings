@@ -1,15 +1,17 @@
 /* Style nordique moderne : nuit, os, braise, or. Coins taillés « à la hache », bandeau de runes. */
 :root {
-  --night: #0e0f10;
-  --night-deep: #0a0b0c;
-  --surface: #17191b;
-  --surface-2: #22262a;
-  --line: #2e3236;
-  --bone: #ece4d4;
-  --muted: #a8a092;
+  /* Thème clair : fond crème, texte encre, braise et or foncé pour rester lisibles. */
+  --night: #faf7f1;
+  --night-deep: #f1ece1;
+  --surface: #ffffff;
+  --surface-2: #ebe5d8;
+  --line: #ddd5c4;
+  --bone: #1f1c17;
+  --muted: #6b6458;
   --ember: #d4722e;
-  --ember-text: #e0874a;
-  --gold: #c9a24b;
+  --ember-text: #b4561a;
+  --on-ember: #1a1612;
+  --gold: #9a7424;
   --fjord: #1c2a30;
   --parchment: #efe4cf;
   --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
@@ -37,7 +39,7 @@ h3 { font-size: 1.35rem; }
 .cut { clip-path: var(--cut); }
 
 /* En-tête */
-.bar { background: var(--ember); color: var(--night); font-size: 0.85rem; font-weight: 600; text-align: center; padding: 8px; }
+.bar { background: var(--ember); color: var(--on-ember); font-size: 0.85rem; font-weight: 600; text-align: center; padding: 8px; }
 header.site { border-bottom: 1px solid var(--line); background: var(--night); position: sticky; top: 0; z-index: 10; }
 header.site .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; min-height: 68px; }
 .logo { font-family: 'Grenze Gotisch', serif; font-weight: 700; font-size: 2rem; text-decoration: none; color: var(--bone); }
@@ -50,12 +52,12 @@ nav.main a.accent { color: var(--ember-text); font-weight: 600; }
 @media (max-width: 760px) { nav.main { display: none; } }
 
 /* Boutons */
-.btn { display: inline-block; background: var(--ember); color: var(--night); border: 0; clip-path: var(--cut);
+.btn { display: inline-block; background: var(--ember); color: var(--on-ember); border: 0; clip-path: var(--cut);
   padding: 15px 24px; font-weight: 700; font-size: 1rem; text-decoration: none; cursor: pointer; font-family: inherit; }
-.btn:hover { background: var(--ember-text); color: var(--night); }
+.btn:hover { background: var(--ember-text); color: #fff; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .btn.ghost { background: transparent; color: var(--bone); border: 1.5px solid var(--gold); clip-path: none; }
-.btn.fjord { background: var(--fjord); color: var(--bone); border: 1px solid var(--gold); }
+.btn.fjord { background: var(--fjord); color: #efe4cf; border: 1px solid var(--gold); }
 .btn.full { width: 100%; text-align: center; }
 
 /* Sections */
@@ -75,14 +77,14 @@ section { padding: 64px 0; }
 .mock.Noir { background: #1b1d1f; color: var(--parchment); }
 .mock.Vert-forêt { background: #2f3e2c; color: #f4efe6; }
 .mock.Sable { background: #d9c9ac; color: #1b1a17; }
-.tag { position: absolute; top: 10px; left: 10px; background: var(--ember); color: var(--night); font: 700 0.75rem/1 Inter, system-ui;
+.tag { position: absolute; top: 10px; left: 10px; background: var(--ember); color: var(--on-ember); font: 700 0.75rem/1 Inter, system-ui;
   padding: 6px 8px; text-transform: none; }
 
 /* Formulaires */
 .field { display: block; width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--bone);
   font-size: 1rem; font-family: inherit; }
 .field:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
-.field::placeholder { color: #8a8376; }
+.field::placeholder { color: #9a9283; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
 .choices label { border: 1.5px solid var(--line); padding: 9px 13px; cursor: pointer; background: var(--surface); }
 .choices input { position: absolute; opacity: 0; pointer-events: none; }
@@ -97,14 +99,14 @@ section { padding: 64px 0; }
 .reassure { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 6px; font-size: 0.95rem; color: #cfc7b8; }
 .pack-hint { background: var(--surface); border: 1.5px dashed var(--ember); padding: 12px 14px; margin: 14px 0; }
 .panel { background: var(--surface); border: 1px solid var(--line); padding: 18px; }
-.badge { display: inline-block; background: var(--fjord); color: var(--bone); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; padding: 6px 10px; }
+.badge { display: inline-block; background: var(--fjord); color: #efe4cf; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; padding: 6px 10px; }
 
 /* Panier */
 .cart-line { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .progress { height: 8px; background: var(--surface-2); overflow: hidden; margin: 8px 0 18px; }
 .progress span { display: block; height: 100%; background: var(--gold); }
 
-footer.site { background: #08090a; color: var(--muted); padding: 44px 0; font-size: 0.9rem; border-top: 1px solid var(--line); }
+footer.site { background: var(--night-deep); color: var(--muted); padding: 44px 0; font-size: 0.9rem; border-top: 1px solid var(--line); }
 footer.site strong { color: var(--bone); }
 footer.site a { display: block; text-decoration: none; margin: 4px 0; }
 footer.site .cols { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
@@ -132,5 +134,5 @@ footer.site .cols { display: grid; gap: 24px; grid-template-columns: repeat(auto
 .path strong { font-size: 1.25rem; display: block; margin-bottom: 4px; }
 .steps { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); counter-reset: s; }
 .steps > div { counter-increment: s; background: var(--surface); border: 1px solid var(--line); padding: 22px; }
-.steps > div::before { content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ember); color: var(--night); font-weight: 800; margin-bottom: 12px; }
+.steps > div::before { content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ember); color: var(--on-ember); font-weight: 800; margin-bottom: 12px; }
 .steps strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }
