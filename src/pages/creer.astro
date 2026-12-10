@@ -1,15 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
-import Mockup from '../components/Mockup.astro';
 const TOOLS = [
-  { href: '/runes', slug: 'ton-nom-en-runes', color: 'Noir', title: 'Ton prénom en runes', text: 'Futhark récent ou ancien, 3 styles, en haute définition.', cta: 'Gratuit, sans compte' },
-  { href: '/bouclier', slug: 'bouclier-du-clan', color: 'Vert forêt', title: 'Le bouclier du clan', text: 'Ton animal totem, tes couleurs, ton nom de clan en runes.', cta: 'Créer mon bouclier' },
-  { href: '/nom-viking', slug: 'nom-viking', color: 'Sable', title: 'Ton nom viking', text: 'Prénom norrois, patronyme et surnom, avec certificat.', cta: 'Trouver mon nom' },
-  { href: '/quiz', slug: 'quel-viking-es-tu', color: 'Vert forêt', title: 'Quel viking es-tu ?', text: 'Cinq questions, un titre à porter : Jarl, Skald, Navigateur…', cta: 'Faire le quiz' },
-  { href: '/saga', slug: 'notre-saga', color: 'Noir', title: 'Notre saga', text: 'Une date et un lieu en runes : mariage, naissance, anniversaire.', cta: 'Écrire notre saga' },
-  { href: '/equipage', slug: 'equipage-du-clan', color: 'Sable', title: 'L’équipage du clan', text: 'Famille, club, amis, équipe : un nom et tous les prénoms.', cta: 'Composer l’équipage' },
-  { href: '/phrase', slug: 'phrase-en-runes', color: 'Noir', title: 'Ta phrase en runes', text: 'Une devise ou un mot doux, écrit en runes.', cta: 'Écrire ma phrase' },
-  { href: '/arbre', slug: 'arbre-du-clan', color: 'Noir', title: 'L’arbre du clan', text: 'Ta famille en runes, en toile ou en affiche.', cta: 'Composer mon arbre' },
+  { href: '/runes', sample: 'runes', title: 'Ton prénom en runes', text: 'Futhark récent ou ancien, 3 styles, en haute définition.', cta: 'Gratuit, sans compte' },
+  { href: '/bouclier', sample: 'bouclier', title: 'Le bouclier du clan', text: 'Ton animal totem, tes couleurs, ton nom de clan en runes.', cta: 'Créer mon bouclier' },
+  { href: '/nom-viking', sample: 'nom-viking', title: 'Ton nom viking', text: 'Prénom norrois, patronyme et surnom, avec certificat.', cta: 'Trouver mon nom' },
+  { href: '/quiz', sample: 'quiz', title: 'Quel viking es-tu ?', text: 'Cinq questions, un titre à porter : Jarl, Skald, Navigateur…', cta: 'Faire le quiz' },
+  { href: '/saga', sample: 'saga', title: 'Notre saga', text: 'Une date et un lieu en runes : mariage, naissance, anniversaire.', cta: 'Écrire notre saga' },
+  { href: '/equipage', sample: 'equipage', title: 'L’équipage du clan', text: 'Famille, club, amis, équipe : un nom et tous les prénoms.', cta: 'Composer l’équipage' },
+  { href: '/phrase', sample: 'phrase', title: 'Ta phrase en runes', text: 'Une devise ou un mot doux, écrit en runes.', cta: 'Écrire ma phrase' },
+  { href: '/arbre', sample: 'arbre', title: 'L’arbre du clan', text: 'Ta famille en runes, en toile ou en affiche.', cta: 'Composer mon arbre' },
 ];
 ---
 <Base title="Créer ma pièce" description="Quiz viking, prénom ou phrase en runes, notre saga, équipage, bouclier, nom viking, arbre de famille : crée une pièce qui n’existe qu’une fois.">
@@ -18,14 +17,19 @@ const TOOLS = [
       <p class="eyebrow">Pièces uniques</p>
       <h1>Créer ma pièce</h1>
       <p class="muted" style="max-width:640px">Choisis un créateur, compose ton design, vois-le sur la pièce, puis commande. Chaque création se télécharge aussi.</p>
+      <p><a class="btn fjord" href="/cadeaux">Voir les idées cadeaux (naissance, mariage, équipe…)</a></p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:28px">
         {TOOLS.map((t) => (
           <a class="card" href={t.href}>
-            <Mockup support="tshirt" slug={t.slug} color={t.color} />
+            <img data-sample={t.sample} alt={`Exemple : ${t.title}`} width="300" height="400" style="width:100%;display:block;aspect-ratio:3/4;object-fit:cover;background:#1c2a30" />
             <div class="body"><h3>{t.title}</h3><span class="muted">{t.text}</span><br /><strong style="color:var(--ember-text)">{t.cta} →</strong></div>
           </a>
         ))}
       </div>
     </div>
   </section>
+  <script>
+    import { fillSamples } from '../scripts/samples';
+    fillSamples();
+  </script>
 </Base>

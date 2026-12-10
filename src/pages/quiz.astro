@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 const ARCH = {
   jarl: { title: 'Jarl', motto: 'Tu mènes, les autres suivent.', text: 'Tu mènes. Les autres te suivent sans que tu aies à le demander, et le clan se sent plus fort quand tu es là.' },
@@ -37,7 +38,8 @@ const QUESTIONS = [
           <span class="eyebrow" style="color:var(--ember-text)">Ton titre</span>
           <h2 id="qz-title" style="margin:6px 0 8px"></h2>
           <p id="qz-text" class="muted" style="margin:0 0 14px"></p>
-          <a class="btn fjord full" href="#produits">Porter mon titre sur un sweat, un mug, une toile… ↓</a>
+          <ArtStyle />
+        <a class="btn fjord full" href="#produits">Porter mon titre sur un sweat, un mug, une toile… ↓</a>
         </div>
       </div>
     </div>

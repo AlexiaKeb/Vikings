@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 const KIDS = ['Léa', 'Hugo', 'Emma', '', '', ''];
 ---
@@ -34,6 +35,7 @@ const KIDS = ['Léa', 'Hugo', 'Emma', '', '', ''];
           <legend style="font-weight:700;margin-bottom:8px">Enfants et petits-enfants (jusqu’à 6)</legend>
           {KIDS.map((k, i) => <input class="field kid" maxlength="16" value={k} placeholder={`Prénom ${i + 1}`} aria-label={`Prénom ${i + 1}`} />)}
         </fieldset>
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir mon arbre sur toile, en affiche, sur un mug… ↓</a>
       </div>
     </div>

@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 ---
 <Base title="Ta phrase en runes" description="Écris ta devise ou un mot doux, on la transcrit en runes, puis tu la portes sur une pièce.">
@@ -21,6 +22,7 @@ import Suggestions from '../components/Suggestions.astro';
             <label><input type="radio" name="futhark" value="ancien" /><span>Futhark ancien</span></label>
           </div>
         </div>
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir ma phrase sur un sweat, un mug, une toile… ↓</a>
         <p class="muted" style="font-size:13px;margin:0">Transcription phonétique à partir de l’orthographe française : pas de lettre doublée, h muet supprimé, chiffres et ponctuation retirés des runes.</p>
       </div>
@@ -29,6 +31,7 @@ import Suggestions from '../components/Suggestions.astro';
   <Suggestions design="phrase-en-runes" />
   <script>
     import { toRunes, type Futhark } from '../../shared/runes';
+    import '../scripts/prefill';
     import { publishCreation, type Creation } from '../scripts/creation';
     import { previewInto } from '../scripts/printart';
     const app = document.getElementById('ph-app')!;

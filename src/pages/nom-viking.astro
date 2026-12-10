@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 const TRAITS = [['courage', 'Courage'], ['sagesse', 'Sagesse'], ['force', 'Force'], ['ruse', 'Ruse'], ['humour', 'Humour'], ['loyaute', 'Loyauté']];
 ---
@@ -34,6 +35,7 @@ const TRAITS = [['courage', 'Courage'], ['sagesse', 'Sagesse'], ['force', 'Force
             <span id="nv-meaning" style="font-size:14px;color:#3d3a33;max-width:420px"></span>
           </div>
         </div>
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir mon nom viking sur un sweat, un mug, une toile… ↓</a>
       </div>
     </div>

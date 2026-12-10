@@ -1,0 +1,15 @@
+---
+import { FRAMES, TONES } from '../scripts/artstyle';
+---
+<div class="art-style" style="display:flex;flex-direction:column;gap:12px">
+  <div><strong>Le style</strong>
+    <div class="choices">{FRAMES.map(([id, l], i) => <label><input type="radio" name="art-frame" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>
+  </div>
+  <div><strong>L’encre</strong>
+    <div class="choices">{TONES.map(([id, l], i) => <label><input type="radio" name="art-tone" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Le style est imprimé sur la pièce. Tu le vois en cliquant sur « Voir sur la vraie pièce ».</p>
+  </div>
+  <script>
+    document.querySelectorAll('.art-style input').forEach((i) => i.addEventListener('change', () => window.dispatchEvent(new Event('art:style'))));
+  </script>
+</div>

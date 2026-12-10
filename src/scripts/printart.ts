@@ -2,6 +2,7 @@
 // Trois versions : « light » (encre claire, pour pièces foncées), « dark » (encre foncée, pour pièces claires),
 // « poster » (fond de couleur, pour affiche et toile). Tous à fond transparent sauf « poster ».
 import type { Creation } from './creation';
+import { applyArtStyle, drawFrame, TONE_INK, type Tone } from './artstyle';
 
 export type ArtVariant = 'light' | 'dark' | 'poster';
 const INK = { light: '#efe4cf', dark: '#1b1a17' } as const;
@@ -38,8 +39,9 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   if (poster) { ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H); }
-  const ink = poster ? c.ink : INK[variant];
   const p = c.params as Record<string, unknown>;
+  const tone = TONE_INK[(p.tone as Tone) in TONE_INK ? (p.tone as Tone) : 'ivoire'];
+  const ink = poster ? (tone.poster ?? c.ink) : (p.tone ? tone[variant as 'light' | 'dark'] : INK[variant as 'light' | 'dark']);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const runic = "'Noto Sans Runic', serif";
   const cx = W / 2;
@@ -51,6 +53,13 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     const img = await shieldImage();
     const s = Math.min(W * 0.84, H * 0.62);
     if (img) ctx.drawImage(img, cx - s / 2, H * 0.08, s, s);
+    else { // vitrine : bouclier simple
+      const y = H * 0.08 + s / 2; ctx.strokeStyle = ink; ctx.fillStyle = ink;
+      ctx.lineWidth = 26; ctx.beginPath(); ctx.arc(cx, y, s / 2 - 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(cx, y, s / 2 - 90, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 90, y + Math.sin(a) * 90); ctx.lineTo(cx + Math.cos(a) * (s / 2 - 90), y + Math.sin(a) * (s / 2 - 90)); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(cx, y, 90, 0, Math.PI * 2); ctx.fill();
+    }
     line(c.runes, H * 0.8, runic, 260, 0.8);
     line(c.label.toUpperCase(), H * 0.9, "'Cinzel', serif", 150, 0.78, '700');
   } else if (c.generator === 'arbre') {
@@ -107,6 +116,7 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.54, 320, 6);
     line(String(p.name ?? c.label).toUpperCase(), H * 0.62, "'Cinzel', serif", 230, 0.8, '600');
   }
+  drawFrame(ctx, W, H, ink, String(p.frame ?? ''));
   return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Image impossible'))), 'image/png'));
 }
 
@@ -138,7 +148,11 @@ export async function uploadArt(api: string, creationId: string, c: Creation): P
 /** Aperçu de la création, dessiné par le même code que le fichier d'impression (ce que tu vois est ce qui est imprimé). */
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 let previewUrl = '';
+let lastPreview: [HTMLImageElement, Creation, ArtVariant] | null = null;
+if (typeof window !== 'undefined') window.addEventListener('art:style', () => { if (lastPreview) previewInto(...lastPreview); });
 export function previewInto(img: HTMLImageElement, c: Creation, variant: ArtVariant = 'poster') {
+  applyArtStyle(c);
+  lastPreview = [img, c, variant];
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
     const blob = await renderArt(c, variant);

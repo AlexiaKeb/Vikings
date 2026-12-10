@@ -35,7 +35,7 @@ const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0
           <div><strong>Choisir une pièce du clan</strong><span class="muted">Des designs prêts à porter : sweats, t-shirts, affiches, mugs.</span></div>
         </a>
         <a class="path" href="/creer">
-          <Mockup support="sweat" slug="ton-nom-en-runes" color="Vert forêt" />
+          <img data-sample="runes" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
           <div><strong>Créer ma pièce unique</strong><span class="muted">Quiz viking, prénom en runes, notre saga, équipage, bouclier, arbre.</span></div>
         </a>
       </div>
@@ -50,15 +50,15 @@ const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0
       </div>
       <div class="paths">
         <a class="path" href="/quiz">
-          <Mockup support="hoodie" slug="quel-viking-es-tu" />
+          <img data-sample="quiz" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
           <div><strong>Quel viking es-tu ?</strong><span class="muted">Cinq questions, un titre à porter : Jarl, Skald, Navigateur, Forgeron…</span></div>
         </a>
         <a class="path" href="/saga">
-          <Mockup support="canvas" slug="notre-saga" />
+          <img data-sample="saga" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
           <div><strong>Notre saga</strong><span class="muted">Une date et un lieu en runes. Mariage, naissance, anniversaire : une idée cadeau.</span></div>
         </a>
         <a class="path" href="/equipage">
-          <Mockup support="tshirt" slug="equipage-du-clan" color="Sable" />
+          <img data-sample="equipage" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
           <div><strong>L’équipage du clan</strong><span class="muted">Famille, club, amis : un nom et tous les prénoms, une pièce pour chacun.</span></div>
         </a>
       </div>
@@ -93,4 +93,8 @@ const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0
       <div><h3>Des pièces uniques</h3><p class="muted">Ton prénom, ta date, ton équipage : chaque création est faite pour toi et pour personne d’autre.</p></div>
     </div>
   </section>
+  <script>
+    import { fillSamples } from '../scripts/samples';
+    fillSamples();
+  </script>
 </Base>

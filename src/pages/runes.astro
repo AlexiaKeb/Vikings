@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import { BRAND } from '../config';
 import Suggestions from '../components/Suggestions.astro';
 ---
@@ -38,6 +39,7 @@ import Suggestions from '../components/Suggestions.astro';
           <p id="dl-msg" class="muted" hidden></p>
         </form>
 
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir mon prénom sur un sweat, un mug, une toile… ↓</a>
         <p class="muted" style="font-size:0.85rem;margin-top:14px">Transcription phonétique à partir de l’orthographe française : pas de lettre doublée, h muet supprimé.</p>
       </div>

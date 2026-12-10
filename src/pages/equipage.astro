@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 ---
 <Base title="L’équipage du clan" description="Famille, club, amis, équipe : un nom d’équipage et tous les prénoms, en runes, sur une pièce pour chacun.">
@@ -17,6 +18,7 @@ import Suggestions from '../components/Suggestions.astro';
           <legend style="font-weight:700;margin-bottom:8px">Les prénoms (jusqu’à 10)</legend>
           {['Léa', 'Hugo', 'Emma', 'Noé', '', '', '', '', '', ''].map((k, i) => <input class="field eq-m" maxlength="14" value={k} placeholder={`Prénom ${i + 1}`} aria-label={`Prénom ${i + 1}`} />)}
         </fieldset>
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir l’équipage sur un sweat, un t-shirt, un mug… ↓</a>
       </div>
     </div>
@@ -24,6 +26,7 @@ import Suggestions from '../components/Suggestions.astro';
   <Suggestions design="equipage-du-clan" />
   <script>
     import { toRunes } from '../../shared/runes';
+    import '../scripts/prefill';
     import { publishCreation, type Creation } from '../scripts/creation';
     import { previewInto } from '../scripts/printart';
     const app = document.getElementById('eq-app')!;

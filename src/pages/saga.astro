@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import ArtStyle from '../components/ArtStyle.astro';
 import Suggestions from '../components/Suggestions.astro';
 const OCCASIONS = [['mariage', 'Mariage'], ['naissance', 'Naissance'], ['anniversaire', 'Anniversaire'], ['rencontre', 'Notre rencontre'], ['autre', 'Autre date']];
 ---
@@ -19,6 +20,7 @@ const OCCASIONS = [['mariage', 'Mariage'], ['naissance', 'Naissance'], ['anniver
         <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Les prénoms (optionnel)<input class="field" id="sg-names" maxlength="26" value="Claire & Thomas" /></label>
         <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">La date<input class="field" id="sg-date" type="date" value="2019-06-15" /></label>
         <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Le lieu (optionnel)<input class="field" id="sg-place" maxlength="26" value="Saint-Malo" /></label>
+        <ArtStyle />
         <a class="btn fjord full" href="#produits">Voir notre saga sur une toile, un mug, un sweat… ↓</a>
       </div>
     </div>
@@ -26,6 +28,7 @@ const OCCASIONS = [['mariage', 'Mariage'], ['naissance', 'Naissance'], ['anniver
   <Suggestions design="notre-saga" />
   <script>
     import { toRunes } from '../../shared/runes';
+    import '../scripts/prefill';
     import { publishCreation, type Creation } from '../scripts/creation';
     import { previewInto } from '../scripts/printart';
     const app = document.getElementById('sg-app')!;
