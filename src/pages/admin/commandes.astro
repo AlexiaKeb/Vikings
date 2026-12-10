@@ -6,14 +6,16 @@ import Admin from '../../layouts/Admin.astro';
     <h1 style="flex:1 1 200px">Commandes</h1>
     <button type="button" class="btn ghost" id="export">Exporter en CSV</button>
   </div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-    <div class="chips" id="tabs"></div>
-    <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher</label>
-    <input id="q" class="f" placeholder="Client, email ou n° de commande…" style="margin-left:auto;max-width:300px" />
-  </div>
   <div class="row">
-    <div class="table-wrap" style="flex:3 1 560px">
-      <table><thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Total</th><th>Statut</th></tr></thead><tbody id="rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table>
+    <div class="card list" style="flex:3 1 560px">
+      <div class="list-head">
+        <div class="chips" id="tabs"></div>
+        <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher</label>
+        <input id="q" class="f" placeholder="Rechercher une commande" style="margin-left:auto;max-width:260px" />
+      </div>
+      <div class="table-wrap">
+      <table><thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Pièces</th><th>Total</th><th>Statut</th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table>
+      </div>
     </div>
     <aside class="card" style="flex:2 1 360px;display:flex;flex-direction:column;gap:14px" id="detail"><p class="muted" style="margin:0">Choisis une commande.</p></aside>
   </div>
@@ -55,10 +57,11 @@ import Admin from '../../layouts/Admin.astro';
           el('td', {}, open, perso ? el('span', { className: 'runic', style: 'color:#b8720a;margin-left:6px', title: 'Personnalisée', textContent: 'ᚱ' }) : ''),
           el('td', { className: 'muted', textContent: shortDate(o.created_at) }),
           el('td', { textContent: o.shipping_address?.name ?? o.email ?? '—' }),
-          el('td', { style: 'font-weight:600', textContent: euros(o.paid_total_cents ?? o.total_cents) }),
+          el('td', { className: 'muted', textContent: String(o.lines.reduce((n, l) => n + l.quantity, 0)) }),
+          el('td', { textContent: euros(o.paid_total_cents ?? o.total_cents) }),
           el('td', {}, pill(o.status)));
         return tr;
-      }) : [el('tr', {}, el('td', { colSpan: 5, className: 'muted', textContent: 'Aucune commande ne correspond.' }))]));
+      }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucune commande ne correspond.' }))]));
     }
 
     function renderDetail() {
