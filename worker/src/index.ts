@@ -9,6 +9,7 @@ import { priceCart, CartError, type CartLine, type PricedLine } from '../../shar
 import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
+import { getSettings, saveSettings } from './settings';
 
 const json = (data: unknown, status = 200, origin = '*') =>
   new Response(JSON.stringify(data), {
@@ -201,5 +202,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/promo-codes') return json(await listPromoCodes(env), 200, origin);
   if (request.method === 'POST' && path === '/promo-codes') return json(await createPromoCode(env, body), 200, origin);
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
+  if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);
+  if (request.method === 'POST' && path === '/settings') return json(await saveSettings(env, body), 200, origin);
   return json({ error: 'Introuvable' }, 404, origin);
 }

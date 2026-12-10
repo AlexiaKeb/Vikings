@@ -1,0 +1,53 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Paramètres · Général" active="/admin/parametres">
+  <div><a href="/admin/parametres" class="muted" style="font-size:13px;text-decoration:none">← Paramètres</a><h1 style="margin-top:6px">Général</h1></div>
+  <form id="form" style="display:flex;flex-direction:column;gap:16px;max-width:720px">
+    <section class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">Détails de la boutique</h2>
+      <label class="f">Nom de la boutique<input class="f" name="storeName" maxlength="80" /></label>
+      <label class="f">Email de contact<input class="f" name="contactEmail" type="email" maxlength="120" /></label>
+      <label class="f">Téléphone<input class="f" name="phone" maxlength="30" /></label>
+      <label class="f">Instagram<input class="f" name="instagram" maxlength="120" placeholder="https://instagram.com/…" /></label>
+    </section>
+    <section class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">Informations légales</h2>
+      <p class="muted" style="margin:0;font-size:13px">Elles serviront aux mentions légales et aux CGV.</p>
+      <label class="f">Raison sociale<input class="f" name="legalName" maxlength="120" /></label>
+      <label class="f">Adresse<input class="f" name="address" maxlength="250" /></label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+        <label class="f">SIRET<input class="f" name="siret" maxlength="20" /></label>
+        <label class="f">N° de TVA intracommunautaire<input class="f" name="vatNumber" maxlength="20" /></label>
+      </div>
+    </section>
+    <section class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">Emails envoyés aux clients</h2>
+      <label class="f">Nom de l’expéditeur<input class="f" name="senderName" maxlength="60" placeholder="Le Clan" /></label>
+    </section>
+    <div style="display:flex;gap:10px;align-items:center"><button class="btn" id="save" type="submit">Enregistrer</button><span id="msg" class="muted"></span></div>
+  </form>
+
+  <script>
+    import { requireSession, adminApi, showError } from '../../../scripts/admin';
+    const form = document.getElementById('form') as HTMLFormElement;
+    const msg = document.getElementById('msg')!;
+    (async () => {
+      try {
+        await requireSession();
+        const data = await adminApi<Record<string, string>>('/settings');
+        for (const [k, v] of Object.entries(data)) { const i = form.elements.namedItem(k); if (i instanceof HTMLInputElement) i.value = v; }
+      } catch (e) { showError(msg, e); }
+    })();
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = document.getElementById('save') as HTMLButtonElement;
+      btn.disabled = true; msg.textContent = 'Enregistrement…';
+      try {
+        await adminApi('/settings', Object.fromEntries(new FormData(form).entries()));
+        msg.textContent = 'Enregistré ✓';
+      } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
+      btn.disabled = false;
+    });
+  </script>
+</Admin>

@@ -96,3 +96,14 @@ create policy "admin lit son rôle" on admins for select using (user_id = auth.u
 create policy "admin gère les avis" on reviews for all using (exists (select 1 from admins a where a.user_id = auth.uid()));
 -- Les avis approuvés sont publics (affichés sur les fiches produit).
 create policy "avis approuvés publics" on reviews for select using (approved);
+
+-- Réglages de la boutique (écran Paramètres du back-office). Une seule ligne.
+-- Lecture réservée aux administratrices ; l'écriture passe uniquement par le Worker (clé service).
+create table store_settings (
+  id int primary key default 1 check (id = 1),
+  data jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+insert into store_settings (id) values (1) on conflict do nothing;
+alter table store_settings enable row level security;
+create policy "admin lit les réglages" on store_settings for select using (exists (select 1 from admins a where a.user_id = auth.uid()));

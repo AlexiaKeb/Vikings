@@ -4,12 +4,12 @@ import { BRAND } from '../../config';
 import { FREE_SHIPPING_THRESHOLD_CENTS, SHIPPING_CENTS, VAT_RATE } from '../../../shared/pricing';
 const eur = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 // [titre, description, état]. Les réglages fixés dans le code ne se modifient pas encore depuis cette page.
-const SECTIONS: [string, string, string][] = [
-  ['Général', `Nom de la boutique : ${BRAND.name}. Devise : euro (EUR). Langue : français.`, 'Lecture seule'],
+const SECTIONS: [string, string, string, string?][] = [
+  ['Général', `Nom de la boutique : ${BRAND.name}. Devise : euro (EUR). Langue : français.`, 'Modifiable', '/admin/parametres/general'],
   ['Expédition et livraison', `Port ${eur(SHIPPING_CENTS)}, offert dès ${eur(FREE_SHIPPING_THRESHOLD_CENTS)}. Production et envoi par Gelato.`, 'Lecture seule'],
   ['Taxes et droits', `TVA française ${Math.round(VAT_RATE * 100)} % incluse dans les prix affichés.`, 'Lecture seule'],
   ['Paiements', 'Stripe Checkout (page de paiement hébergée, carte bancaire).', 'Lecture seule'],
-  ['Notifications', 'Emails clients envoyés via Brevo (confirmation de commande).', 'Lecture seule'],
+  ['Notifications', 'Emails clients envoyés via Brevo (confirmation de commande). Nom de l’expéditeur modifiable dans Général.', 'Lecture seule'],
   ['Politiques', 'CGV, mentions légales, retours, livraison : à rédiger et faire valider.', 'À faire'],
   ['Utilisateurs et autorisations', 'Les administratrices sont listées dans la table « admins » de Supabase.', 'Lecture seule'],
   ['Domaines', 'À configurer dans Cloudflare Pages au moment de la mise en ligne.', 'À faire'],
@@ -19,11 +19,11 @@ const SECTIONS: [string, string, string][] = [
 <Admin title="Paramètres" active="/admin/parametres">
   <div><h1>Paramètres</h1><p class="muted" style="margin:4px 0 0">Même organisation que dans Shopify. Ces réglages vivent encore dans le code : on les rendra modifiables ici, un par un.</p></div>
   <div class="kpis" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
-    {SECTIONS.map(([t, d, s]) => (
-      <div class="card" style="display:flex;flex-direction:column;gap:6px">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>{t}</strong><span class={`pill ${s === 'À faire' ? 'amber' : s === 'Plus tard' ? 'grey' : 'blue'}`}>{s}</span></div>
+    {SECTIONS.map(([t, d, s, href]) => (
+      <a href={href} class="card" style="display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>{t}</strong><span class={`pill ${s === 'À faire' ? 'amber' : s === 'Plus tard' ? 'grey' : s === 'Modifiable' ? 'green' : 'blue'}`}>{s}</span></div>
         <span class="muted" style="font-size:14px">{d}</span>
-      </div>
+      </a>
     ))}
   </div>
 </Admin>

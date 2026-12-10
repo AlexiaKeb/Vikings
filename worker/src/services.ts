@@ -126,8 +126,12 @@ export const addContact = (env: Env, email: string, firstName: string | undefine
     attributes: { PRENOM: firstName ?? '', SOURCE: source },
   });
 
-export const sendEmail = (env: Env, to: string, subject: string, html: string) =>
-  brevo(env, 'smtp/email', {
-    sender: { email: env.BREVO_SENDER_EMAIL, name: 'Le Clan' },
+export async function sendEmail(env: Env, to: string, subject: string, html: string) {
+  // Nom d'expéditeur modifiable dans Paramètres ; en cas d'échec de lecture, valeur par défaut.
+  const name = await db<{ data: { senderName?: string } }[]>(env, 'store_settings?id=eq.1&select=data')
+    .then((r) => r[0]?.data?.senderName).catch(() => undefined);
+  return brevo(env, 'smtp/email', {
+    sender: { email: env.BREVO_SENDER_EMAIL, name: name || 'Le Clan' },
     to: [{ email: to }], subject, htmlContent: html,
   });
+}
