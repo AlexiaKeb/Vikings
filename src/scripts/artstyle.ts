@@ -4,7 +4,7 @@ import type { Creation } from './creation';
 
 export const FRAMES = [['simple', 'Simple'], ['cadre', 'Cadre'], ['plaque', 'Plaque'], ['frise', 'Frise']] as const;
 export const TONES = [['ivoire', 'Ivoire'], ['or', 'Or'], ['rouge', 'Rouge']] as const;
-export const EMBLEMS = [['aucun', 'Aucun'], ['loup', 'Loup'], ['drakkar', 'Drakkar']] as const;
+export const EMBLEMS = [['aucun', 'Aucun'], ['loup', 'Loup'], ['drakkar', 'Drakkar'], ['arbre', 'Arbre de vie']] as const;
 export type Frame = (typeof FRAMES)[number][0];
 export type Tone = (typeof TONES)[number][0];
 

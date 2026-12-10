@@ -13,7 +13,7 @@ export const SAMPLES: Record<string, Creation> = {
   saga: { generator: 'saga', label: 'Claire & Thomas', runes: r('Notre mariage'), params: { names: 'Claire & Thomas', date: '15 juin 2019', place: 'Saint-Malo', occasionLabel: 'Mariage', frame: 'cadre' }, ...base },
   equipage: { generator: 'equipage', label: 'Les Corsaires', runes: r('Corsaires'), params: { team: 'Les Corsaires', members: ['Léa', 'Hugo', 'Emma', 'Noé'], frame: 'frise', emblem: 'drakkar' }, ...base },
   phrase: { generator: 'phrase', label: 'Ensemble', runes: r('Toujours ensemble'), params: { text: 'Toujours ensemble', frame: 'plaque' }, ...base },
-  arbre: { generator: 'arbre', label: 'Clan Dubois', runes: r('Dubois'), params: { family: 'Dubois', year: '1987', parents: ['Marc', 'Sophie'], kids: ['Léa', 'Hugo'], frame: 'cadre' }, ...base },
+  arbre: { generator: 'arbre', label: 'Clan Dubois', runes: r('Dubois'), params: { family: 'Dubois', year: '1987', parents: ['Marc', 'Sophie'], kids: ['Léa', 'Hugo'], frame: 'cadre', emblem: 'arbre' }, ...base },
   'g-naissance': { generator: 'saga', label: 'Léo', runes: r('Sa naissance'), params: { names: 'Léo', date: '3 mars 2025', place: 'Nantes', occasionLabel: 'Naissance', frame: 'plaque', tone: 'or' }, ...base },
   'g-mariage': { generator: 'saga', label: 'Claire & Thomas', runes: r('Notre mariage'), params: { names: 'Claire & Thomas', date: '15 juin 2019', place: 'Saint-Malo', occasionLabel: 'Mariage', frame: 'cadre', tone: 'or' }, ...base },
   'g-anniv': { generator: 'saga', label: 'Marie', runes: r('Anniversaire'), params: { names: 'Marie', date: '12 mai 1985', occasionLabel: 'Anniversaire', frame: 'frise', tone: 'rouge' }, ...base },
