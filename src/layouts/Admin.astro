@@ -54,6 +54,12 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
       .side .avatar { background: #d4722e; color: #fff; border-radius: 6px; font-size: 10px; font-weight: 700; width: 22px; height: 22px; display: grid; place-items: center; }
       .side button { background: none; border: 0; color: #b5b5b5; text-align: left; font: inherit; cursor: pointer; padding: 6px 10px; }
       @media (max-width: 760px) { .side { flex-basis: 100%; } main.admin { padding: 20px 16px; } }
+      .side .menu-toggle { display: none; margin-left: auto; background: #303030; color: #fff; border-radius: 8px; padding: 8px 12px; }
+      @media (max-width: 760px) {
+        .side .menu-toggle { display: block; }
+        .side:not(.open) > *:not(.brand) { display: none; }
+        .side { gap: 0; }
+      }
       .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
       .row > * { min-width: 0; }
       .runic { font-family: 'Noto Sans Runic', serif; }
@@ -125,7 +131,7 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
     <div id="palette" hidden><div class="box"><input id="palette-q" placeholder="Aller à une page…" autocomplete="off" /><div id="palette-list"></div></div></div>
     <div class="shell">
       <nav class="side" aria-label="Menu du back-office">
-        <div class="brand"><span class="runic">ᚠ</span><span>Back-office</span></div>
+        <div class="brand"><span class="runic">ᚠ</span><span>Back-office</span><button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false">☰ Menu</button></div>
         <button type="button" class="search" id="open-search"><span>⌕</span>Rechercher<kbd>Ctrl K</kbd></button>
         {ITEMS.map((it) => (
           <>
@@ -146,6 +152,11 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
     </div>
     <script>
       import { supabase, adminApi } from '../scripts/admin';
+      document.getElementById('menu-toggle')?.addEventListener('click', (e) => {
+        const nav = document.querySelector('.side');
+        const on = nav?.classList.toggle('open') ?? false;
+        (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(on));
+      });
       import { isDemo, startDemo, stopDemo, simulateOrder, simulateAbandoned } from '../scripts/demo';
       if (isDemo()) {
         document.getElementById('demo-bar')!.hidden = false;

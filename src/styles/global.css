@@ -49,7 +49,18 @@ nav.main a.accent { color: var(--ember-text); font-weight: 600; }
 .cart-link { text-decoration: none; font-weight: 600; }
 .rune-band { background: var(--night-deep); border-bottom: 1px solid var(--line); color: var(--gold); font-family: 'Noto Sans Runic', serif;
   font-size: 15px; letter-spacing: 0.9em; white-space: nowrap; overflow: hidden; text-align: center; padding: 9px 0; }
-@media (max-width: 760px) { nav.main { display: none; } }
+.burger { display: none; background: none; border: 1px solid var(--line); width: 44px; height: 44px; padding: 0; cursor: pointer;
+  flex-direction: column; justify-content: center; align-items: center; gap: 5px; order: 3; }
+.burger span { display: block; width: 20px; height: 2px; background: var(--bone); }
+@media (max-width: 760px) {
+  header.site .wrap { gap: 12px; flex-wrap: wrap; }
+  .logo { flex: 1; font-size: 1.7rem; }
+  .cart-link { order: 2; }
+  .burger { display: flex; }
+  nav.main { display: none; order: 4; flex: 0 0 100%; flex-direction: column; gap: 0; border-top: 1px solid var(--line); margin: 0 -4px; padding-bottom: 8px; }
+  nav.main.open { display: flex; }
+  nav.main a { padding: 14px 4px; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
+}
 
 /* Boutons */
 .btn { display: inline-block; background: var(--ember); color: var(--on-ember); border: 0; clip-path: var(--cut);

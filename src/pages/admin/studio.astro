@@ -4,6 +4,7 @@ import { SUPPORTS, LINES } from '../../../shared/catalog';
 const formats = Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name }));
 ---
 <Admin title="Studio de créations" active="/admin/studio" wide>
+  <style is:global>.studio-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}@media (max-width:860px){.studio-grid{grid-template-columns:minmax(0,1fr)}}</style>
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
     <div style="flex:1 1 320px"><h1>Studio de créations</h1><p class="muted" style="margin:4px 0 0">Ajoute tes designs, génère leurs aperçus réalistes sur Printful, choisis les vues à montrer, puis publie.</p></div>
     <button class="btn" type="button" id="new">+ Nouveau design</button>
@@ -11,7 +12,7 @@ const formats = Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name }))
   </div>
   <p id="top-msg" class="alert" hidden></p>
 
-  <div style="display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start" id="layout">
+  <div class="studio-grid" id="layout">
     <aside class="card" style="display:flex;flex-direction:column;gap:10px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto">
       <input class="f" id="search" placeholder="Chercher un design…" />
       <div id="list" style="display:flex;flex-direction:column;gap:4px"><span class="muted">Chargement…</span></div>

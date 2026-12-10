@@ -33,7 +33,8 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <header class="site">
       <div class="wrap">
         <a class="logo" href="/">{BRAND.name}</a>
-        <nav class="main">
+        <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-main"><span></span><span></span><span></span></button>
+        <nav class="main" id="menu-main">
           <a href="/boutique">Boutique</a>
           {LINES.filter((l) => l.id !== 'clan').map((l) => <a href={`/collections/${l.id}`}>{l.name}</a>)}
           <a href="/collections/packs">Packs</a>
@@ -55,6 +56,13 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     </footer>
     <script>
       import { cartCount } from '../scripts/cart';
+      const burger = document.querySelector<HTMLButtonElement>('.burger');
+      const menu = document.getElementById('menu-main');
+      burger?.addEventListener('click', () => {
+        const open = menu?.classList.toggle('open') ?? false;
+        burger.setAttribute('aria-expanded', String(open));
+        burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+      });
       const el = document.querySelector('[data-cart-count]');
       const refresh = () => { if (el) el.textContent = String(cartCount()); };
       refresh();
