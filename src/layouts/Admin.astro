@@ -73,7 +73,8 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
       .table-wrap { overflow-x: auto; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 1px 0 rgba(0,0,0,.08); }
       .list { padding: 0; overflow: hidden; }
       .list .table-wrap { box-shadow: none; border-radius: 0; }
-      .list td { white-space: nowrap; }
+      .list td:first-child, .list td:nth-child(2), .list td:nth-child(5), .list td:last-child { white-space: nowrap; }
+      .list tbody tr:hover td { background: #f7f7f7; }
       .list-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ebebeb; }
       table { width: 100%; border-collapse: collapse; font-size: 13px; }
       th { text-align: left; color: #616161; font-size: 12.5px; font-weight: 550; background: #f7f7f7; padding: 8px 12px; border-bottom: 1px solid #ebebeb; white-space: nowrap; }

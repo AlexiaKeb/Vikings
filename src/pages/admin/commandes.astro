@@ -7,7 +7,7 @@ import Admin from '../../layouts/Admin.astro';
     <button type="button" class="btn ghost" id="export">Exporter en CSV</button>
   </div>
   <div class="row">
-    <div class="card list" style="flex:3 1 560px">
+    <div class="card list" style="flex:1 1 100%">
       <div class="list-head">
         <div class="chips" id="tabs"></div>
         <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher</label>
@@ -17,11 +17,10 @@ import Admin from '../../layouts/Admin.astro';
       <table><thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Pièces</th><th>Total</th><th>Statut</th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table>
       </div>
     </div>
-    <aside class="card" style="flex:2 1 360px;display:flex;flex-direction:column;gap:14px" id="detail"><p class="muted" style="margin:0">Choisis une commande.</p></aside>
   </div>
 
   <script>
-    import { supabase, requireSession, adminApi, euros, shortDate, el, pill, showError } from '../../scripts/admin';
+    import { supabase, requireSession, euros, shortDate, el, pill, showError } from '../../scripts/admin';
 
     type Line = { label: string; color: string; size: string; quantity: number; totalCents: number; personalization?: string; creation?: string; design: string };
     type Order = { id: string; created_at: string; status: string; email: string | null; total_cents: number; paid_total_cents: number | null; shipping_cents: number;
@@ -29,7 +28,6 @@ import Admin from '../../layouts/Admin.astro';
     const TABS: [string, string][] = [['all', 'Toutes'], ['paid_manual', 'À préparer'], ['in_production', 'En production'], ['shipped', 'Expédiées'], ['refunded', 'Remboursées']];
     let orders: Order[] = [];
     let tab = new URLSearchParams(location.search).get('statut') ?? 'all';
-    let selected: string | null = null;
     const short = (id: string) => `#${id.slice(0, 6).toUpperCase()}`;
 
     function visible() {
@@ -50,62 +48,18 @@ import Admin from '../../layouts/Admin.astro';
     function renderRows() {
       const list = visible();
       document.getElementById('rows')!.replaceChildren(...(list.length ? list.map((o) => {
-        const open = el('button', { type: 'button', className: 'linkish', textContent: short(o.id) });
-        open.addEventListener('click', () => { selected = o.id; renderRows(); renderDetail(); });
+        const open = el('a', { className: 'linkish', href: `/admin/commandes/fiche?id=${o.id}`, textContent: short(o.id), style: 'text-decoration:none' });
         const perso = o.lines.some((l) => l.personalization || l.creation);
-        const tr = el('tr', { className: o.id === selected ? 'sel' : '' },
+        const tr = el('tr', { style: 'cursor:pointer' },
           el('td', {}, open, perso ? el('span', { className: 'runic', style: 'color:#b8720a;margin-left:6px', title: 'Personnalisée', textContent: 'ᚱ' }) : ''),
           el('td', { className: 'muted', textContent: shortDate(o.created_at) }),
           el('td', { textContent: o.shipping_address?.name ?? o.email ?? '—' }),
           el('td', { className: 'muted', textContent: String(o.lines.reduce((n, l) => n + l.quantity, 0)) }),
           el('td', { textContent: euros(o.paid_total_cents ?? o.total_cents) }),
           el('td', {}, pill(o.status)));
+        tr.addEventListener('click', () => { location.href = `/admin/commandes/fiche?id=${o.id}`; });
         return tr;
       }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucune commande ne correspond.' }))]));
-    }
-
-    function renderDetail() {
-      const box = document.getElementById('detail')!;
-      const o = orders.find((x) => x.id === selected);
-      if (!o) return;
-      const a = o.shipping_address;
-      const msg = el('p', { className: 'alert', hidden: true });
-      const action = (label: string, cls: string, path: string, confirmText: string) => {
-        const b = el('button', { type: 'button', className: cls, textContent: label });
-        b.addEventListener('click', async () => {
-          if (!confirm(confirmText)) return;
-          b.disabled = true;
-          try {
-            const r = await adminApi<{ status: string }>(path, {});
-            o.status = r.status;
-            renderTabs(); renderRows(); renderDetail();
-          } catch (e) {
-            msg.hidden = false; msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Échec';
-            b.disabled = false;
-          }
-        });
-        return b;
-      };
-      const actions = el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' });
-      if (['paid_manual', 'paid'].includes(o.status)) actions.append(action('Envoyer en production', 'btn', `/orders/${o.id}/produce`, 'Envoyer cette commande à Gelato ? Vérifie que les fichiers personnalisés sont bien déposés.'));
-      if (!['refunded', 'pending'].includes(o.status)) actions.append(action('Rembourser', 'btn danger', `/orders/${o.id}/refund`, 'Rembourser intégralement cette commande ?'));
-
-      const persoLines = o.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.personalization || l.creation);
-      box.replaceChildren(
-        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' },
-          el('div', {}, el('h2', { style: 'margin:0;font-size:20px', textContent: short(o.id) }), el('span', { className: 'muted', style: 'font-size:13px', textContent: shortDate(o.created_at) })), pill(o.status)),
-        ...o.lines.map((l) => el('div', { style: 'display:flex;justify-content:space-between;gap:10px;padding:10px;border:1px solid #eeebe4;border-radius:10px;font-size:14px' },
-          el('span', {}, el('strong', { textContent: `${l.quantity} × ${l.label}` }), el('br'), el('span', { className: 'muted', textContent: `${l.color} · ${l.size}` })),
-          el('strong', { textContent: euros(l.totalCents) }))),
-        ...(persoLines.length && o.status === 'paid_manual' ? [el('div', { className: 'alert amber' },
-          el('strong', { textContent: 'Fichiers d’impression à déposer dans le bucket avant l’envoi :' }),
-          ...persoLines.map(({ l, i }) => el('div', { style: 'font-family:ui-monospace,Menlo,monospace;font-size:12px;margin-top:4px', textContent: l.creation ? `creations/${l.creation}.png` : `perso/${o.id}-${i}.png  (« ${l.personalization} »)` })))] : []),
-        el('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:13px' },
-          el('div', {}, el('span', { className: 'muted', textContent: 'Client' }), el('br'), el('strong', { textContent: a?.name ?? '—' }), el('br'), o.email ?? ''),
-          el('div', {}, el('span', { className: 'muted', textContent: 'Livraison' }), el('br'), a ? `${a.line1}${a.line2 ? ', ' + a.line2 : ''}, ${a.postalCode} ${a.city} (${a.country})` : '—'),
-          el('div', {}, el('span', { className: 'muted', textContent: 'Total payé' }), el('br'), euros(o.paid_total_cents ?? o.total_cents)),
-          el('div', {}, el('span', { className: 'muted', textContent: 'Suivi' }), el('br'), o.tracking_url ? el('a', { href: o.tracking_url, target: '_blank', rel: 'noopener', textContent: 'Suivre le colis' }) : (o.gelato_order_id ? 'En attente d’expédition' : '—'))),
-        actions, msg);
     }
 
     document.getElementById('q')!.addEventListener('input', renderRows);
@@ -124,10 +78,9 @@ import Admin from '../../layouts/Admin.astro';
           .not('status', 'in', '(pending,abandoned,draft)').order('created_at', { ascending: false }).limit(500);
         if (error) throw error;
         orders = (data ?? []) as Order[];
-        selected = orders[0]?.id ?? null;
-        renderTabs(); renderRows(); renderDetail();
+        renderTabs(); renderRows();
       } catch (e) {
-        showError(document.getElementById('detail')!, e);
+        showError(document.getElementById('rows')!, e);
       }
     })();
   </script>
