@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+---
+<Base title="Ta phrase en runes" description="Écris ta devise ou un mot doux, on la transcrit en runes, puis tu la portes sur une pièce.">
+  <section>
+    <div class="wrap product" id="ph-app">
+      <div class="panel" style="padding:20px"><img id="ph-preview" alt="Aperçu de ta phrase en runes" style="width:100%;display:block;aspect-ratio:3/4;object-fit:contain;background:var(--night-deep)" /></div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div>
+          <span class="badge">GRATUIT</span>
+          <h1 style="margin-top:14px">Ta phrase en runes</h1>
+          <p class="muted" style="margin:0">Une devise, un mot doux, une promesse. Écris-la (40 caractères), on la transcrit en runes.</p>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:8px;font-weight:700">Ta phrase
+          <input class="field" id="ph-text" maxlength="40" value="Je t'aime plus que la mer" />
+        </label>
+        <div><strong>Alphabet runique</strong>
+          <div class="choices">
+            <label><input type="radio" name="futhark" value="recent" checked /><span>Futhark récent (âge viking)</span></label>
+            <label><input type="radio" name="futhark" value="ancien" /><span>Futhark ancien</span></label>
+          </div>
+        </div>
+        <a class="btn fjord full" href="#produits">Voir ma phrase sur un sweat, un mug, une toile… ↓</a>
+        <p class="muted" style="font-size:13px;margin:0">Transcription phonétique à partir de l’orthographe française : pas de lettre doublée, h muet supprimé, chiffres et ponctuation retirés des runes.</p>
+      </div>
+    </div>
+  </section>
+  <Suggestions design="phrase-en-runes" />
+  <script>
+    import { toRunes, type Futhark } from '../../shared/runes';
+    import { publishCreation, type Creation } from '../scripts/creation';
+    import { previewInto } from '../scripts/printart';
+    const app = document.getElementById('ph-app')!;
+    const text = document.getElementById('ph-text') as HTMLInputElement;
+    const img = document.getElementById('ph-preview') as HTMLImageElement;
+    function render() {
+      const t = text.value.trim().replace(/\s+/g, ' ');
+      const futhark = (app.querySelector<HTMLInputElement>('[name=futhark]:checked')!).value as Futhark;
+      const runes = toRunes(t, futhark) || 'ᚴᛚᛅᚾ';
+      const c: Creation = { generator: 'phrase', label: (t || 'Ma phrase').slice(0, 30), runes, params: { text: t.slice(0, 40), futhark }, bg: '#1b1a17', ink: '#e4d8c3' };
+      previewInto(img, c);
+      if (t) publishCreation(c);
+    }
+    app.addEventListener('input', render); app.addEventListener('change', render);
+    document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ').finally(render);
+  </script>
+</Base>

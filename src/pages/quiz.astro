@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+const ARCH = {
+  jarl: { title: 'Jarl', motto: 'Tu mènes, les autres suivent.', text: 'Tu mènes. Les autres te suivent sans que tu aies à le demander, et le clan se sent plus fort quand tu es là.' },
+  skald: { title: 'Skald', motto: 'Sans toi, les exploits seraient oubliés.', text: 'Tu fais vivre les histoires. Autour du feu, c’est toi qu’on écoute, et c’est toi qu’on vient retrouver.' },
+  navigateur: { title: 'Navigateur', motto: 'Tu pars avant que l’horizon soit tracé.', text: 'Tu pars avant que l’horizon ne soit tracé. Chaque nouveau rivage est une promesse pour toi.' },
+  forgeron: { title: 'Forgeron', motto: 'Tu construis ce qui dure.', text: 'Tu construis ce qui dure. Patient, précis, tu fabriques des choses faites pour traverser les hivers.' },
+  gardien: { title: 'Gardien', motto: 'Les tiens peuvent compter sur toi.', text: 'Tu protèges les tiens. Personne n’a jamais douté de ta loyauté, et personne n’a besoin de te la demander.' },
+  sage: { title: 'Sage des runes', motto: 'Tu vois plus loin, tu parles juste.', text: 'Tu vois plus loin que les autres et tu sais te taire au bon moment. On vient chercher ton conseil.' },
+};
+const QUESTIONS = [
+  { q: 'Autour du feu, tu es plutôt…', a: [['Celui ou celle qui raconte', 'skald'], ['Celui ou celle qui organise la soirée', 'jarl'], ['Celui ou celle qui répare ce qui est cassé', 'forgeron'], ['Celui ou celle qui regarde les étoiles', 'navigateur']] },
+  { q: 'Un nouveau défi arrive. Tu…', a: [['Fonces tout de suite', 'navigateur'], ['Réunis tout le monde', 'jarl'], ['Prépares un plan solide', 'forgeron'], ['Observes avant de décider', 'sage']] },
+  { q: 'Ce que tes proches disent de toi :', a: [['Il ou elle est toujours là', 'gardien'], ['Il ou elle sait toujours quoi dire', 'sage'], ['Il ou elle nous fait rire', 'skald'], ['Il ou elle nous donne envie d’avancer', 'jarl']] },
+  { q: 'Ton week-end idéal :', a: [['Une aventure loin de chez toi', 'navigateur'], ['Un projet que tu construis de tes mains', 'forgeron'], ['Un grand repas avec les tiens', 'gardien'], ['Un livre, le silence et une longue marche', 'sage']] },
+  { q: 'Ta plus grande force :', a: [['Mon courage', 'jarl'], ['Ma loyauté', 'gardien'], ['Mon imagination', 'skald'], ['Ma patience', 'forgeron']] },
+];
+---
+<Base title="Quel viking es-tu ?" description="Cinq questions pour découvrir ton titre : Jarl, Skald, Navigateur, Forgeron, Gardien ou Sage des runes. Puis porte-le.">
+  <section>
+    <div class="wrap product" id="qz-app" data-arch={JSON.stringify(ARCH)}>
+      <div class="panel" style="padding:20px"><img id="qz-preview" alt="Aperçu de ton titre" style="width:100%;display:block;aspect-ratio:3/4;object-fit:contain;background:var(--night-deep)" hidden /><p id="qz-wait" class="muted" style="margin:0;padding:48px 12px;text-align:center">Réponds aux 5 questions : ton titre apparaît ici.</p></div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <span class="badge">GRATUIT · 1 MINUTE</span>
+          <h1 style="margin-top:14px">Quel viking es-tu ?</h1>
+          <p class="muted" style="margin:0">Cinq questions, un titre à porter. Pas de bonne ou de mauvaise réponse : réponds à l’instinct.</p>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Ton prénom (optionnel)<input class="field" id="qz-first" maxlength="16" placeholder="Julie" /></label>
+        {QUESTIONS.map((q, i) => (
+          <div><strong>{i + 1}. {q.q}</strong>
+            <div class="choices" style="flex-direction:column;align-items:stretch">{q.a.map(([t, k]) => <label><input type="radio" name={`q${i}`} value={k} /><span>{t}</span></label>)}</div>
+          </div>
+        ))}
+        <div id="qz-result" hidden style="border:1.5px solid var(--ember);padding:18px;background:var(--surface)">
+          <span class="eyebrow" style="color:var(--ember-text)">Ton titre</span>
+          <h2 id="qz-title" style="margin:6px 0 8px"></h2>
+          <p id="qz-text" class="muted" style="margin:0 0 14px"></p>
+          <a class="btn fjord full" href="#produits">Porter mon titre sur un sweat, un mug, une toile… ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <Suggestions design="quel-viking-es-tu" />
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation, type Creation } from '../scripts/creation';
+    import { previewInto } from '../scripts/printart';
+    const app = document.getElementById('qz-app')!;
+    const ARCH = JSON.parse(app.dataset.arch!) as Record<string, { title: string; motto: string; text: string }>;
+    const img = document.getElementById('qz-preview') as HTMLImageElement;
+    function render() {
+      const votes: Record<string, number> = {};
+      for (let i = 0; i < 5; i++) { const v = app.querySelector<HTMLInputElement>(`[name=q${i}]:checked`)?.value; if (v) votes[v] = (votes[v] ?? 0) + 1; }
+      if (Object.values(votes).reduce((a, b) => a + b, 0) < 5) return;
+      // En cas d'égalité, le premier titre de la liste l'emporte (ordre des réponses : stable).
+      const key = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+      const a = ARCH[key];
+      const first = (document.getElementById('qz-first') as HTMLInputElement).value.trim();
+      const runes = toRunes(a.title, 'recent');
+      document.getElementById('qz-title')!.textContent = first ? `${first}, tu es ${a.title}` : `Tu es ${a.title}`;
+      document.getElementById('qz-text')!.textContent = a.text;
+      document.getElementById('qz-result')!.hidden = false;
+      img.hidden = false; document.getElementById('qz-wait')!.hidden = true;
+      const c: Creation = { generator: 'quiz', label: (first ? `${first} · ${a.title}` : a.title).slice(0, 30), runes, params: { archetype: key, title: a.title, first, motto: a.motto }, bg: '#1b1a17', ink: '#e4d8c3' };
+      previewInto(img, c);
+      publishCreation(c);
+    }
+    app.addEventListener('change', render);
+    document.getElementById('qz-first')!.addEventListener('input', render);
+  </script>
+</Base>

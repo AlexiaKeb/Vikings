@@ -81,7 +81,7 @@ function seed(): Db {
   // Paniers abandonnés.
   for (let i = 0; i < 14; i++) { const { order } = makeOrder(r, now - (2 + r() * 20) * DAY, 'abandoned', r() < 0.85 ? undefined : '' ); if (!order.email) order.email = null; orders.push(order); }
   // Créations sans achat (à relancer).
-  const gens = ['runes', 'bouclier', 'nom-viking', 'arbre'];
+  const gens = ['runes', 'bouclier', 'nom-viking', 'arbre', 'phrase', 'saga', 'equipage', 'quiz'];
   for (let i = 0; i < 24; i++) creations.push({ id: UUID(r), created_at: new Date(now - (0.5 + r() * 25) * DAY).toISOString(), generator: gens[i % 4], label: FIRST[i % FIRST.length].toUpperCase(), runes: RUNES[i % RUNES.length], email: r() < 0.6 ? `visiteur${i}@example.com` : null, bought: false, order_id: null });
   orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
   return {

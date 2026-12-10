@@ -3,7 +3,7 @@
 
 export type LineId = 'clan' | 'heritage' | 'humour';
 export type SupportId = 'tshirt' | 'hoodie' | 'sweat' | 'mug' | 'canvas' | 'poster' | 'tote';
-export type GeneratorId = 'runes' | 'bouclier' | 'nom-viking' | 'arbre';
+export type GeneratorId = 'runes' | 'bouclier' | 'nom-viking' | 'arbre' | 'phrase' | 'saga' | 'equipage' | 'quiz';
 
 export interface Line {
   id: LineId;
@@ -102,6 +102,14 @@ export const DESIGNS: Design[] = [
     story: 'Le nom que la saga t’aurait donné, avec le nom de ton père et le surnom de tes exploits.' },
   { slug: 'arbre-du-clan', name: 'L’arbre du clan', line: 'clan', supports: ['canvas', 'poster', 'mug', 'tote', 'hoodie', 'tshirt'], personalizable: true, generator: 'arbre',
     story: 'Toute ta famille, en runes et en lettres, réunie sous l’arbre du monde.' },
+  { slug: 'phrase-en-runes', name: 'Ta phrase en runes', line: 'clan', supports: ALL, personalizable: true, generator: 'phrase',
+    story: 'Une devise, un mot doux, une promesse : ta phrase, transcrite en runes.' },
+  { slug: 'notre-saga', name: 'Notre saga', line: 'clan', supports: ALL, personalizable: true, generator: 'saga',
+    story: 'Une date, un lieu, deux noms : le jour où ta saga a commencé, gravé en runes.' },
+  { slug: 'equipage-du-clan', name: 'L’équipage du clan', line: 'clan', supports: ALL, personalizable: true, generator: 'equipage',
+    story: 'Ta famille, ton club, tes amis ou ton équipe : un nom d’équipage et tous les prénoms.' },
+  { slug: 'quel-viking-es-tu', name: 'Quel viking es-tu ?', line: 'clan', supports: ALL, personalizable: true, generator: 'quiz',
+    story: 'Cinq questions, un titre à porter : Jarl, Skald, Navigateur, Forgeron, Gardien ou Sage des runes.' },
   { slug: 'le-drakkar', name: 'Le Drakkar', line: 'heritage', supports: ['hoodie', 'tshirt', 'sweat', 'canvas', 'poster'],
     story: 'Ils traversaient des mers que personne n’osait affronter. Ce sweat porte leur proue dans ton dos, pour les jours où il faut avancer contre le vent.' },
   { slug: 'yggdrasil', name: 'Yggdrasil', line: 'heritage', supports: ['hoodie', 'tshirt', 'canvas', 'poster'],

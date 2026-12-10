@@ -215,7 +215,7 @@ async function waitlist(request: Request, env: Env, origin: string) {
   return json({ ok: true }, 200, origin);
 }
 
-const GENERATORS = ['runes', 'bouclier', 'nom-viking', 'arbre'];
+const GENERATORS = ['runes', 'bouclier', 'nom-viking', 'arbre', 'phrase', 'saga', 'equipage', 'quiz'];
 
 async function saveCreation(request: Request, env: Env, origin: string) {
   const body = (await request.json()) as { generator?: string; params?: unknown; label?: string; runes?: string; email?: string };

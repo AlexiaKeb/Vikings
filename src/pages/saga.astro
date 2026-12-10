@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+const OCCASIONS = [['mariage', 'Mariage'], ['naissance', 'Naissance'], ['anniversaire', 'Anniversaire'], ['rencontre', 'Notre rencontre'], ['autre', 'Autre date']];
+---
+<Base title="Notre saga" description="La date et le lieu de ta saga en runes : mariage, naissance, anniversaire. À offrir ou à garder.">
+  <section>
+    <div class="wrap product" id="sg-app">
+      <div class="panel" style="padding:20px"><img id="sg-preview" alt="Aperçu de ta saga" style="width:100%;display:block;aspect-ratio:3/4;object-fit:contain;background:var(--night-deep)" /></div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <span class="badge">IDÉE CADEAU</span>
+          <h1 style="margin-top:14px">Notre saga</h1>
+          <p class="muted" style="margin:0">Le jour où tout a commencé, écrit en runes : un mariage, une naissance, un anniversaire, une rencontre.</p>
+        </div>
+        <div><strong>L’occasion</strong>
+          <div class="choices">{OCCASIONS.map(([id, l], i) => <label><input type="radio" name="occ" value={id} data-label={l} checked={i === 0} /><span>{l}</span></label>)}</div>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Les prénoms (optionnel)<input class="field" id="sg-names" maxlength="26" value="Claire & Thomas" /></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">La date<input class="field" id="sg-date" type="date" value="2019-06-15" /></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Le lieu (optionnel)<input class="field" id="sg-place" maxlength="26" value="Saint-Malo" /></label>
+        <a class="btn fjord full" href="#produits">Voir notre saga sur une toile, un mug, un sweat… ↓</a>
+      </div>
+    </div>
+  </section>
+  <Suggestions design="notre-saga" />
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation, type Creation } from '../scripts/creation';
+    import { previewInto } from '../scripts/printart';
+    const app = document.getElementById('sg-app')!;
+    const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+    const img = document.getElementById('sg-preview') as HTMLImageElement;
+    const TITLE: Record<string, string> = { mariage: 'Notre mariage', naissance: 'Sa naissance', anniversaire: 'Anniversaire', rencontre: 'Notre rencontre', autre: 'Notre saga' };
+    function render() {
+      const occ = (app.querySelector<HTMLInputElement>('[name=occ]:checked')!);
+      const d = val('sg-date') ? new Date(val('sg-date') + 'T12:00:00') : null;
+      const date = d ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+      const names = val('sg-names'), place = val('sg-place');
+      const runes = toRunes(TITLE[occ.value], 'recent');
+      const c: Creation = { generator: 'saga', label: [names || TITLE[occ.value], date].filter(Boolean).join(' · ').slice(0, 30), runes,
+        params: { occasion: occ.value, occasionLabel: occ.dataset.label, names, date, place }, bg: '#1c2a30', ink: '#c9a24b' };
+      previewInto(img, c);
+      if (date) publishCreation(c);
+    }
+    app.addEventListener('input', render); app.addEventListener('change', render);
+    document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ').finally(render);
+  </script>
+</Base>

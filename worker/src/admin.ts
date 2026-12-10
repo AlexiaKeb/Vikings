@@ -105,7 +105,7 @@ export async function relaunchCreations(env: Env, body: { ids?: string[]; offer?
   const offer = OFFERS[String(body.offer)] ?? '';
   const rows = await db<{ id: string; email: string | null; label: string; runes: string; generator: string; bought: boolean }[]>(
     env, `creations?id=in.(${ids.join(',')})&select=id,email,label,runes,generator,bought`);
-  const PAGES: Record<string, string> = { runes: '/runes', bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre' };
+  const PAGES: Record<string, string> = { runes: '/runes', bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre', phrase: '/phrase', saga: '/saga', equipage: '/equipage', quiz: '/quiz' };
   let sent = 0;
   for (const c of rows) {
     if (!c.email || c.bought) continue;

@@ -30,7 +30,7 @@ import Admin from '../../layouts/Admin.astro';
     import { supabase, requireSession, adminApi, shortDate, el, showError } from '../../scripts/admin';
 
     type Creation = { id: string; created_at: string; generator: string; label: string; runes: string; email: string | null; bought: boolean };
-    const GENS: [string, string][] = [['all', 'Tous les outils'], ['runes', 'Prénom en runes'], ['bouclier', 'Bouclier'], ['nom-viking', 'Nom viking'], ['arbre', 'Arbre du clan']];
+    const GENS: [string, string][] = [['all', 'Tous les outils'], ['runes', 'Prénom en runes'], ['bouclier', 'Bouclier'], ['nom-viking', 'Nom viking'], ['arbre', 'Arbre du clan'], ['phrase', 'Phrase en runes'], ['saga', 'Notre saga'], ['equipage', 'Équipage'], ['quiz', 'Quiz viking']];
     const STATES: [string, string][] = [['all', 'Toutes'], ['no', 'Sans achat'], ['yes', 'Achetées']];
     let list: Creation[] = [];
     let gen = 'all', state = 'all';

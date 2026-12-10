@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import Suggestions from '../components/Suggestions.astro';
+---
+<Base title="L’équipage du clan" description="Famille, club, amis, équipe : un nom d’équipage et tous les prénoms, en runes, sur une pièce pour chacun.">
+  <section>
+    <div class="wrap product" id="eq-app">
+      <div class="panel" style="padding:20px"><img id="eq-preview" alt="Aperçu de l’équipage" style="width:100%;display:block;aspect-ratio:3/4;object-fit:contain;background:var(--night-deep)" /></div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <span class="badge">FAMILLE · CLUB · AMIS</span>
+          <h1 style="margin-top:14px">L’équipage du clan</h1>
+          <p class="muted" style="margin:0">Un nom d’équipage, tous les prénoms, et la même pièce pour chacun. Dès 2 pièces avec ce design, tu as -15 % (Pack Création).</p>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Nom de l’équipage<input class="field" id="eq-team" maxlength="18" value="Les Corsaires" /></label>
+        <fieldset style="border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <legend style="font-weight:700;margin-bottom:8px">Les prénoms (jusqu’à 10)</legend>
+          {['Léa', 'Hugo', 'Emma', 'Noé', '', '', '', '', '', ''].map((k, i) => <input class="field eq-m" maxlength="14" value={k} placeholder={`Prénom ${i + 1}`} aria-label={`Prénom ${i + 1}`} />)}
+        </fieldset>
+        <a class="btn fjord full" href="#produits">Voir l’équipage sur un sweat, un t-shirt, un mug… ↓</a>
+      </div>
+    </div>
+  </section>
+  <Suggestions design="equipage-du-clan" />
+  <script>
+    import { toRunes } from '../../shared/runes';
+    import { publishCreation, type Creation } from '../scripts/creation';
+    import { previewInto } from '../scripts/printart';
+    const app = document.getElementById('eq-app')!;
+    const img = document.getElementById('eq-preview') as HTMLImageElement;
+    function render() {
+      const team = (document.getElementById('eq-team') as HTMLInputElement).value.trim();
+      const members = [...app.querySelectorAll<HTMLInputElement>('.eq-m')].map((i) => i.value.trim()).filter(Boolean).slice(0, 10);
+      const runes = toRunes(team, 'recent') || 'ᚴᛚᛅᚾ';
+      const c: Creation = { generator: 'equipage', label: (team || 'Équipage').slice(0, 30), runes, params: { team, members }, bg: '#2f3e2c', ink: '#f4efe6' };
+      previewInto(img, c);
+      if (team) publishCreation(c);
+    }
+    app.addEventListener('input', render);
+    document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ').finally(render);
+  </script>
+</Base>

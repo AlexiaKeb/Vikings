@@ -66,6 +66,42 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     line(c.runes, H * 0.34, runic, 520, 0.84);
     line(name.toUpperCase(), H * 0.52, "'Big Shoulders Display', sans-serif", 360, 0.8, '800');
     line(`${String(p.patronym ?? '')}, ${String(p.nickname ?? '')}`, H * 0.65, "'Inter', sans-serif", 110, 0.84, '600', 0.9);
+  } else if (c.generator === 'phrase') {
+    // Phrase libre : les runes d'abord (sur plusieurs lignes), le texte lisible en dessous.
+    const text = String(p.text ?? c.label);
+    const words = c.runes.split('᛫').filter(Boolean);
+    const rows: string[] = []; let cur = '';
+    ctx.font = `200px ${runic}`;
+    for (const w of words) { const t = cur ? `${cur}᛫${w}` : w; if (cur && ctx.measureText(t).width > W * 0.8) { rows.push(cur); cur = w; } else cur = t; }
+    if (cur) rows.push(cur);
+    const lines = rows.slice(0, 4);
+    const top = H * (0.5 - 0.09 * lines.length);
+    lines.forEach((r, i) => line(r, top + i * 260, runic, 200, 0.84));
+    ctx.fillStyle = ink; ctx.fillRect(cx - 160, top + lines.length * 260 + 20, 320, 6);
+    line(text.toUpperCase(), top + lines.length * 260 + 140, "'Cinzel', serif", 110, 0.82, '600', 0.9);
+  } else if (c.generator === 'saga') {
+    line(c.runes, H * 0.24, runic, 340, 0.84);
+    ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.34, 320, 6);
+    if (p.names) line(String(p.names).toUpperCase(), H * 0.45, "'Cinzel', serif", 190, 0.82, '700');
+    line(String(p.date ?? ''), H * 0.6, "'Big Shoulders Display', sans-serif", 330, 0.8, '800');
+    if (p.place) line(String(p.place).toUpperCase(), H * 0.74, "'Inter', sans-serif", 110, 0.8, '600', 0.9);
+    if (p.occasionLabel) line(String(p.occasionLabel).toUpperCase(), H * 0.84, "'Inter', sans-serif", 80, 0.7, '600', 0.7);
+  } else if (c.generator === 'equipage') {
+    const members = (p.members as string[] | undefined) ?? [];
+    line(c.runes, H * 0.24, runic, 400, 0.84);
+    line(c.label.toUpperCase(), H * 0.38, "'Cinzel', serif", 190, 0.82, '700');
+    ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.46, 320, 6);
+    const rows: string[] = []; let cur = '';
+    ctx.font = `600 110px 'Inter', sans-serif`;
+    for (const m of members) { const t = cur ? `${cur}  ·  ${m}` : m; if (cur && ctx.measureText(t).width > W * 0.82) { rows.push(cur); cur = m; } else cur = t; }
+    if (cur) rows.push(cur);
+    rows.slice(0, 5).forEach((r, i) => line(r, H * 0.56 + i * 190, "'Inter', sans-serif", 110, 0.86, '600', 0.95));
+  } else if (c.generator === 'quiz') {
+    line(c.runes, H * 0.3, runic, 480, 0.84);
+    ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.42, 320, 6);
+    line(String(p.title ?? c.label).toUpperCase(), H * 0.54, "'Big Shoulders Display', sans-serif", 400, 0.82, '800');
+    if (p.first) line(String(p.first).toUpperCase(), H * 0.68, "'Cinzel', serif", 170, 0.8, '600');
+    if (p.motto) line(String(p.motto), H * 0.8, "'Inter', sans-serif", 90, 0.8, '600', 0.85);
   } else {
     line(c.runes, H * 0.42, runic, 560, 0.86);
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.54, 320, 6);
@@ -97,4 +133,18 @@ export async function uploadArt(api: string, creationId: string, c: Creation): P
     uploaded.add(key);
     return true;
   } catch { return false; }
+}
+
+/** Aperçu de la création, dessiné par le même code que le fichier d'impression (ce que tu vois est ce qui est imprimé). */
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+let previewUrl = '';
+export function previewInto(img: HTMLImageElement, c: Creation, variant: ArtVariant = 'poster') {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    const blob = await renderArt(c, variant);
+    const url = URL.createObjectURL(blob);
+    img.src = url;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = url;
+  }, 150);
 }

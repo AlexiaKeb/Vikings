@@ -62,6 +62,10 @@ const ART: Record<string, string> = {
   'nom-viking': `<g fill="none" stroke="currentColor" stroke-width="2"><path d="M18 14 H82 V78 L50 92 L18 78 Z" fill="currentColor" fill-opacity=".12"/><path d="M26 22 H74" />
     <text x="50" y="58" text-anchor="middle" font-family="Noto Sans Runic" font-size="26" fill="currentColor" stroke="none" textLength="48" lengthAdjust="spacingAndGlyphs">${toRunes('Ulf', 'recent')}</text></g>`,
   'arbre-du-clan': tree(),
+  'phrase-en-runes': `<g fill="currentColor"><text x="50" y="42" text-anchor="middle" font-family="Noto Sans Runic" font-size="20" textLength="70" lengthAdjust="spacingAndGlyphs">ᚠᚢᚦᚬᚱᚴ</text><text x="50" y="66" text-anchor="middle" font-family="Noto Sans Runic" font-size="20" textLength="56" lengthAdjust="spacingAndGlyphs">ᚼᚾᛁᛅᛋ</text><rect x="30" y="76" width="40" height="2.4"/></g>`,
+  'notre-saga': `<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="38" cy="50" r="18"/><circle cx="62" cy="50" r="18"/></g><text x="50" y="90" text-anchor="middle" font-family="Noto Sans Runic" font-size="12" fill="currentColor" textLength="50" lengthAdjust="spacingAndGlyphs">ᛋᚨᚴᚨ</text>`,
+  'equipage-du-clan': `<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="30" cy="44" r="9"/><circle cx="50" cy="38" r="10"/><circle cx="70" cy="44" r="9"/><path d="M14 74 Q30 56 46 74 M54 74 Q70 56 86 74 M30 80 Q50 62 70 80"/></g>`,
+  'quel-viking-es-tu': `<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="50" cy="50" r="36"/><path d="M38 40 Q38 28 50 28 Q62 28 62 40 Q62 48 50 54 V60"/></g><circle cx="50" cy="72" r="2.8" fill="currentColor"/>`,
   'ton-nom-en-runes': `<g fill="currentColor"><text x="50" y="56" text-anchor="middle" font-family="Noto Sans Runic" font-size="30" textLength="86" lengthAdjust="spacingAndGlyphs">${toRunes('Bjorn', 'recent')}</text>
     <rect x="12" y="68" width="76" height="2.4"/></g>`,
 };

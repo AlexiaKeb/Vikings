@@ -36,7 +36,7 @@ create table waitlist (
 create table creations (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  generator text not null check (generator in ('runes', 'bouclier', 'nom-viking', 'arbre')),
+  generator text not null check (generator in ('runes', 'bouclier', 'nom-viking', 'arbre', 'phrase', 'saga', 'equipage', 'quiz')),
   params jsonb not null default '{}',
   label text,
   runes text,
