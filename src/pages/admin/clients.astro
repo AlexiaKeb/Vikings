@@ -8,10 +8,9 @@ import Admin from '../../layouts/Admin.astro';
   </div>
   <div class="chips" id="segs"></div>
   <div class="row">
-    <div class="table-wrap" style="flex:3 1 560px">
+    <div class="table-wrap" style="flex:1 1 100%">
       <table><thead><tr><th>Client</th><th>Commandes</th><th>Total dépensé</th><th>Dernière commande</th><th>Segment</th></tr></thead><tbody id="rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table>
     </div>
-    <aside class="card" style="flex:2 1 320px;display:flex;flex-direction:column;gap:12px" id="detail"><p class="muted" style="margin:0">Choisis un client.</p></aside>
   </div>
 
   <script>
@@ -22,7 +21,7 @@ import Admin from '../../layouts/Admin.astro';
     const SEGS: Record<string, [string, string]> = { vip: ['VIP · 2 commandes et plus', 'amber'], nouveau: ['Nouveau · 30 jours', 'blue'], relance: ['À relancer · 60 jours sans achat', 'red'], actif: ['Actif', 'green'] };
     let clients: Client[] = [];
     let seg = 'all';
-    let selected: string | null = null;
+    const fiche = (email: string) => `/admin/clients/fiche?email=${encodeURIComponent(email)}`;
 
     const segmentOf = (c: Omit<Client, 'seg'>) => {
       const last = Date.parse(c.last);
@@ -41,29 +40,16 @@ import Admin from '../../layouts/Admin.astro';
         return b;
       }));
       document.getElementById('rows')!.replaceChildren(...shown().map((c) => {
-        const open = el('button', { type: 'button', className: 'linkish', textContent: c.name });
-        open.addEventListener('click', () => { selected = c.email; render(); });
-        return el('tr', { className: c.email === selected ? 'sel' : '' },
+        const open = el('a', { href: fiche(c.email), className: 'linkish', style: 'font-weight:650;text-decoration:none', textContent: c.name });
+        const tr = el('tr', { style: 'cursor:pointer' },
           el('td', {}, open, el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: c.city })),
           el('td', { textContent: String(c.orders.length) }),
           el('td', { style: 'font-weight:600', textContent: euros(c.spent) }),
           el('td', { className: 'muted', textContent: shortDate(c.last) }),
           el('td', {}, el('span', { className: `pill ${SEGS[c.seg][1]}`, textContent: SEGS[c.seg][0].split(' · ')[0] })));
+        tr.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('a')) location.href = fiche(c.email); });
+        return tr;
       }));
-      const c = clients.find((x) => x.email === selected);
-      if (!c) return;
-      const sizes = c.orders.flatMap((o) => o.lines.map((l) => l.size)).filter((s) => /^[SMLX2-3]+$/.test(s));
-      const usual = sizes.sort((a, b) => sizes.filter((x) => x === b).length - sizes.filter((x) => x === a).length)[0] ?? '—';
-      document.getElementById('detail')!.replaceChildren(
-        el('h2', { style: 'margin:0;font-size:18px', textContent: c.name }),
-        el('span', { className: 'muted', style: 'font-size:13px', textContent: `${c.email} · ${c.city}` }),
-        el('div', { style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center' },
-          ...[[String(c.orders.length), 'commandes'], [euros(c.spent), 'dépensés'], [usual, 'taille habituelle']].map(([v, l]) =>
-            el('div', { style: 'background:#faf9f6;border-radius:10px;padding:10px' }, el('strong', { style: 'font-size:18px', textContent: v }), el('br'), el('span', { className: 'muted', style: 'font-size:12px', textContent: l })))),
-        el('span', { className: 'muted', style: 'font-size:13px', textContent: 'Historique' }),
-        ...c.orders.map((o) => el('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:8px 0;border-bottom:1px solid #eeebe4' },
-          el('span', { textContent: `${shortDate(o.created_at)} · ${o.lines.map((l) => l.label.split(' · ')[0]).join(', ')}` }), el('strong', { textContent: euros(o.paid_total_cents ?? o.total_cents) }))),
-        el('a', { className: 'btn ghost', href: `mailto:${c.email}`, style: 'text-align:center;text-decoration:none', textContent: 'Écrire au client' }));
     }
 
     document.getElementById('export')!.addEventListener('click', () => {
@@ -86,10 +72,9 @@ import Admin from '../../layouts/Admin.astro';
           map.set(o.email, c);
         }
         clients = [...map.values()].map((c) => ({ ...c, seg: segmentOf(c) })).sort((a, b) => b.spent - a.spent);
-        selected = clients[0]?.email ?? null;
         render();
       } catch (e) {
-        showError(document.getElementById('detail')!, e);
+        showError(document.getElementById('rows')!, e);
       }
     })();
   </script>

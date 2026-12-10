@@ -1,0 +1,76 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Client" active="/admin/clients">
+  <div id="head"><a href="/admin/clients" class="muted" style="text-decoration:none">← Clients</a></div>
+  <div class="row" id="page"><div class="card" style="flex:1 1 100%">Chargement…</div></div>
+
+  <script>
+    import { supabase, requireSession, euros, shortDate, el, pill, showError } from '../../../scripts/admin';
+
+    type Addr = { name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string; phone?: string | null };
+    type Order = { id: string; created_at: string; status: string; total_cents: number; paid_total_cents: number | null; shipping_address: Addr | null; lines: { label: string; size: string; quantity: number }[]; marketing_consent?: boolean | null };
+    const PAID = ['paid', 'paid_manual', 'in_production', 'shipped'];
+    const DAY = 864e5;
+
+    function render(email: string, orders: Order[]) {
+      const paid = orders.filter((o) => PAID.includes(o.status));
+      const spent = paid.reduce((s, o) => s + (o.paid_total_cents ?? o.total_cents), 0);
+      const withAddr = orders.find((o) => o.shipping_address)?.shipping_address ?? null;
+      const name = withAddr?.name ?? email;
+      const first = paid.length ? paid[paid.length - 1].created_at : null;
+      const last = paid[0]?.created_at ?? null;
+      const seg = !paid.length ? 'Prospect' : paid.length >= 2 && Date.parse(last!) >= Date.now() - 60 * DAY ? 'VIP' : Date.parse(last!) < Date.now() - 60 * DAY ? 'À relancer' : paid.length === 1 && Date.parse(last!) >= Date.now() - 30 * DAY ? 'Nouveau' : 'Actif';
+      const sizes = paid.flatMap((o) => o.lines.map((l) => l.size)).filter((s) => /^[SMLX2-3]+$/.test(s));
+      const usual = [...sizes].sort((a, b) => sizes.filter((x) => x === b).length - sizes.filter((x) => x === a).length)[0] ?? '—';
+      const pieces = paid.reduce((s, o) => s + o.lines.reduce((n, l) => n + l.quantity, 0), 0);
+      document.title = name;
+
+      const stat = (v: string, l: string) => el('div', { style: 'flex:1 1 110px;padding:4px 14px;border-left:1px solid #ebebeb' }, el('div', { className: 'muted', style: 'font-size:12px', textContent: l }), el('strong', { style: 'font-size:18px', textContent: v }));
+      const addrCard = (title: string, a: Addr | null) => el('section', { className: 'card' }, el('h2', { textContent: title }),
+        a ? el('div', {}, el('div', { textContent: a.name }), el('div', { textContent: a.line1 }), ...(a.line2 ? [el('div', { textContent: a.line2 })] : []), el('div', { textContent: `${a.postalCode} ${a.city}` }), el('div', { textContent: a.country })) : el('span', { className: 'muted', textContent: 'Non renseignée' }));
+
+      document.getElementById('head')!.replaceChildren(
+        el('a', { href: '/admin/clients', className: 'muted', style: 'text-decoration:none', textContent: '← Clients' }),
+        el('h1', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('span', { textContent: name }), el('span', { className: `pill ${seg === 'VIP' ? 'amber' : seg === 'À relancer' ? 'red' : seg === 'Nouveau' ? 'blue' : seg === 'Prospect' ? 'grey' : 'green'}`, textContent: seg })),
+        el('span', { className: 'muted', textContent: first ? `Client depuis le ${shortDate(first)}` : 'Aucune commande payée' }));
+
+      document.getElementById('page')!.replaceChildren(
+        el('section', { className: 'card', style: 'flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px 0' },
+          stat(euros(spent), 'Total dépensé'), stat(String(paid.length), 'Commandes payées'), stat(paid.length ? euros(Math.round(spent / paid.length)) : '—', 'Panier moyen'),
+          stat(String(pieces), 'Pièces achetées'), stat(usual, 'Taille habituelle'), stat(last ? shortDate(last) : '—', 'Dernière commande')),
+        el('div', { style: 'flex:2 1 460px;display:flex;flex-direction:column;gap:16px' },
+          el('section', { className: 'card' }, el('h2', { textContent: `Historique des commandes (${orders.length})` }),
+            ...orders.map((o) => {
+              const a = el('a', { href: `/admin/commandes/fiche?id=${o.id}`, style: 'font-weight:650;text-decoration:none', textContent: `#${o.id.slice(0, 6).toUpperCase()}` });
+              const r = el('div', { style: 'display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #ebebeb;cursor:pointer' },
+                a, el('span', { className: 'muted', style: 'min-width:90px', textContent: shortDate(o.created_at) }), pill(o.status),
+                el('span', { className: 'muted', style: 'flex:1;font-size:13px', textContent: o.lines.map((l) => `${l.quantity}× ${l.label.split(' — ')[0]}`).join(', ') }),
+                el('strong', { textContent: euros(o.paid_total_cents ?? o.total_cents) }));
+              r.addEventListener('click', (e) => { if (e.target !== a) location.href = a.href; });
+              return r;
+            }))),
+        el('div', { style: 'flex:1 1 280px;display:flex;flex-direction:column;gap:16px' },
+          el('section', { className: 'card' }, el('h2', { textContent: 'Coordonnées' }),
+            el('div', {}, el('a', { href: `mailto:${email}`, textContent: email })),
+            ...(withAddr?.phone ? [el('div', { textContent: withAddr.phone })] : [el('div', { className: 'muted', textContent: 'Téléphone non renseigné' })]),
+            el('a', { className: 'btn', href: `mailto:${email}`, style: 'margin-top:12px;display:inline-block;text-decoration:none', textContent: 'Écrire au client' })),
+          addrCard('Adresse de livraison', withAddr),
+          el('section', { className: 'card' }, el('h2', { textContent: 'Marketing' }),
+            el('span', { className: 'muted', textContent: orders.some((o) => o.marketing_consent) ? 'A accepté de recevoir des emails' : 'Pas de consentement marketing' }))));
+    }
+
+    (async () => {
+      try {
+        await requireSession();
+        const email = new URLSearchParams(location.search).get('email') ?? '';
+        const { data, error } = await supabase().from('orders')
+          .select('id,created_at,status,total_cents,paid_total_cents,shipping_address,lines,marketing_consent')
+          .eq('email', email).neq('status', 'draft').order('created_at', { ascending: false }).limit(500);
+        if (error) throw error;
+        if (!data?.length) throw new Error('Client introuvable');
+        render(email, data as Order[]);
+      } catch (e) { showError(document.getElementById('page')!, e); }
+    })();
+  </script>
+</Admin>
