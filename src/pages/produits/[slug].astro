@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, type Design } from '../../../shared/catalog';
+import { SUPPORTS, PACKS, LINES, PERSONALIZATION_CENTS, COLOR_HEX, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
 import { storefrontDesigns } from '../../lib/storefront';
 import { mockupHtml } from '../../lib/mockup';
@@ -17,7 +17,8 @@ const formats = [
   ...design.supports.map((s) => ({ value: `support:${s}`, label: SUPPORTS[s].name, cents: SUPPORTS[s].priceCents, items: [s] })),
   ...packs.map((p) => ({ value: `pack:${p.slug}`, label: p.name, cents: p.priceCents, items: p.items })),
 ];
-const colors = SUPPORTS.hoodie.colors;
+const colorsBySupport = Object.fromEntries(Object.values(SUPPORTS).filter((s) => s.kind === 'apparel').map((s) => [s.id, s.colors.map((c) => ({ name: c, hex: COLOR_HEX[c] ?? '#1f2123' }))]));
+const colors = formats[0].items.every((i) => SUPPORTS[i].kind === 'apparel') ? SUPPORTS[formats[0].items[0]].colors : SUPPORTS.hoodie.colors;
 const supportsInfo = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, { name: s.name, kind: s.kind, sizes: s.sizes }]));
 // Les designs des générateurs (hors runes) se créent d'abord sur leur page : la commande référence la création.
 const GENERATOR_PAGE: Record<string, string> = { bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre' };
@@ -50,7 +51,7 @@ const productLd = {
         <a class="btn" href={generatorPage}>Créer mon design →</a>
       </div>
     ) : (
-    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-perso-cents={PERSONALIZATION_CENTS}>
+    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={PERSONALIZATION_CENTS}>
       <span class="muted">Ligne {line.name}</span>
       <h1>{design.name}</h1>
       <p class="price" id="price">{euros(formats[0].cents)}</p>
@@ -65,7 +66,7 @@ const productLd = {
 
       <div id="colors">
         <strong>Couleur</strong>
-        <div class="choices">
+        <div class="choices" id="color-choices">
           {colors.map((c, i) => <label><input type="radio" name="color" value={c} checked={i === 0} /><span>{c}</span></label>)}
         </div>
       </div>
@@ -108,7 +109,7 @@ const productLd = {
     import { toRunes } from '../../../shared/runes';
     import { euros } from '../../../shared/pricing';
 import { mockupHtml, mockupViews } from '../../lib/mockup';
-    import type { SupportId } from '../../../shared/catalog';
+    import { COLOR_HEX, type SupportId } from '../../../shared/catalog';
 
     type Format = { value: string; label: string; cents: number; items: string[] };
     type SupportInfo = { name: string; kind: 'apparel' | 'object'; sizes: string[] };
@@ -119,6 +120,10 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
     const formats: Format[] = JSON.parse(form.dataset.formats!);
     const supports: Record<string, SupportInfo> = JSON.parse(form.dataset.supports!);
     const persoCents = Number(form.dataset.persoCents);
+    const colorMap: Record<string, { name: string; hex: string }[]> = JSON.parse(form.dataset.colors ?? '{}');
+    for (const list of Object.values(colorMap)) for (const c of list) COLOR_HEX[c.name] = c.hex;
+    const colorBox = document.getElementById('color-choices')!;
+    let colorKey = '';
     const sizesBox = document.getElementById('sizes')!;
     const priceEl = document.getElementById('price')!;
     const perso = form.querySelector<HTMLInputElement>('[name=personalization]');
@@ -153,6 +158,19 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
         sizesBox.append(select);
       });
       const apparel = f.items.filter((it) => supports[it].kind === 'apparel').length;
+      // Couleurs vendues pour TOUTES les pièces vêtement du format (un pack n'a qu'une couleur).
+      const ap = f.items.filter((it) => supports[it].kind === 'apparel');
+      const common = ap.length ? colorMap[ap[0]].filter((c) => ap.every((it) => colorMap[it].some((x) => x.name === c.name))) : [];
+      const ck = common.map((c) => c.name).join('|');
+      if (ck !== colorKey) {
+        const keep = form.querySelector<HTMLInputElement>('[name=color]:checked')?.value;
+        colorKey = ck;
+        colorBox.replaceChildren(...common.map((c, i) => {
+          const l = document.createElement('label'); const r = document.createElement('input'); r.type = 'radio'; r.name = 'color'; r.value = c.name; r.checked = keep ? c.name === keep : i === 0;
+          const sp = document.createElement('span'); sp.textContent = c.name; l.append(r, sp); return l;
+        }));
+        if (common.length && !form.querySelector('[name=color]:checked')) form.querySelector<HTMLInputElement>('[name=color]')!.checked = true;
+      }
       document.getElementById('colors')!.hidden = apparel === 0;
       document.getElementById('size-block')!.hidden = f.items.every((it) => supports[it].sizes.length === 1);
       const extra = perso && perso.value.trim() ? persoCents * apparel : 0;

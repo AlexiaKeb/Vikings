@@ -3,6 +3,7 @@ import type { Env } from './env';
 import { db } from './services';
 import { AdminError } from './admin';
 import { getDesign } from '../../shared/catalog';
+import { publicColors } from './variants';
 
 export interface Override { design_slug: string; title: string | null; description: string | null; status: 'active' | 'draft'; tags: string[]; sort_order: number }
 
@@ -17,6 +18,7 @@ export async function publicCatalog(env: Env) {
   return {
     customDesigns,
     mockups,
+    supportColors: await publicColors(env),
     drafts: rows.filter((r) => r.status === 'draft').map((r) => r.design_slug),
     overrides: rows.filter((r) => r.status === 'active').map(({ design_slug, title, description, tags, sort_order }) => ({ design_slug, title, description, tags, sort_order })),
   };

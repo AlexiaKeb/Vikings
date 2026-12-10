@@ -3,13 +3,26 @@
 // réelles du fournisseur dès que les fichiers d'impression existeront (voir README, « Aperçus produit »).
 import type { SupportId } from '../../shared/catalog';
 import { toRunes } from '../../shared/runes';
+import { COLOR_HEX, isLightColor } from '../../shared/catalog';
 
 const GARMENT: Record<string, { fill: string; shade: string; ink: string }> = {
   'Noir': { fill: '#1f2123', shade: '#34383b', ink: '#efe4cf' },
   'Vert forêt': { fill: '#34472f', shade: '#4a6044', ink: '#f4efe6' },
   'Sable': { fill: '#d9c9aa', shade: '#bfae8d', ink: '#2a251c' },
 };
-const garment = (c: string) => GARMENT[c] ?? GARMENT['Noir'];
+const mix = (hex: string, to: number, amt: number) => {
+  const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * amt));
+  return `#${ch.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+/** Couleurs d'une pièce : les trois d'origine, sinon calculées depuis la couleur choisie dans Variantes Printful. */
+const garment = (c: string) => {
+  if (GARMENT[c]) return GARMENT[c];
+  const hex = COLOR_HEX[c];
+  if (!hex) return GARMENT['Noir'];
+  const light = isLightColor(c);
+  return { fill: hex, shade: mix(hex, light ? 0 : 255, 0.14), ink: light ? '#2a251c' : '#f4efe6' };
+};
 
 // Zone d'impression (x, y, largeur, hauteur) dans un cadre de 400 × 500.
 const AREA: Record<SupportId, [number, number, number, number]> = {
@@ -90,7 +103,7 @@ export function mockupSvg(support: SupportId, color: string, slug: string): stri
     <defs><radialGradient id="bg-${support}" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#f1ede4"/><stop offset="1" stop-color="#ddd6c7"/></radialGradient></defs>
     <rect width="400" height="500" fill="url(#bg-${support})"/><ellipse cx="200" cy="470" rx="130" ry="10" fill="#000" opacity=".12"/>
     ${body(support, color)}
-    <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug, isApparel && color !== 'Sable')}</svg></svg>`;
+    <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug, isApparel && !isLightColor(color))}</svg></svg>`;
 }
 
 /** Aperçu à afficher : la vraie photo Printful (vue n° `view`) si elle existe pour ce support et cette couleur, sinon l'illustration. */

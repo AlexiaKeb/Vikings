@@ -5,10 +5,10 @@ import { db, printFilePath, type Address } from './services';
 import type { PricedLine } from '../../shared/pricing';
 import { AdminError } from './admin';
 import { designFileUrls } from './studio';
-import { getDesign, getPack, SUPPORTS, type SupportId } from '../../shared/catalog';
+import { getDesign, getPack, SUPPORTS, PF_COLOR, isLightColor, type SupportId } from '../../shared/catalog';
 
 /** Numéros du catalogue Printful (écran Applications → Catalogue Printful). null = à renseigner. */
-const PF_PRODUCT: Record<SupportId, number | null> = {
+export const PF_PRODUCT: Record<SupportId, number | null> = {
   tshirt: 71, // Unisex Staple T-Shirt | Bella + Canvas 3001
   hoodie: 146, // Unisex Heavy Blend Hoodie | Gildan 18500
   sweat: 145, // Unisex Heavy Blend Crewneck Sweatshirt | Gildan 18000 (vérifié par le nom avant usage)
@@ -19,13 +19,20 @@ const PF_PRODUCT: Record<SupportId, number | null> = {
 };
 const NAME_CHECK: Partial<Record<SupportId, RegExp>> = { sweat: /sweatshirt/i };
 
-const COLOR_RE: Record<string, RegExp> = { 'Noir': /^black$/i, 'Vert forêt': /forest|military|dark green|olive|army/i, 'Sable': /sand|natural|tan|beige|oatmeal|cream/i };
+export const COLOR_RE: Record<string, RegExp> = { 'Noir': /^black$/i, 'Vert forêt': /forest|military|dark green|olive|army/i, 'Sable': /sand|natural|tan|beige|oatmeal|cream/i };
 
 /** Un seul envoi à Printful par support (toutes les couleurs ensemble) : leur limite de requêtes est stricte. */
 export const mockupCombos = (slug: string): { support: SupportId; colors: string[] }[] => {
   const d = getDesign(slug);
   if (!d) return [];
-  return d.supports.map((support) => ({ support, colors: SUPPORTS[support].kind === 'apparel' ? Object.keys(COLOR_RE) : ['Standard'] }));
+  return d.supports.map((support) => ({ support, colors: SUPPORTS[support].kind === 'apparel' ? SUPPORTS[support].colors : ['Standard'] }));
+};
+
+/** Cette variante Printful correspond-elle à la couleur du site ? Nom exact choisi dans Variantes Printful, sinon l'ancienne règle. */
+export const sameColor = (support: SupportId, color: string, pfColor: string | undefined) => {
+  const exact = PF_COLOR[`${support}|${color}`];
+  if (exact) return exact.toLowerCase() === (pfColor ?? '').toLowerCase();
+  return Boolean(COLOR_RE[color]?.test(pfColor ?? ''));
 };
 
 let storeId: string | undefined;
@@ -40,7 +47,7 @@ async function getStoreId(env: Env): Promise<string> {
   return (storeId = String(id));
 }
 
-async function pf<T = any>(env: Env, path: string, body?: unknown): Promise<T> {
+export async function pf<T = any>(env: Env, path: string, body?: unknown): Promise<T> {
   if (!env.PRINTFUL_API_TOKEN) throw new AdminError('Clé Printful absente');
   const res = await fetch(`https://api.printful.com${path}`, {
     method: body === undefined ? 'GET' : 'POST',
@@ -65,7 +72,7 @@ async function findVariants(env: Env, productId: number, support: SupportId, col
     if (SUPPORTS[support].kind === 'object') { if (rows[0]) return { Standard: rows[0].id }; break; }
     for (const c of colors) {
       if (found[c]) continue;
-      const hit = rows.find((v) => COLOR_RE[c].test(v.color ?? '') && /^(m|medium)$/i.test(v.size ?? ''));
+      const hit = rows.find((v) => sameColor(support, c, v.color) && /^(m|medium)$/i.test(v.size ?? ''));
       if (hit) found[c] = hit.id;
     }
     if (colors.every((c) => found[c]) || rows.length < 100) break;
@@ -104,9 +111,9 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
 
   // Un seul fichier par envoi : clair pour les pièces sombres, sinon foncé. Sable et objets = foncé.
   const results: { support: string; color: string; url: string }[] = [];
-  for (const group of [colors.filter((c) => variants[c] && c !== 'Sable' && SUPPORTS[support].kind === 'apparel'), colors.filter((c) => variants[c] && (c === 'Sable' || SUPPORTS[support].kind === 'object'))]) {
+  for (const group of [colors.filter((c) => variants[c] && SUPPORTS[support].kind === 'apparel' && !isLightColor(c)), colors.filter((c) => variants[c] && (SUPPORTS[support].kind === 'object' || isLightColor(c)))]) {
     if (!group.length) continue;
-    const dark = group.includes('Sable') || group.includes('Standard');
+    const dark = group.some((c) => c === 'Standard' || isLightColor(c));
     const layer: Record<string, unknown> = { type: 'file', url: dark ? files.dark : files.light };
     if (area.print_area_width && area.print_area_height) {
       const size = Math.round(Math.min(area.print_area_width, area.print_area_height) * 0.8);
@@ -138,7 +145,7 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
         const styleId = String(m.style_id ?? m.id ?? rows.length);
         const img = await fetch(m.mockup_url);
         if (!img.ok) throw new AdminError('Impossible de récupérer l’image chez Printful.', 502);
-        const path = `${slug}/${support}-${c.toLowerCase().replace(/[^a-z]+/g, '-')}-${styleId}.jpg`;
+        const path = `${slug}/${support}-${slugColor(c)}-${styleId}.jpg`;
         const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/mockups/${path}`, {
           method: 'POST',
           headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'image/jpeg', 'x-upsert': 'true' },
@@ -194,13 +201,13 @@ export async function selectMockup(env: Env, body: Record<string, unknown>) {
 const slugColor = (c: string) => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-');
 
 /** Variante Printful d'une pièce : couleur + taille pour un vêtement, première variante (ou 30×40) pour un objet. */
-async function resolveVariant(env: Env, productId: number, support: SupportId, color: string, size: string): Promise<number> {
+export async function resolveVariant(env: Env, productId: number, support: SupportId, color: string, size: string): Promise<number> {
   const apparel = SUPPORTS[support].kind === 'apparel';
   for (let offset = 0; offset < 1000; offset += 100) {
     const page = await pf<{ data?: { id: number; color?: string; size?: string }[] }>(env, `/v2/catalog-products/${productId}/catalog-variants?limit=100&offset=${offset}`);
     const rows = page.data ?? [];
     const hit = apparel
-      ? rows.find((v) => COLOR_RE[color]?.test(v.color ?? '') && (v.size ?? '').toLowerCase() === size.toLowerCase())
+      ? rows.find((v) => sameColor(support, color, v.color) && (v.size ?? '').toLowerCase() === size.toLowerCase())
       : rows.find((v) => /30\s*[×x]\s*40/.test(v.size ?? '')) ?? rows[0];
     if (hit) return hit.id;
     if (rows.length < 100) break;
@@ -208,7 +215,7 @@ async function resolveVariant(env: Env, productId: number, support: SupportId, c
   throw new Error(`Variante Printful introuvable : ${SUPPORTS[support].name} ${color} ${size}`);
 }
 
-async function placementFor(env: Env, productId: number) {
+export async function placementFor(env: Env, productId: number) {
   const styles = await pf<{ data?: { placement: string; technique?: string }[] }>(env, `/v2/catalog-products/${productId}/mockup-styles`);
   const list = styles.data ?? [];
   const area = list.find((s) => s.placement === 'front') ?? list.find((s) => s.placement === 'default') ?? list[0];
@@ -227,7 +234,7 @@ export async function createPrintfulOrder(env: Env, reference: string, orderId: 
       const productId = PF_PRODUCT[support];
       if (!productId) throw new Error(`Modèle Printful non choisi pour « ${SUPPORTS[support].name} »`);
       const files = await designFileUrls(env, l.design);
-      const dark = l.color === 'Sable' || SUPPORTS[support].kind === 'object';
+      const dark = isLightColor(l.color) || SUPPORTS[support].kind === 'object';
       const url = !l.creation && !l.personalization && files ? (dark ? files.dark : files.light) : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
       if (!placements.has(productId)) placements.set(productId, await placementFor(env, productId));
       const area = placements.get(productId)!;

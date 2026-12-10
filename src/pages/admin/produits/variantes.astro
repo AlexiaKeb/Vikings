@@ -1,0 +1,78 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Variantes Printful" active="/admin/produits/variantes" wide>
+  <div>
+    <h1>Variantes Printful</h1>
+    <p class="muted" style="margin:4px 0 0;max-width:760px">Récupère les vraies couleurs et tailles de chaque vêtement chez Printful, puis coche celles que tu veux vendre. Elles apparaissent sur le site (avec la vraie photo de la pièce) et partent telles quelles en production. Après un changement, clique sur « Publier sur le site » dans le Studio.</p>
+  </div>
+  <div id="out" class="muted"></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:16px"></div>
+
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
+    type C = { name: string; hex: string; pf: string; sizes: string[]; image: string | null; enabled: boolean };
+    type S = { id: string; name: string; productId: number | null; colors: C[] };
+    const out = document.getElementById('out')!;
+    const list = document.getElementById('list')!;
+    const say = (t: string) => { out.textContent = t; };
+
+    async function wait<T>(fn: () => Promise<T>): Promise<T> {
+      for (let i = 0; ; i++) {
+        try { return await fn(); } catch (e) {
+          const m = e instanceof Error ? /dans (\d+) secondes/.exec(e.message) : null;
+          if (!m || i >= 4) throw e;
+          for (let s = Number(m[1]) + 1; s > 0; s--) { say(`Printful demande une pause : nouvel essai dans ${s} s…`); await new Promise((r) => setTimeout(r, 1000)); }
+        }
+      }
+    }
+
+    function card(s: S) {
+      const chosen = new Set(s.colors.filter((c) => c.enabled).map((c) => c.name));
+      const count = el('span', { className: 'muted', style: 'font-size:13px' });
+      const upd = () => { count.textContent = s.colors.length ? `${chosen.size} couleur${chosen.size > 1 ? 's' : ''} vendue${chosen.size > 1 ? 's' : ''} sur ${s.colors.length}` : 'Pas encore récupéré'; };
+      upd();
+      const sync = el('button', { className: 'btn', type: 'button', textContent: s.colors.length ? 'Actualiser depuis Printful' : 'Récupérer chez Printful' });
+      const save = el('button', { className: 'btn', type: 'button', textContent: 'Enregistrer mes couleurs' });
+      if (!s.colors.length) save.style.display = 'none';
+      sync.addEventListener('click', async () => {
+        sync.disabled = true; say(`${s.name} : lecture chez Printful…`);
+        try { const r = await wait(() => adminApi<{ found: number }>('/variants/sync', { support: s.id })); say(`${s.name} : ${r.found} couleurs trouvées.`); await load(); }
+        catch (e) { showError(out, e); sync.disabled = false; }
+      });
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try { await adminApi('/variants/select', { support: s.id, enabled: [...chosen] }); say(`${s.name} : couleurs enregistrées. Clique sur « Publier sur le site » dans le Studio pour les voir en ligne.`); }
+        catch (e) { showError(out, e); }
+        save.disabled = false;
+      });
+      const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px' }, ...s.colors.map((c) => {
+        const cb = el('input', { type: 'checkbox', checked: c.enabled });
+        cb.addEventListener('change', () => { cb.checked ? chosen.add(c.name) : chosen.delete(c.name); upd(); });
+        const pic = c.image && /^https:\/\//.test(c.image)
+          ? el('img', { src: c.image, alt: c.name, loading: 'lazy', style: 'width:100%;aspect-ratio:1/1;object-fit:contain;background:#f6f6f6;border-radius:8px' })
+          : el('div', { style: `width:100%;aspect-ratio:1/1;border-radius:8px;background:${/^#[0-9a-f]{3,8}$/i.test(c.hex) ? c.hex : '#888'}` });
+        return el('label', { style: 'display:flex;flex-direction:column;gap:6px;border:1px solid #e3e3e3;border-radius:10px;padding:8px;background:#fff;cursor:pointer' },
+          pic,
+          el('span', { style: 'display:flex;gap:6px;align-items:center' }, cb,
+            el('span', { style: `width:14px;height:14px;border-radius:50%;border:1px solid #bbb;background:${/^#[0-9a-f]{3,8}$/i.test(c.hex) ? c.hex : '#888'}` }),
+            el('strong', { textContent: c.name, style: 'font-size:13px' })),
+          el('span', { className: 'muted', style: 'font-size:11px', textContent: c.name === c.pf ? c.sizes.join(' · ') : `${c.pf} · ${c.sizes.join(' · ')}` }));
+      }));
+      return el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' },
+        el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;align-items:center' },
+          el('h2', { textContent: s.name, style: 'margin:0;font-size:16px' }), count,
+          el('span', { style: 'margin-left:auto;display:flex;gap:8px;flex-wrap:wrap' }, sync, save)),
+        s.productId ? grid : el('p', { className: 'muted', textContent: 'Modèle Printful pas encore choisi pour ce vêtement.' }));
+    }
+
+    async function load() {
+      try {
+        await requireSession();
+        const data = await adminApi<S[]>('/variants');
+        list.replaceChildren(...data.map(card));
+      } catch (e) { showError(out, e); }
+    }
+    load();
+  </script>
+</Admin>

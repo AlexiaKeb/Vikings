@@ -100,6 +100,39 @@ export const DESIGNS: Design[] = [
     story: 'Le design des premiers membres du clan. Disponible 10 jours, puis retiré pour toujours.' },
 ];
 
+// ---------- Couleurs des vêtements ----------
+// Par défaut : 3 couleurs. Dès que tu choisis tes couleurs dans le back-office (Variantes Printful),
+// elles remplacent celles-ci, sur le site comme dans le Worker.
+export const COLOR_HEX: Record<string, string> = { 'Noir': '#1f2123', 'Vert forêt': '#34472f', 'Sable': '#d9c9aa', 'Standard': '#f4f1ea' };
+/** Nom Printful exact d'une couleur choisie : clé « support|couleur ». */
+export const PF_COLOR: Record<string, string> = {};
+/** Photo vierge Printful d'une couleur : clé « support|couleur ». */
+export const COLOR_IMAGE: Record<string, string> = {};
+
+export interface ColorRow { support: string; name: string; hex: string; pf_color: string; image?: string | null }
+
+/** Remplace les couleurs de chaque vêtement par celles que tu as activées. Sans ligne pour un support, ses couleurs par défaut restent. */
+export function registerSupportColors(rows: ColorRow[]) {
+  const bySupport = new Map<string, ColorRow[]>();
+  for (const r of rows) { if (r.support in SUPPORTS && SUPPORTS[r.support as SupportId].kind === 'apparel') (bySupport.get(r.support) ?? bySupport.set(r.support, []).get(r.support)!).push(r); }
+  for (const [support, list] of bySupport) {
+    SUPPORTS[support as SupportId].colors = list.map((r) => r.name);
+    for (const r of list) {
+      COLOR_HEX[r.name] = r.hex;
+      PF_COLOR[`${support}|${r.name}`] = r.pf_color;
+      if (r.image) COLOR_IMAGE[`${support}|${r.name}`] = r.image;
+    }
+  }
+}
+
+/** Vrai si la couleur est claire (le design foncé ressort alors mieux). */
+export function isLightColor(name: string): boolean {
+  const hex = (COLOR_HEX[name] ?? '#000000').replace('#', '');
+  const n = parseInt(hex.length === 3 ? hex.replace(/./g, '$&$&') : hex.padEnd(6, '0').slice(0, 6), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6;
+}
+
 /** Ajoute des designs créés dans le back-office (Studio) au catalogue, sans doublon. */
 export function registerDesigns(extra: Design[]) {
   for (const d of extra) { if (!DESIGNS.some((x) => x.slug === d.slug)) DESIGNS.push(d); }

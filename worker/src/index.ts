@@ -12,6 +12,8 @@ import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, cr
 import { getSettings, saveSettings } from './settings';
 import { saveCustomerProfile } from './customers';
 import { getIntegrations, searchPrintfulCatalog } from './integrations';
+import { syncCosts } from './costs';
+import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection } from './variants';
 import { ensureCustomDesigns, listStudioDesigns, saveStudioDesign, deleteStudioDesign, saveDesignFile } from './studio';
 import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
@@ -46,6 +48,7 @@ export default {
     }
     try {
       await ensureCustomDesigns(env);
+      await ensureSupportColors(env);
       if (url.pathname.startsWith('/api/admin/')) return await admin(request, env, url, origin);
       if (request.method === 'GET' && url.pathname === '/api/catalog') return json(await publicCatalog(env), 200, origin);
       if (request.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405, origin);
@@ -240,6 +243,10 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
   if (request.method === 'POST' && path === '/customers/profile') return json(await saveCustomerProfile(env, body), 200, origin);
   if (request.method === 'GET' && (m = path.match(/^\/mockups\/([a-z0-9-]+)$/))) return json(await listMockups(env, m[1]), 200, origin);
+  if (request.method === 'POST' && path === '/costs/sync') return json(await syncCosts(env), 200, origin);
+  if (request.method === 'GET' && path === '/variants') return json(await listVariants(env), 200, origin);
+  if (request.method === 'POST' && path === '/variants/sync') return json(await syncVariants(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/variants/select') return json(await saveVariantSelection(env, body), 200, origin);
   if (request.method === 'GET' && path === '/studio/designs') return json(await listStudioDesigns(env), 200, origin);
   if (request.method === 'POST' && path === '/studio/designs') return json(await saveStudioDesign(env, body), 200, origin);
   if (request.method === 'POST' && (m = path.match(/^\/studio\/designs\/([a-z0-9-]+)\/delete$/))) return json(await deleteStudioDesign(env, m[1]), 200, origin);

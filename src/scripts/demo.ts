@@ -156,6 +156,13 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     return done(DESIGNS.filter((d) => !d.generator).map((d) => ({ slug: d.slug, name: d.name, line: d.line, story: d.story, supports: d.supports, visible: true, custom: false, images: 0, files: null })));
   }
   if (path === '/printful/webhook') return done({ ok: true });
+  if (path === '/variants') return done(['hoodie', 'tshirt', 'sweat'].map((id) => ({ id, name: SUPPORTS[id as 'hoodie'].name, productId: 146, colors: [
+    { name: 'Noir', hex: '#1f2123', pf: 'Black', sizes: ['S', 'M', 'L', 'XL'], image: null, enabled: true },
+    { name: 'Vert forêt', hex: '#34472f', pf: 'Forest Green', sizes: ['S', 'M', 'L', 'XL'], image: null, enabled: true },
+    { name: 'Bleu marine', hex: '#1c2a4a', pf: 'Navy', sizes: ['S', 'M', 'L', 'XL'], image: null, enabled: false }] })));
+  if (path === '/variants/sync') return done({ support: body.support, found: 3, enabled: 2 });
+  if (path === '/variants/select') return done({ ok: true });
+  if (path === '/costs/sync') return done({ updated: 0, report: [{ support: 'Démo', ok: false, detail: 'Printful n’est pas joignable en démonstration' }] });
   if (path.startsWith('/mockups/')) return done({ hasFile: false, combos: [], items: [] });
   if (path.startsWith('/printful/catalog')) return done([{ id: 71, name: 'Unisex Staple T-Shirt (démo)' }, { id: 146, name: 'Unisex Heavy Blend Hoodie (démo)' }, { id: 19, name: 'White Glossy Mug (démo)' }]);
   if (path === '/integrations') return done([

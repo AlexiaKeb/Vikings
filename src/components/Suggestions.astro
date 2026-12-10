@@ -1,17 +1,22 @@
 ---
 // Bloc affiché sous chaque générateur : la création du client posée sur tous les supports, avec le Pack Création.
-import { SUPPORTS, PERSONALIZATION_CENTS, getDesign, type SupportId } from '../../shared/catalog';
+import { SUPPORTS, PERSONALIZATION_CENTS, COLOR_HEX, COLOR_IMAGE, getDesign, type SupportId } from '../../shared/catalog';
+import { storefrontDesigns } from '../lib/storefront';
 import { euros } from '../../shared/pricing';
 import { BRAND } from '../config';
 
+await storefrontDesigns(); // charge tes couleurs Printful choisies
 interface Props { design: string }
 const design = getDesign(Astro.props.design)!;
 const ORDER: SupportId[] = ['hoodie', 'tshirt', 'canvas', 'poster', 'mug', 'tote', 'sweat'];
 const BADGES: Partial<Record<SupportId, string>> = { hoodie: 'Le plus vendu', canvas: 'Idée cadeau' };
 const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
   const s = SUPPORTS[id];
-  return { ...s, price: s.priceCents + (s.kind === 'apparel' ? PERSONALIZATION_CENTS : 0) };
+  // Vêtements : vraies photos vierges Printful, une par couleur vendue. Le texte du client se pose dessus.
+  const colors = s.kind === 'apparel' ? s.colors.filter((c) => COLOR_IMAGE[`${id}|${c}`]).map((c) => ({ name: c, hex: COLOR_HEX[c] ?? '#1f2123', image: COLOR_IMAGE[`${id}|${c}`] })) : [];
+  return { ...s, price: s.priceCents + (s.kind === 'apparel' ? PERSONALIZATION_CENTS : 0), colors };
 });
+const PHOTO_TOP: Record<string, string> = { hoodie: '36%', tshirt: '30%', sweat: '33%' };
 ---
 <section class="suggestions" id="produits" data-design={design.slug} data-generator={design.generator} data-api={BRAND.apiUrl}
   style="background:var(--surface);border-top:1px solid var(--line)">
@@ -30,10 +35,11 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px">
       {supports.map((s) => (
-        <div class="sugg-card" data-support={s.id} data-kind={s.kind} data-fixed-size={s.sizes[0]} style="border:1px solid var(--line);background:var(--night);display:flex;flex-direction:column">
+        <div class="sugg-card" data-support={s.id} data-kind={s.kind} data-fixed-size={s.sizes[0]} data-colors={s.colors.length ? JSON.stringify(s.colors) : undefined} style="border:1px solid var(--line);background:var(--night);display:flex;flex-direction:column">
           <div style="position:relative;aspect-ratio:1/1">
             {BADGES[s.id] && <span class="tag">{BADGES[s.id]}</span>}
-            <svg viewBox="0 0 200 200" style="width:100%;height:100%;display:block" aria-hidden="true">
+            {s.colors.length > 0 && <img data-photo src={s.colors[0].image} alt={`${s.name} ${s.colors[0].name}`} loading="lazy" style="width:100%;height:100%;object-fit:contain;display:block" />}
+            <svg viewBox="0 0 200 200" style={`width:100%;height:100%;display:${s.colors.length > 0 ? 'none' : 'block'}`} aria-hidden="true">
               {s.id === 'tshirt' && <path d="M62 36 L84 28 Q100 40 116 28 L138 36 L168 58 L156 82 L140 74 L140 176 L60 176 L60 74 L44 82 L32 58 Z" fill="#1b1d1f" stroke="#3a3f42" />}
               {(s.id === 'hoodie' || s.id === 'sweat') && <path d="M60 34 L80 24 Q100 36 120 24 L140 34 L170 56 L158 84 L142 76 L142 178 L58 178 L58 76 L42 84 L30 56 Z" fill="#1b1d1f" stroke="#3a3f42" />}
               {s.id === 'hoodie' && <path d="M80 24 Q100 2 120 24 Q100 42 80 24 Z" fill="#15171a" stroke="#3a3f42" />}
@@ -42,7 +48,7 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
               {s.id === 'poster' && <><rect x="44" y="26" width="112" height="148" fill="#0a0b0c" /><rect x="52" y="34" width="96" height="132" fill="#ffffff" /><rect class="tint" x="60" y="42" width="80" height="116" fill="#1b1a17" /></>}
               {s.id === 'tote' && <><path d="M74 72 Q74 32 100 32 Q126 32 126 72" fill="none" stroke="#bfae88" stroke-width="6" /><rect x="48" y="66" width="104" height="112" fill="#e4d8c3" /></>}
             </svg>
-            <div class="overlay" style={`position:absolute;left:0;right:0;top:${s.kind === 'apparel' ? '30%' : s.id === 'tote' ? '50%' : '38%'};display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;color:${s.id === 'mug' ? '#1b1a17' : s.id === 'tote' ? '#2f3e2c' : s.kind === 'apparel' ? '#e4d8c3' : 'var(--sugg-ink,#c9a24b)'}`}>
+            <div class="overlay" style={`position:absolute;left:0;right:0;top:${s.colors.length ? PHOTO_TOP[s.id] : s.kind === 'apparel' ? '30%' : s.id === 'tote' ? '50%' : '38%'};display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;color:${s.colors.length ? '#e4d8c3' : s.id === 'mug' ? '#1b1a17' : s.id === 'tote' ? '#2f3e2c' : s.kind === 'apparel' ? '#e4d8c3' : 'var(--sugg-ink,#c9a24b)'}`}>
               <span class="runic" data-runes style={`font-size:${s.kind === 'apparel' ? 17 : 21}px;max-width:48%;overflow:hidden;white-space:nowrap`}></span>
               <span data-label style="font-family:'Big Shoulders Display',sans-serif;font-weight:800;text-transform:uppercase;font-size:10px;letter-spacing:0.12em"></span>
             </div>
@@ -50,6 +56,12 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
           <div style="padding:12px;display:flex;flex-direction:column;gap:8px;flex:1">
             <strong>{s.name}{s.kind === 'object' && s.sizes[0] !== 'Unique' ? ` ${s.sizes[0]}` : ''}</strong>
             <span class="muted" style="font-size:14px">{euros(s.price)}</span>
+            {s.colors.length > 0 && (
+              <div class="swatches" role="radiogroup" aria-label="Couleur" style="display:flex;flex-wrap:wrap;gap:6px">
+                {s.colors.map((c, i) => <button type="button" data-color={c.name} data-hex={c.hex} role="radio" aria-checked={String(i === 0)} title={c.name} aria-label={c.name}
+                  style={`width:22px;height:22px;border-radius:50%;border:2px solid ${i === 0 ? 'var(--ember)' : 'var(--line)'};background:${c.hex};padding:0;cursor:pointer`}></button>)}
+              </div>
+            )}
             {s.kind === 'apparel' && (
               <select class="field" data-size aria-label={`Taille du ${s.name.toLowerCase()}`} style="padding:8px">
                 {s.sizes.map((z) => <option value={z} selected={z === 'L'}>{z}</option>)}
@@ -128,6 +140,23 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
       }
     }
 
+    // Choix de couleur : change la photo Printful et la teinte du texte.
+    const light = (hex: string) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6; };
+    const pickedColor = (card: HTMLElement) => card.querySelector<HTMLElement>('.swatches [aria-checked=true]')?.dataset.color;
+    root.querySelectorAll<HTMLElement>('.sugg-card[data-colors]').forEach((card) => {
+      const list: { name: string; hex: string; image: string }[] = JSON.parse(card.dataset.colors!);
+      const photo = card.querySelector<HTMLImageElement>('[data-photo]')!;
+      const overlay = card.querySelector<HTMLElement>('.overlay')!;
+      const apply = (name: string) => {
+        const c = list.find((x) => x.name === name)!;
+        photo.src = c.image; photo.alt = c.name;
+        overlay.style.color = light(c.hex) ? '#1b1a17' : '#e4d8c3';
+        card.querySelectorAll<HTMLElement>('.swatches button').forEach((b) => { const on = b.dataset.color === name; b.setAttribute('aria-checked', String(on)); b.style.borderColor = on ? 'var(--ember)' : 'var(--line)'; });
+      };
+      card.querySelectorAll<HTMLElement>('.swatches button').forEach((b) => b.addEventListener('click', () => apply(b.dataset.color!)));
+      apply(list[0].name);
+    });
+
     root.querySelectorAll<HTMLElement>('.sugg-card').forEach((card) => {
       const btn = card.querySelector<HTMLButtonElement>('[data-add]')!;
       btn.addEventListener('click', async () => {
@@ -146,7 +175,7 @@ const supports = ORDER.filter((s) => design.supports.includes(s)).map((id) => {
         addToCart({
           design,
           support: card.dataset.support as SupportId,
-          color: apparel ? 'Noir' : 'Standard',
+          color: apparel ? (pickedColor(card) ?? 'Noir') : 'Standard',
           size: apparel ? card.querySelector<HTMLSelectElement>('[data-size]')!.value : card.dataset.fixedSize!,
           quantity: 1,
           personalization: c.label.slice(0, 30),

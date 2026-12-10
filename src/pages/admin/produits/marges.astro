@@ -23,10 +23,10 @@ const catalog = {
     </table>
   </div>
   <p class="muted" style="margin:0;font-size:13px">* Le port n’est à ta charge qu’au-dessus de 69 € (livraison offerte). En dessous, le client paie 4,90 €. Les coûts non saisis sont des estimations.</p>
-  <div style="display:flex;gap:10px;align-items:center"><button type="button" class="btn" id="save">Enregistrer les coûts</button><span id="msg" class="muted"></span></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pull">Récupérer les prix Printful</button><button type="button" class="btn" id="save">Enregistrer les coûts</button><span id="msg" class="muted"></span></div>
 
   <script>
-    import { supabase, requireSession, euros, el, showError } from '../../../scripts/admin';
+    import { supabase, requireSession, adminApi, euros, el, showError } from '../../../scripts/admin';
 
     type Sup = { id: string; name: string; kind: 'apparel' | 'object'; priceCents: number };
     const cat = JSON.parse(document.getElementById('catalog')!.dataset.catalog!) as { supports: Sup[]; packs: { slug: string; name: string; priceCents: number; items: string[] }[]; perso: number; packRate: number; freeShip: number };
@@ -85,6 +85,15 @@ const catalog = {
     }
 
     document.getElementById('pack')!.addEventListener('change', render);
+    document.getElementById('pull')!.addEventListener('click', async () => {
+      const msg = document.getElementById('msg')!;
+      msg.textContent = 'Lecture des prix chez Printful… (une minute au plus)';
+      try {
+        const r = await adminApi<{ updated: number; report: { support: string; ok: boolean; detail: string }[] }>('/costs/sync', {});
+        await load();
+        msg.textContent = `${r.updated} prix mis à jour. ` + r.report.map((x) => `${x.support} : ${x.ok ? x.detail : '✗ ' + x.detail}`).join(' · ');
+      } catch (e) { showError(msg, e); }
+    });
     document.getElementById('save')!.addEventListener('click', async () => {
       const msg = document.getElementById('msg')!;
       try {
@@ -99,7 +108,7 @@ const catalog = {
       }
     });
 
-    (async () => {
+    async function load() {
       try {
         await requireSession();
         const { data, error } = await supabase().from('product_costs').select('support_id,cost_cents,shipping_cents');
@@ -112,6 +121,7 @@ const catalog = {
         render();
         showError(document.getElementById('msg')!, e);
       }
-    })();
+    }
+    load();
   </script>
 </Admin>

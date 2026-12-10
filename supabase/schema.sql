@@ -166,3 +166,18 @@ create table if not exists design_mockup_images (
 alter table design_mockup_images enable row level security;
 drop policy if exists "admin lit les vues apercus" on design_mockup_images;
 create policy "admin lit les vues apercus" on design_mockup_images for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+
+-- Variantes Printful : couleurs réelles de chaque modèle, et celles que tu choisis de vendre.
+create table if not exists public.support_colors (
+  support text not null,
+  name text not null,
+  hex text not null default '#888888',
+  pf_color text not null,
+  sizes text[] not null default '{}',
+  image text,
+  enabled boolean not null default false,
+  sort int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (support, name)
+);
+alter table public.support_colors enable row level security;
