@@ -15,29 +15,40 @@ import { BRAND } from '../../config';
     <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
     <form id="login" style="background:#1b1e21;border:1px solid #2a2e32;border-radius:14px;padding:32px;width:min(380px,90vw);display:flex;flex-direction:column;gap:14px">
       <h1 style="margin:0;font-size:22px">Back-office {BRAND.name}</h1>
-      <p style="margin:0;color:#a8a092;font-size:14px">Entre ton email : tu reçois un lien de connexion, sans mot de passe.</p>
+      <p style="margin:0;color:#a8a092;font-size:14px">Connecte-toi avec ton email et ton mot de passe.</p>
       <label for="email" style="font-size:13px;font-weight:700">Email</label>
       <input id="email" type="email" required autocomplete="email" style="padding:12px;border-radius:10px;border:1px solid #3a3f42;background:#121416;color:#f2eee6;font-size:16px" />
-      <button style="background:#d4722e;color:#121416;border:0;border-radius:10px;padding:13px;font:700 15px Inter,sans-serif;cursor:pointer">Recevoir mon lien</button>
+      <label for="password" style="font-size:13px;font-weight:700">Mot de passe</label>
+      <input id="password" type="password" required autocomplete="current-password" style="padding:12px;border-radius:10px;border:1px solid #3a3f42;background:#121416;color:#f2eee6;font-size:16px" />
+      <button style="background:#d4722e;color:#121416;border:0;border-radius:10px;padding:13px;font:700 15px Inter,sans-serif;cursor:pointer">Se connecter</button>
+      <button type="button" id="link" style="background:none;border:0;color:#a8a092;font-size:13px;cursor:pointer;text-decoration:underline">Mot de passe oublié ? Recevoir un lien par email</button>
       <p id="msg" style="margin:0;font-size:14px" hidden></p>
     </form>
     <script>
       import { supabase } from '../../scripts/admin';
       const form = document.getElementById('login') as HTMLFormElement;
       const msg = document.getElementById('msg')!;
+      const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+      const fail = (err: unknown) => { msg.style.color = '#f0a58f'; msg.textContent = err instanceof Error ? err.message : 'Connexion impossible'; };
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        msg.hidden = false; msg.style.color = '#a8a092'; msg.textContent = 'Connexion…';
+        try {
+          const { error } = await supabase().auth.signInWithPassword({ email: val('email'), password: (document.getElementById('password') as HTMLInputElement).value });
+          if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email ou mot de passe incorrect' : error.message);
+          location.href = '/admin';
+        } catch (err) { fail(err); }
+      });
+      // Secours : lien de connexion par email (nécessite l'adresse du site dans Supabase > URL Configuration).
+      document.getElementById('link')!.addEventListener('click', async () => {
         msg.hidden = false;
         try {
-          const email = (document.getElementById('email') as HTMLInputElement).value.trim();
-          const { error } = await supabase().auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/admin`, shouldCreateUser: false } });
+          if (!val('email')) throw new Error('Entre d’abord ton email');
+          const { error } = await supabase().auth.signInWithOtp({ email: val('email'), options: { emailRedirectTo: `${location.origin}/admin`, shouldCreateUser: false } });
           if (error) throw error;
           msg.style.color = '#8fd1a8';
           msg.textContent = 'Lien envoyé. Ouvre ton email sur cet appareil.';
-        } catch (err) {
-          msg.style.color = '#f0a58f';
-          msg.textContent = err instanceof Error ? err.message : 'Connexion impossible';
-        }
+        } catch (err) { fail(err); }
       });
     </script>
   </body>
