@@ -240,6 +240,10 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
   if (request.method === 'POST' && path === '/customers/profile') return json(await saveCustomerProfile(env, body), 200, origin);
   if (request.method === 'GET' && (m = path.match(/^\/mockups\/([a-z0-9-]+)$/))) return json(await listMockups(env, m[1]), 200, origin);
+  if (request.method === 'GET' && path === '/studio/designs') return json(await listStudioDesigns(env), 200, origin);
+  if (request.method === 'POST' && path === '/studio/designs') return json(await saveStudioDesign(env, body), 200, origin);
+  if (request.method === 'POST' && (m = path.match(/^\/studio\/designs\/([a-z0-9-]+)\/delete$/))) return json(await deleteStudioDesign(env, m[1]), 200, origin);
+  if (request.method === 'POST' && path === '/studio/files') return json(await saveDesignFile(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/select') return json(await selectMockup(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId), 200, origin);
   if (request.method === 'POST' && path === '/printful/webhook') return json(await registerPrintfulWebhook(env, url.origin), 200, origin);
