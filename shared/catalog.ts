@@ -100,6 +100,11 @@ export const DESIGNS: Design[] = [
     story: 'Le design des premiers membres du clan. Disponible 10 jours, puis retiré pour toujours.' },
 ];
 
+/** Ajoute des designs créés dans le back-office (Studio) au catalogue, sans doublon. */
+export function registerDesigns(extra: Design[]) {
+  for (const d of extra) { if (!DESIGNS.some((x) => x.slug === d.slug)) DESIGNS.push(d); }
+}
+
 export const getDesign = (slug: string) => DESIGNS.find((d) => d.slug === slug);
 export const getPack = (slug: string) => PACKS.find((p) => p.slug === slug);
 export const designForGenerator = (g: GeneratorId) => DESIGNS.find((d) => d.generator === g)!;

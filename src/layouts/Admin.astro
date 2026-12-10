@@ -6,14 +6,14 @@ import '@fontsource/inter/700.css';
 import '@fontsource/noto-sans-runic/400.css';
 import { BRAND } from '../config';
 
-interface Props { title: string; active: string }
-const { title, active } = Astro.props;
+interface Props { title: string; active: string; wide?: boolean }
+const { title, active, wide = false } = Astro.props;
 // [lien, libellé, icône, sous-menus]. Un lien null = page pas encore construite (affichée grisée).
 type Item = [string, string, string, [string | null, string][]?];
 const ITEMS: Item[] = [
   ['/admin', 'Accueil', '⌂'],
   ['/admin/commandes', 'Commandes', '▤', [['/admin/commandes/brouillons', 'Brouillons'], ['/admin/commandes/abandonnes', 'Paniers abandonnés']]],
-  ['/admin/produits', 'Produits', '◆', [['/admin/produits/marges', 'Coûts et marges'], [null, 'Collections'], [null, 'Cartes cadeaux']]],
+  ['/admin/produits', 'Produits', '◆', [['/admin/studio', 'Studio de créations'], ['/admin/produits/marges', 'Coûts et marges'], [null, 'Collections'], [null, 'Cartes cadeaux']]],
   ['/admin/clients', 'Clients', '☺'],
   ['/admin/creations', 'Croissance', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],
   ['/admin/reductions', 'Réductions', '%'],
@@ -142,7 +142,7 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
           <button type="button" id="logout">Se déconnecter</button>
         </div>
       </nav>
-      <main class="admin"><slot /></main>
+      <main class="admin" style={wide ? 'max-width:none;margin:0' : undefined}><slot /></main>
     </div>
     <script>
       import { supabase, adminApi } from '../scripts/admin';

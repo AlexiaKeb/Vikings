@@ -13,7 +13,9 @@ export async function publicCatalog(env: Env) {
   const rows = await db<Override[]>(env, `product_overrides?select=${COLS}`);
   // Vues affichées, la principale d'abord.
   const mockups = await db<{ design_slug: string; support: string; color: string; url: string; is_primary: boolean }[]>(env, 'design_mockup_images?shown=eq.true&select=design_slug,support,color,url,is_primary&order=is_primary.desc,updated_at.asc').catch(() => []);
+  const customDesigns = await db<{ slug: string; name: string; line: string; story: string; supports: string[] }[]>(env, 'custom_designs?visible=eq.true&select=slug,name,line,story,supports&order=created_at.desc').catch(() => []);
   return {
+    customDesigns,
     mockups,
     drafts: rows.filter((r) => r.status === 'draft').map((r) => r.design_slug),
     overrides: rows.filter((r) => r.status === 'active').map(({ design_slug, title, description, tags, sort_order }) => ({ design_slug, title, description, tags, sort_order })),

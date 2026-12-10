@@ -1,0 +1,209 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { SUPPORTS, LINES } from '../../../shared/catalog';
+const formats = Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name }));
+---
+<Admin title="Studio de créations" active="/admin/studio" wide>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+    <div style="flex:1 1 320px"><h1>Studio de créations</h1><p class="muted" style="margin:4px 0 0">Ajoute tes designs, génère leurs aperçus réalistes sur Printful, choisis les vues à montrer, puis publie.</p></div>
+    <button class="btn" type="button" id="new">+ Nouveau design</button>
+    <button class="btn ghost" type="button" id="publish">Publier sur le site</button>
+  </div>
+  <p id="top-msg" class="alert" hidden></p>
+
+  <div style="display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start" id="layout">
+    <aside class="card" style="display:flex;flex-direction:column;gap:10px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto">
+      <input class="f" id="search" placeholder="Chercher un design…" />
+      <div id="list" style="display:flex;flex-direction:column;gap:4px"><span class="muted">Chargement…</span></div>
+    </aside>
+    <div id="work" style="display:flex;flex-direction:column;gap:16px;min-width:0"><div class="card muted">Choisis un design à gauche, ou crée-en un nouveau.</div></div>
+  </div>
+
+  <template id="formats-data" data-formats={JSON.stringify(formats)} data-lines={JSON.stringify(LINES.map((l) => ({ id: l.id, name: l.name })))}></template>
+
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../scripts/admin';
+
+    type Files = { dark_url: string | null; light_url: string | null } | null;
+    type D = { slug: string; name: string; line: string; story: string; supports: string[]; visible: boolean; custom: boolean; images: number; files: Files };
+    type Img = { id: string; support: string; color: string; label: string; url: string; shown: boolean; is_primary: boolean };
+    type Mk = { hasFile: boolean; combos: { support: string; colors: string[] }[]; items: Img[] };
+    const data = document.getElementById('formats-data')!;
+    const FORMATS: { id: string; name: string }[] = JSON.parse(data.dataset.formats!);
+    const LINES: { id: string; name: string }[] = JSON.parse(data.dataset.lines!);
+    const fname = (id: string) => FORMATS.find((f) => f.id === id)?.name ?? id;
+    const work = document.getElementById('work')!;
+    const topMsg = document.getElementById('top-msg')!;
+    let designs: D[] = [];
+    let current: string | null = null;
+    const say = (text: string, tone: 'green' | 'red' = 'green') => { topMsg.hidden = false; topMsg.className = `alert ${tone}`; topMsg.textContent = text; };
+    const checker = 'background:repeating-conic-gradient(#e9e9e9 0% 25%,#fff 0% 50%) 50% / 16px 16px';
+
+    // ---------- Liste ----------
+    function drawList() {
+      const q = (document.getElementById('search') as HTMLInputElement).value.trim().toLowerCase();
+      document.getElementById('list')!.replaceChildren(...designs.filter((d) => d.name.toLowerCase().includes(q)).map((d) => {
+        const b = el('button', { type: 'button', style: `display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid ${d.slug === current ? '#005bd3' : 'transparent'};background:${d.slug === current ? '#eef4ff' : 'transparent'};border-radius:8px;cursor:pointer;font:inherit` },
+          el('strong', { style: 'font-size:13px', textContent: d.name }),
+          el('span', { className: 'muted', style: 'font-size:12px', textContent: `${d.files ? 'Fichier ✓' : 'Fichier manquant'} · ${d.images} aperçu${d.images > 1 ? 's' : ''}${d.visible ? '' : ' · masqué'}` }));
+        b.addEventListener('click', () => { current = d.slug; drawList(); drawWork(); });
+        return b;
+      }));
+    }
+    document.getElementById('search')!.addEventListener('input', drawList);
+
+    async function reload(select?: string) {
+      designs = await adminApi<D[]>('/studio/designs');
+      if (select) current = select;
+      if (!current && designs[0]) current = designs[0].slug;
+      drawList(); await drawWork();
+    }
+
+    // ---------- Fichiers ----------
+    const toBase64 = async (blob: Blob) => { const buf = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(s); };
+    const loadImage = (file: Blob) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Image illisible')); i.src = URL.createObjectURL(file); });
+    async function recolor(img: HTMLImageElement, rgb: [number, number, number]) {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height); const d = px.data;
+      for (let i = 0; i < d.length; i += 4) { d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; }
+      g.putImageData(px, 0, 0);
+      return new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/png'));
+    }
+
+    // ---------- Espace de travail ----------
+    async function drawWork() {
+      const d = designs.find((x) => x.slug === current);
+      if (!d) return;
+      let mk: Mk = { hasFile: false, combos: [], items: [] };
+      try { mk = await adminApi<Mk>(`/mockups/${d.slug}`); } catch { /* aperçus indisponibles */ }
+
+      // — Carte design
+      const info = el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' });
+      info.append(el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('h2', { style: 'margin:0', textContent: d.name }),
+        el('span', { className: 'pill grey', textContent: LINES.find((l) => l.id === d.line)?.name ?? d.line }),
+        el('a', { href: `/produits/${d.slug}`, target: '_blank', rel: 'noopener', style: 'margin-left:auto;font-size:13px', textContent: 'Voir sur la boutique ↗' })));
+      info.append(el('p', { className: 'muted', style: 'margin:0', textContent: d.story }), el('div', { className: 'muted', style: 'font-size:13px', textContent: `Formats : ${d.supports.map(fname).join(', ')}` }));
+      if (d.custom) {
+        const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' });
+        const edit = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' }); edit.addEventListener('click', () => form(d));
+        const hide = el('button', { type: 'button', className: 'btn ghost', textContent: d.visible ? 'Masquer du site' : 'Afficher sur le site' });
+        hide.addEventListener('click', async () => { await adminApi('/studio/designs', { ...d, visible: !d.visible }); await reload(); say('Enregistré. Clique sur « Publier sur le site » pour appliquer.'); });
+        const del = el('button', { type: 'button', className: 'btn ghost', style: 'color:#b42318', textContent: 'Supprimer' });
+        del.addEventListener('click', async () => { if (!confirm(`Supprimer « ${d.name} » ?`)) return; await adminApi(`/studio/designs/${d.slug}/delete`, {}); current = null; await reload(); say('Design supprimé.'); });
+        row.append(edit, hide, del); info.append(row);
+      } else info.append(el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Design du catalogue d’origine : son texte se modifie dans Produits.' }));
+
+      // — Carte fichier
+      const fileCard = el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' }, el('h2', { style: 'margin:0', textContent: 'Fichier de design' }));
+      const sub = el('span', { className: 'muted', style: 'font-size:13px', textContent: 'PNG à fond transparent, 3000 px de large au moins. Le site crée tout seul la version claire (pour les vêtements sombres) si ton design n’a qu’une couleur.' });
+      const prev = el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' });
+      const box = (label: string, url: string | null | undefined, bg: string) => el('div', { style: 'display:flex;flex-direction:column;gap:4px;align-items:center;font-size:12px' },
+        el('div', { style: `width:120px;height:120px;border:1px solid #ddd;border-radius:8px;display:grid;place-items:center;background:${bg}` }, url ? el('img', { src: url.startsWith('/') ? url : url, alt: label, style: 'max-width:100%;max-height:100%' }) : el('span', { className: 'muted', textContent: '—' })), label);
+      prev.append(box('Version foncée', d.files?.dark_url, '#fff'), box('Version claire', d.files?.light_url, '#222'));
+      const pick = el('input', { type: 'file', accept: 'image/png' }) as HTMLInputElement;
+      const auto = el('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
+      const fmsg = el('span', { className: 'muted', style: 'font-size:13px' });
+      pick.addEventListener('change', async () => {
+        const f = pick.files?.[0]; if (!f) return;
+        if (f.size > 12e6) { fmsg.textContent = 'Fichier trop lourd (12 Mo maximum).'; return; }
+        fmsg.textContent = 'Envoi…';
+        try {
+          const img = await loadImage(f);
+          const warn = img.naturalWidth < 2000 ? ` ⚠ ${img.naturalWidth} px : trop petit, l’impression sera floue.` : ` ${img.naturalWidth} px ✓`;
+          await adminApi('/studio/files', { slug: d.slug, variant: 'noir', data: await toBase64(f) });
+          if (auto.checked) await adminApi('/studio/files', { slug: d.slug, variant: 'clair', data: await toBase64(await recolor(img, [239, 228, 207])) });
+          fmsg.textContent = `Fichier enregistré.${warn}`;
+          await reload();
+        } catch (e) { fmsg.textContent = e instanceof Error ? e.message : 'Échec de l’envoi'; }
+      });
+      fileCard.append(sub, prev, el('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, pick, el('label', { style: 'display:flex;gap:6px;align-items:center;font-size:13px' }, auto, 'Créer la version claire automatiquement')), fmsg);
+
+      // — Carte aperçus
+      const gal = el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:14px' });
+      gal.append(el('h2', { style: 'margin:0', textContent: 'Aperçus Printful' }));
+      if (!mk.hasFile) gal.append(el('span', { className: 'muted', textContent: 'Ajoute d’abord le fichier de design ci-dessus.' }));
+      else {
+        const log = el('div', { style: 'display:flex;flex-direction:column;gap:3px;font-size:13px' });
+        const wait = (sec: number, line: HTMLElement, label: string) => new Promise<void>((resolve) => { let left = sec; line.textContent = `${label} : pause Printful (${left} s)…`; const t = setInterval(() => { left -= 1; line.textContent = `${label} : pause Printful (${left} s)…`; if (left <= 0) { clearInterval(t); resolve(); } }, 1000); });
+        const generate = async (supports: string[], btns: HTMLButtonElement[]) => {
+          btns.forEach((b) => (b.disabled = true)); log.replaceChildren();
+          for (const support of supports) {
+            const line = el('div', { className: 'muted', textContent: `${fname(support)} : en cours…` }); log.append(line);
+            for (let attempt = 0; attempt < 4; attempt++) {
+              try {
+                const r = await adminApi<{ results: unknown[]; missing: string[] }>('/mockups/generate', { slug: d.slug, support });
+                line.style.color = ''; line.textContent = `${fname(support)} : ${r.results.length} aperçu(s) ✓${r.missing.length ? ` (couleur manquante : ${r.missing.join(', ')})` : ''}`; break;
+              } catch (e) {
+                const m = e instanceof Error ? e.message : 'échec'; const sec = /dans (\d+) secondes/.exec(m)?.[1];
+                if (sec && attempt < 3) { await wait(Number(sec), line, fname(support)); continue; }
+                line.style.color = '#b42318'; line.textContent = `${fname(support)} : ${m}`; break;
+              }
+            }
+          }
+          await reload();
+        };
+        const bar = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' });
+        const all = el('button', { type: 'button', className: 'btn', textContent: 'Générer tous les aperçus' }) as HTMLButtonElement;
+        all.addEventListener('click', () => generate(mk.combos.map((c) => c.support), [all]));
+        bar.append(all, el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Printful limite le rythme : des pauses sont normales.' }));
+        gal.append(bar, log);
+        const groups = new Map<string, Img[]>();
+        for (const i of mk.items) groups.set(i.support, [...(groups.get(i.support) ?? []), i]);
+        for (const c of mk.combos) {
+          const imgs = groups.get(c.support) ?? [];
+          const sec = el('div', { style: 'display:flex;flex-direction:column;gap:8px;border-top:1px solid #ebebeb;padding-top:12px' });
+          const one = el('button', { type: 'button', className: 'btn ghost', style: 'padding:4px 10px', textContent: imgs.length ? 'Régénérer' : 'Générer' }) as HTMLButtonElement;
+          one.addEventListener('click', () => generate([c.support], [one, all]));
+          sec.append(el('div', { style: 'display:flex;gap:10px;align-items:center' }, el('strong', { textContent: fname(c.support) }), el('span', { className: 'muted', style: 'font-size:12px', textContent: `${imgs.length} vue${imgs.length > 1 ? 's' : ''}` }), one));
+          const byColor = new Map<string, Img[]>();
+          for (const i of imgs) byColor.set(i.color, [...(byColor.get(i.color) ?? []), i]);
+          for (const [color, list] of byColor) {
+            sec.append(el('span', { className: 'muted', style: 'font-size:12px;font-weight:600', textContent: color }),
+              el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px' }, ...list.map((i) => {
+                const show = el('input', { type: 'checkbox', checked: i.shown }) as HTMLInputElement;
+                const star = el('input', { type: 'radio', name: `p-${c.support}-${color}`, checked: i.is_primary }) as HTMLInputElement;
+                show.addEventListener('change', async () => { try { await adminApi('/mockups/select', { id: i.id, shown: show.checked }); } catch (e) { show.checked = !show.checked; say(e instanceof Error ? e.message : 'Échec', 'red'); } });
+                star.addEventListener('change', async () => { try { await adminApi('/mockups/select', { id: i.id, primary: true }); show.checked = true; } catch (e) { say(e instanceof Error ? e.message : 'Échec', 'red'); } });
+                return el('div', { style: 'display:flex;flex-direction:column;gap:5px;font-size:13px' },
+                  el('img', { src: i.url, alt: i.label, loading: 'lazy', style: 'width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #ddd;border-radius:10px;background:#fff' }),
+                  el('span', { className: 'muted', textContent: i.label || 'Vue' }),
+                  el('div', { style: 'display:flex;gap:14px' }, el('label', { style: 'display:flex;gap:5px;align-items:center' }, show, 'Afficher'), el('label', { style: 'display:flex;gap:5px;align-items:center' }, star, 'Principale')));
+              })));
+          }
+          gal.append(sec);
+        }
+      }
+      work.replaceChildren(info, fileCard, gal);
+    }
+
+    // ---------- Nouveau / modifier ----------
+    function form(existing?: D) {
+      const name = el('input', { className: 'f', value: existing?.name ?? '', maxLength: 60, placeholder: 'ex. Le Corbeau d’Odin' }) as HTMLInputElement;
+      const line = el('select', { className: 'f' }, ...LINES.map((l) => new Option(l.name, l.id, false, l.id === (existing?.line ?? 'heritage')))) as HTMLSelectElement;
+      const story = el('textarea', { className: 'f', rows: 4, maxLength: 800, value: existing?.story ?? '', placeholder: 'Histoire courte, tutoiement, sans affirmation que tu ne peux pas prouver.' }) as HTMLTextAreaElement;
+      const boxes = FORMATS.map((f) => ({ f, cb: el('input', { type: 'checkbox', checked: existing ? existing.supports.includes(f.id) : ['hoodie', 'tshirt', 'mug', 'poster'].includes(f.id) }) as HTMLInputElement }));
+      const msg = el('span', { className: 'muted' });
+      const save = el('button', { type: 'button', className: 'btn', textContent: 'Enregistrer' }) as HTMLButtonElement;
+      save.addEventListener('click', async () => {
+        save.disabled = true; msg.textContent = 'Enregistrement…';
+        try {
+          const r = await adminApi<{ slug: string }>('/studio/designs', { slug: existing?.slug, name: name.value, line: line.value, story: story.value, supports: boxes.filter((b) => b.cb.checked).map((b) => b.f.id), visible: existing?.visible ?? true });
+          await reload(r.slug); say('Design enregistré. Ajoute son fichier, génère les aperçus, puis publie.');
+        } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Échec'; save.disabled = false; }
+      });
+      work.replaceChildren(el('section', { className: 'card', style: 'display:flex;flex-direction:column;gap:12px' },
+        el('h2', { style: 'margin:0', textContent: existing ? 'Modifier le design' : 'Nouveau design' }),
+        el('label', { className: 'f' }, 'Nom', name), el('label', { className: 'f' }, 'Ligne', line), el('label', { className: 'f' }, 'Histoire', story),
+        el('div', {}, el('strong', { style: 'font-size:13px', textContent: 'Formats proposés' }), el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px' }, ...boxes.map((b) => el('label', { style: 'display:flex;gap:6px;align-items:center;font-size:13px' }, b.cb, b.f.name)))),
+        el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Les prix sont ceux du catalogue (T-shirt 39,90 €, sweat à capuche 69,90 €…) : ils ne changent pas ici.' }),
+        el('div', { style: 'display:flex;gap:10px;align-items:center' }, save, msg)));
+    }
+    document.getElementById('new')!.addEventListener('click', () => form());
+    document.getElementById('publish')!.addEventListener('click', async () => {
+      try { await adminApi('/publish', {}); say('Publication lancée : le site se met à jour dans une ou deux minutes.'); } catch (e) { say(e instanceof Error ? e.message : 'Échec de la publication', 'red'); }
+    });
+
+    (async () => { try { await requireSession(); await reload(); } catch (e) { showError(document.getElementById('list')!, e); } })();
+  </script>
+</Admin>

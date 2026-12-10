@@ -1,10 +1,11 @@
 // Designs affichés sur le site : catalogue du code + fiches modifiées dans le back-office (textes, statut, ordre).
 // Lu au build depuis le Worker. Si le Worker ne répond pas, le site se construit avec le catalogue du code.
-import { DESIGNS, type Design } from '../../shared/catalog';
+import { DESIGNS, SUPPORTS, registerDesigns, type Design, type SupportId } from '../../shared/catalog';
 import { BRAND } from '../config';
 
 export type StoreDesign = Design & { tags: string[] };
 interface CatalogResponse {
+  customDesigns?: { slug: string; name: string; line: Design['line']; story: string; supports: string[] }[];
   mockups?: { design_slug: string; support: string; color: string; url: string }[];
   drafts: string[];
   overrides: { design_slug: string; title: string | null; description: string | null; tags: string[]; sort_order: number }[];
@@ -22,6 +23,7 @@ async function build(): Promise<StoreDesign[]> {
   } catch {
     console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
   }
+  registerDesigns((data.customDesigns ?? []).map((d) => ({ slug: d.slug, name: d.name, line: d.line, story: d.story, supports: d.supports.filter((x): x is SupportId => x in SUPPORTS) })));
   photoCache = {};
   for (const m of data.mockups ?? []) ((photoCache[m.design_slug] ??= {})[`${m.support}|${m.color}`] ??= []).push(m.url);
   const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));

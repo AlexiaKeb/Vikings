@@ -12,6 +12,7 @@ import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, cr
 import { getSettings, saveSettings } from './settings';
 import { saveCustomerProfile } from './customers';
 import { getIntegrations, searchPrintfulCatalog } from './integrations';
+import { ensureCustomDesigns, listStudioDesigns, saveStudioDesign, deleteStudioDesign, saveDesignFile } from './studio';
 import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
@@ -44,6 +45,7 @@ export default {
       });
     }
     try {
+      await ensureCustomDesigns(env);
       if (url.pathname.startsWith('/api/admin/')) return await admin(request, env, url, origin);
       if (request.method === 'GET' && url.pathname === '/api/catalog') return json(await publicCatalog(env), 200, origin);
       if (request.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405, origin);

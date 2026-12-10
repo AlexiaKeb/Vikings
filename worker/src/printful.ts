@@ -4,12 +4,8 @@ import type { Env } from './env';
 import { db, printFilePath, type Address } from './services';
 import type { PricedLine } from '../../shared/pricing';
 import { AdminError } from './admin';
+import { designFileUrls } from './studio';
 import { getDesign, getPack, SUPPORTS, type SupportId } from '../../shared/catalog';
-
-/** Fichiers d'impression disponibles (servis par le site). Clair = pour les pièces sombres. */
-const DESIGN_FILES: Record<string, { light: string; dark: string }> = {
-  valknut: { light: '/designs/valknut-clair.png', dark: '/designs/valknut-noir.png' },
-};
 
 /** Numéros du catalogue Printful (écran Applications → Catalogue Printful). null = à renseigner. */
 const PF_PRODUCT: Record<SupportId, number | null> = {
@@ -25,7 +21,6 @@ const NAME_CHECK: Partial<Record<SupportId, RegExp>> = { sweat: /sweatshirt/i };
 
 const COLOR_RE: Record<string, RegExp> = { 'Noir': /^black$/i, 'Vert forêt': /forest|military|dark green|olive|army/i, 'Sable': /sand|natural|tan|beige|oatmeal|cream/i };
 
-export const designHasFile = (slug: string) => slug in DESIGN_FILES;
 /** Un seul envoi à Printful par support (toutes les couleurs ensemble) : leur limite de requêtes est stricte. */
 export const mockupCombos = (slug: string): { support: SupportId; colors: string[] }[] => {
   const d = getDesign(slug);
@@ -80,8 +75,8 @@ async function findVariants(env: Env, productId: number, support: SupportId, col
 
 export async function generateMockup(env: Env, slug: string, support: SupportId) {
   if (!getDesign(slug)) throw new AdminError('Produit inconnu', 404);
-  const files = DESIGN_FILES[slug];
-  if (!files) throw new AdminError('Pas encore de fichier de design pour cette pièce.');
+  const files = await designFileUrls(env, slug);
+  if (!files) throw new AdminError('Pas encore de fichier de design pour cette pièce : ajoute-le dans le Studio.');
   if (!getDesign(slug)!.supports.includes(support)) throw new AdminError('Ce format n’existe pas pour cette pièce.');
   const productId = PF_PRODUCT[support];
   if (!productId) throw new AdminError(`Modèle Printful non choisi pour « ${SUPPORTS[support].name} ». Cherche-le dans Applications → Catalogue Printful.`);
@@ -112,7 +107,7 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
   for (const group of [colors.filter((c) => variants[c] && c !== 'Sable' && SUPPORTS[support].kind === 'apparel'), colors.filter((c) => variants[c] && (c === 'Sable' || SUPPORTS[support].kind === 'object'))]) {
     if (!group.length) continue;
     const dark = group.includes('Sable') || group.includes('Standard');
-    const layer: Record<string, unknown> = { type: 'file', url: `${env.SITE_URL}${dark ? files.dark : files.light}` };
+    const layer: Record<string, unknown> = { type: 'file', url: dark ? files.dark : files.light };
     if (area.print_area_width && area.print_area_height) {
       const size = Math.round(Math.min(area.print_area_width, area.print_area_height) * 0.8);
       layer.position = { width: size, height: size, top: Math.round((area.print_area_height - size) / 2), left: Math.round((area.print_area_width - size) / 2) };
@@ -174,7 +169,8 @@ export async function generateMockup(env: Env, slug: string, support: SupportId)
 export async function listMockups(env: Env, slug: string) {
   const items = await db<{ id: string; support: string; color: string; style_id: string; label: string; url: string; shown: boolean; is_primary: boolean }[]>(
     env, `design_mockup_images?design_slug=eq.${encodeURIComponent(slug)}&select=id,support,color,style_id,label,url,shown,is_primary&order=support,color,is_primary.desc,updated_at.asc`);
-  return { hasFile: designHasFile(slug), combos: designHasFile(slug) ? mockupCombos(slug) : [], items };
+  const hasFile = Boolean(await designFileUrls(env, slug));
+  return { hasFile, combos: hasFile ? mockupCombos(slug) : [], items };
 }
 
 /** Choisir ce qui s'affiche : montrer/cacher une vue, ou la définir comme vue principale de sa pièce et couleur. */
@@ -230,9 +226,9 @@ export async function createPrintfulOrder(env: Env, reference: string, orderId: 
     for (const [k, support] of supports.entries()) {
       const productId = PF_PRODUCT[support];
       if (!productId) throw new Error(`Modèle Printful non choisi pour « ${SUPPORTS[support].name} »`);
-      const files = DESIGN_FILES[l.design];
+      const files = await designFileUrls(env, l.design);
       const dark = l.color === 'Sable' || SUPPORTS[support].kind === 'object';
-      const url = !l.creation && !l.personalization && files ? `${env.SITE_URL}${dark ? files.dark : files.light}` : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
+      const url = !l.creation && !l.personalization && files ? (dark ? files.dark : files.light) : `${env.PRINT_FILES_BASE_URL}/${printFilePath(orderId, i, l, slugColor(l.color))}`;
       if (!placements.has(productId)) placements.set(productId, await placementFor(env, productId));
       const area = placements.get(productId)!;
       items.push({
