@@ -4,6 +4,7 @@ const radio = (name: string, v: string) => { const r = document.querySelector<HT
 for (const [k, v] of q) {
   const value = v.slice(0, 80);
   if (k === 'frame') { radio('art-frame', value); continue; }
+  if (k === 'emblem') { radio('art-emblem', value); continue; }
   if (k === 'tone') { radio('art-tone', value); continue; }
   if (k === 'members') {
     const boxes = document.querySelectorAll<HTMLInputElement>('.eq-m');

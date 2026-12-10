@@ -1,9 +1,12 @@
 ---
-import { FRAMES, TONES } from '../scripts/artstyle';
+import { FRAMES, TONES, EMBLEMS } from '../scripts/artstyle';
 ---
 <div class="art-style" style="display:flex;flex-direction:column;gap:12px">
   <div><strong>Le style</strong>
     <div class="choices">{FRAMES.map(([id, l], i) => <label><input type="radio" name="art-frame" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>
+  </div>
+  <div><strong>L’emblème</strong>
+    <div class="choices">{EMBLEMS.map(([id, l], i) => <label><input type="radio" name="art-emblem" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>
   </div>
   <div><strong>L’encre</strong>
     <div class="choices">{TONES.map(([id, l], i) => <label><input type="radio" name="art-tone" value={id} checked={i === 0} /><span>{l}</span></label>)}</div>

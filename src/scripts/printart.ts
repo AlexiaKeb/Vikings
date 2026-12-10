@@ -2,7 +2,7 @@
 // Trois versions : « light » (encre claire, pour pièces foncées), « dark » (encre foncée, pour pièces claires),
 // « poster » (fond de couleur, pour affiche et toile). Tous à fond transparent sauf « poster ».
 import type { Creation } from './creation';
-import { applyArtStyle, drawFrame, TONE_INK, type Tone } from './artstyle';
+import { applyArtStyle, drawFrame, emblemImage, TONE_INK, type Tone } from './artstyle';
 
 export type ArtVariant = 'light' | 'dark' | 'poster';
 const INK = { light: '#efe4cf', dark: '#1b1a17' } as const;
@@ -50,6 +50,12 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     ctx.globalAlpha = alpha; ctx.fillStyle = ink; fit(ctx, text, family, max, W * widthRatio, weight); ctx.fillText(text, cx, y); ctx.globalAlpha = 1;
   };
 
+  const emb = p.emblem && c.generator !== 'bouclier' ? await emblemImage(String(p.emblem), ink) : null;
+  if (emb) {
+    const es = Math.min(W * 0.72, H * 0.45);
+    ctx.drawImage(emb, cx - es / 2, H * 0.07, es, es);
+    const k = 0.58; ctx.save(); ctx.translate(W * (1 - k) / 2, H * 0.47); ctx.scale(k, k);
+  }
   if (c.generator === 'bouclier') {
     const img = await shieldImage();
     const s = Math.min(W * 0.84, H * 0.62);
@@ -117,6 +123,7 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.54, 320, 6);
     line(String(p.name ?? c.label).toUpperCase(), H * 0.62, "'Cinzel', serif", 230, 0.8, '600');
   }
+  if (emb) ctx.restore();
   drawFrame(ctx, W, H, ink, String(p.frame ?? ''));
   return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Image impossible'))), 'image/png'));
 }

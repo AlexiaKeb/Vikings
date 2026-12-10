@@ -4,6 +4,7 @@ import type { Creation } from './creation';
 
 export const FRAMES = [['simple', 'Simple'], ['cadre', 'Cadre'], ['plaque', 'Plaque'], ['frise', 'Frise']] as const;
 export const TONES = [['ivoire', 'Ivoire'], ['or', 'Or'], ['rouge', 'Rouge']] as const;
+export const EMBLEMS = [['aucun', 'Aucun'], ['loup', 'Loup']] as const;
 export type Frame = (typeof FRAMES)[number][0];
 export type Tone = (typeof TONES)[number][0];
 
@@ -22,6 +23,8 @@ export function applyArtStyle(c: Creation): Creation {
   const p = c.params as Record<string, unknown>;
   if (frame && frame !== 'simple') p.frame = frame; else delete p.frame;
   if (tone && tone !== 'ivoire') p.tone = tone; else delete p.tone;
+  const emblem = val('art-emblem');
+  if (emblem && emblem !== 'aucun') p.emblem = emblem; else delete p.emblem;
   return c;
 }
 
@@ -53,4 +56,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, i
     band(m + 40); band(H - m - 40);
   }
   ctx.restore();
+}
+
+const emblemCache = new Map<string, Promise<HTMLImageElement | null>>();
+/** Emblème illustré (trait sombre, fond transparent), teinté à la couleur de l'encre. */
+export async function emblemImage(name: string, ink: string): Promise<HTMLCanvasElement | null> {
+  if (!/^[a-z-]{2,20}$/.test(name)) return null;
+  if (!emblemCache.has(name)) emblemCache.set(name, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `/designs/emblemes/${name}.png`; }));
+  const img = await emblemCache.get(name)!;
+  if (!img) return null;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d')!; x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height);
+  return c;
 }
