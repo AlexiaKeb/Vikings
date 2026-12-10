@@ -51,6 +51,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
 
 export const STATUS: Record<string, [string, string]> = {
   pending: ['Paiement en cours', 'grey'],
+  abandoned: ['Panier abandonné', 'amber'],
   paid: ['Payée', 'blue'],
   paid_manual: ['À préparer', 'amber'],
   in_production: ['En production', 'blue'],

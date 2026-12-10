@@ -24,6 +24,10 @@ import Admin from '../../../layouts/Admin.astro';
     <section class="card" style="display:flex;flex-direction:column;gap:12px">
       <h2 style="margin:0">Emails envoyés aux clients</h2>
       <label class="f">Nom de l’expéditeur<input class="f" name="senderName" maxlength="60" placeholder="Le Clan" /></label>
+      <label class="f">Relance automatique des paniers abandonnés
+        <select class="f" name="autoRecovery"><option value="off">Désactivée (je relance à la main)</option><option value="on">Activée : un email par panier, chaque heure</option></select>
+      </label>
+      <span class="muted" style="font-size:12px">Seuls les clients qui ont accepté de recevoir des emails sont relancés.</span>
     </section>
     <div style="display:flex;gap:10px;align-items:center"><button class="btn" id="save" type="submit">Enregistrer</button><span id="msg" class="muted"></span></div>
   </form>
@@ -36,7 +40,7 @@ import Admin from '../../../layouts/Admin.astro';
       try {
         await requireSession();
         const data = await adminApi<Record<string, string>>('/settings');
-        for (const [k, v] of Object.entries(data)) { const i = form.elements.namedItem(k); if (i instanceof HTMLInputElement) i.value = v; }
+        for (const [k, v] of Object.entries(data)) { const i = form.elements.namedItem(k); if (i instanceof HTMLInputElement || i instanceof HTMLSelectElement) i.value = v; }
       } catch (e) { showError(msg, e); }
     })();
     form.addEventListener('submit', async (ev) => {

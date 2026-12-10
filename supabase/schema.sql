@@ -120,3 +120,10 @@ create table product_overrides (
   updated_at timestamptz not null default now()
 );
 alter table product_overrides enable row level security;
+
+-- Paniers abandonnés : une session Stripe expirée devient une commande « abandoned » (relance par email avec accord marketing).
+alter type order_status add value if not exists 'abandoned';
+alter table orders add column if not exists abandoned_at timestamptz;
+alter table orders add column if not exists recovery_url text;
+alter table orders add column if not exists recovery_sent_at timestamptz;
+alter table orders add column if not exists marketing_consent boolean not null default false;

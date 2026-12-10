@@ -1,0 +1,97 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Paniers abandonnés" active="/admin/commandes/abandonnes">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+    <div style="flex:1 1 300px"><a href="/admin/commandes" class="muted" style="font-size:13px;text-decoration:none">← Commandes</a><h1 style="margin-top:6px">Paniers abandonnés</h1>
+      <p class="muted" style="margin:4px 0 0">Paiements commencés puis non terminés (session de paiement expirée après 24 h).</p></div>
+    <button type="button" class="btn" id="send" disabled>Relancer la sélection</button>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <p class="alert" id="msg" hidden></p>
+  <div class="chips" id="tabs"></div>
+  <div class="table-wrap"><table><thead><tr><th style="width:30px"></th><th>Date</th><th>Client</th><th>Panier</th><th>Total</th><th>Relance</th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table></div>
+  <p class="muted" style="margin:0;font-size:13px">On ne relance que les clients qui ont accepté de recevoir des emails au moment du paiement. Le lien de relance Stripe reste valable 30 jours. Les relances automatiques s'activent dans Paramètres → Général.</p>
+
+  <script>
+    import { supabase, requireSession, adminApi, euros, shortDate, el, showError } from '../../../scripts/admin';
+
+    type Row = { id: string; abandoned_at: string; email: string | null; total_cents: number; marketing_consent: boolean; recovery_url: string | null; recovery_sent_at: string | null; lines: { label: string; quantity: number }[]; created_at: string };
+    type Paid = { status: string; recovery_sent_at: string | null; paid_total_cents: number | null; total_cents: number };
+    const DAY = 864e5;
+    let rows: Row[] = [];
+    let recovered: Paid[] = [];
+    let tab = 'todo';
+    const picked = new Set<string>();
+
+    const state = (r: Row): [string, string] => {
+      if (r.recovery_sent_at) return ['Relance envoyée', 'green'];
+      if (!r.email) return ['Pas d’email', 'grey'];
+      if (!r.marketing_consent) return ['Pas d’accord email', 'grey'];
+      if (!r.recovery_url || Date.now() - Date.parse(r.abandoned_at) > 29 * DAY) return ['Lien expiré', 'grey'];
+      return ['À relancer', 'amber'];
+    };
+    const TABS: [string, string, (r: Row) => boolean][] = [
+      ['todo', 'À relancer', (r) => state(r)[0] === 'À relancer'],
+      ['sent', 'Relancés', (r) => !!r.recovery_sent_at],
+      ['all', 'Tous', () => true],
+    ];
+
+    function render() {
+      const since30 = Date.now() - 30 * DAY;
+      const last = rows.filter((r) => Date.parse(r.abandoned_at) >= since30);
+      const lost = last.reduce((s, r) => s + r.total_cents, 0);
+      const back = recovered.reduce((s, o) => s + (o.paid_total_cents ?? o.total_cents), 0);
+      const kpi = (l: string, v: string, sub = '') => el('div', { className: 'card kpi' }, el('span', { className: 'muted', textContent: l }), el('strong', { textContent: v }), el('span', { className: 'muted', style: 'font-size:12px', textContent: sub }));
+      document.getElementById('kpis')!.replaceChildren(
+        kpi('Paniers abandonnés (30 jours)', String(last.length), euros(lost) + ' non encaissés'),
+        kpi('Relances envoyées', String(rows.filter((r) => r.recovery_sent_at).length)),
+        kpi('Paniers récupérés', String(recovered.length), euros(back) + ' encaissés'));
+
+      document.getElementById('tabs')!.replaceChildren(...TABS.map(([id, label, f]) => {
+        const b = el('button', { type: 'button', className: `chip${id === tab ? ' on' : ''}`, textContent: `${label} · ${rows.filter(f).length}` });
+        b.addEventListener('click', () => { tab = id; picked.clear(); render(); });
+        return b;
+      }));
+      const f = TABS.find((t) => t[0] === tab)![2];
+      const list = rows.filter(f);
+      document.getElementById('rows')!.replaceChildren(...(list.length ? list.map((r) => {
+        const [label, tone] = state(r);
+        const box = el('input', { type: 'checkbox', checked: picked.has(r.id), disabled: label !== 'À relancer' });
+        box.setAttribute('aria-label', 'Sélectionner ce panier');
+        box.addEventListener('change', () => { box.checked ? picked.add(r.id) : picked.delete(r.id); (document.getElementById('send') as HTMLButtonElement).disabled = !picked.size; });
+        return el('tr', {}, el('td', {}, box), el('td', { className: 'muted', textContent: shortDate(r.abandoned_at) }),
+          el('td', { textContent: r.email ?? '—' }),
+          el('td', { textContent: r.lines.map((l) => `${l.quantity}× ${l.label.split(' · ')[0]}`).join(', ') }),
+          el('td', { style: 'font-weight:600', textContent: euros(r.total_cents) }),
+          el('td', {}, el('span', { className: `pill ${tone}`, textContent: label })));
+      }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucun panier dans cette liste.' }))]));
+      (document.getElementById('send') as HTMLButtonElement).disabled = !picked.size;
+    }
+
+    async function load() {
+      const [a, p] = await Promise.all([
+        supabase().from('orders').select('id,created_at,abandoned_at,email,total_cents,marketing_consent,recovery_url,recovery_sent_at,lines').eq('status', 'abandoned').order('abandoned_at', { ascending: false }).limit(500),
+        supabase().from('orders').select('status,recovery_sent_at,paid_total_cents,total_cents').not('recovery_sent_at', 'is', null).in('status', ['paid', 'paid_manual', 'in_production', 'shipped']),
+      ]);
+      if (a.error) throw a.error; if (p.error) throw p.error;
+      rows = (a.data ?? []) as Row[]; recovered = (p.data ?? []) as Paid[];
+    }
+
+    document.getElementById('send')!.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement; const msg = document.getElementById('msg')!;
+      if (!confirm(`Envoyer ${picked.size} email${picked.size > 1 ? 's' : ''} de relance ?`)) return;
+      btn.disabled = true; msg.hidden = false; msg.className = 'alert'; msg.textContent = 'Envoi en cours…';
+      try {
+        const r = await adminApi<{ sent: number; skipped: number }>('/abandoned/relaunch', { ids: [...picked] });
+        msg.className = 'alert green'; msg.textContent = `${r.sent} relance${r.sent > 1 ? 's' : ''} envoyée${r.sent > 1 ? 's' : ''}${r.skipped ? ` · ${r.skipped} ignorée${r.skipped > 1 ? 's' : ''}` : ''}.`;
+        picked.clear(); await load(); render();
+      } catch (e) { msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
+    });
+
+    (async () => {
+      try { await requireSession(); await load(); render(); }
+      catch (e) { showError(document.getElementById('kpis')!, e); document.getElementById('rows')!.replaceChildren(); }
+    })();
+  </script>
+</Admin>

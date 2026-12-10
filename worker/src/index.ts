@@ -10,6 +10,7 @@ import { createCheckoutSession, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
+import { relaunchAbandoned, runAutoRecovery } from './abandoned';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
 const json = (data: unknown, status = 200, origin = '*') =>
@@ -21,6 +22,9 @@ const json = (data: unknown, status = 200, origin = '*') =>
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runAutoRecovery(env).catch((e) => console.error('Relance automatique :', e)));
+  },
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const origin = env.SITE_URL;
@@ -79,7 +83,9 @@ interface StripeSession {
   amount_total: number;
   payment_intent?: string | null;
   metadata: { order_id?: string };
-  customer_details?: { email: string; name: string; phone?: string | null };
+  customer_details?: { email: string | null; name: string; phone?: string | null };
+  consent?: { promotions?: string | null } | null;
+  after_expiration?: { recovery?: { url?: string | null } | null } | null;
   shipping_details?: { name: string; address: StripeAddress };
   collected_information?: { shipping_details?: { name: string; address: StripeAddress } };
 }
@@ -91,6 +97,7 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
     return json({ error: 'Signature invalide' }, 400);
   }
   const event = JSON.parse(payload) as { type: string; data: { object: StripeSession } };
+  if (event.type === 'checkout.session.expired') return await sessionExpired(event.data.object, env);
   if (event.type !== 'checkout.session.completed') return json({ received: true });
 
   const session = event.data.object;
@@ -100,12 +107,13 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   // Idempotence : Stripe peut renvoyer le même événement plusieurs fois.
   const [order] = await db<{ id: string; status: string; lines: PricedLine[] }[]>(env, `orders?id=eq.${orderId}&select=id,status,lines`);
   if (!order) return json({ error: 'Commande introuvable' }, 400);
-  if (order.status !== 'pending') return json({ received: true, duplicate: true });
+  // « abandoned » : le client est revenu payer par le lien de relance Stripe.
+  if (!['pending', 'abandoned'].includes(order.status)) return json({ received: true, duplicate: true });
 
   const ship = session.collected_information?.shipping_details ?? session.shipping_details;
   const customer = session.customer_details!;
   const address: Address = {
-    name: ship?.name ?? customer.name, email: customer.email, phone: customer.phone,
+    name: ship?.name ?? customer.name, email: customer.email!, phone: customer.phone,
     line1: ship!.address.line1, line2: ship!.address.line2, city: ship!.address.city,
     postalCode: ship!.address.postal_code, country: ship!.address.country,
   };
@@ -136,6 +144,22 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
     results.forEach((r) => r.status === 'rejected' && console.error('Après paiement :', r.reason));
   })());
 
+  return json({ received: true });
+}
+
+/** Session Stripe expirée sans paiement : la commande devient un panier abandonné (avec le lien de récupération). */
+async function sessionExpired(session: StripeSession, env: Env) {
+  const orderId = session.metadata?.order_id;
+  if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) return json({ received: true });
+  await db(env, `orders?id=eq.${orderId}&status=eq.pending`, {
+    method: 'PATCH', headers: { prefer: 'return=minimal' },
+    body: JSON.stringify({
+      status: 'abandoned', abandoned_at: new Date().toISOString(),
+      email: session.customer_details?.email ?? null,
+      marketing_consent: session.consent?.promotions === 'opt_in',
+      recovery_url: session.after_expiration?.recovery?.url ?? null,
+    }),
+  });
   return json({ received: true });
 }
 
@@ -208,6 +232,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/settings') return json(await saveSettings(env, body), 200, origin);
   if (request.method === 'GET' && path === '/products') return json(await listOverrides(env), 200, origin);
   if (request.method === 'POST' && (m = path.match(/^\/products\/([a-z0-9-]+)$/))) return json(await saveOverride(env, m[1], body), 200, origin);
+  if (request.method === 'POST' && path === '/abandoned/relaunch') return json(await relaunchAbandoned(env, body), 200, origin);
   if (request.method === 'POST' && path === '/publish') return json(await publishSite(env), 200, origin);
   return json({ error: 'Introuvable' }, 404, origin);
 }

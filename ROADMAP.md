@@ -11,7 +11,7 @@
 - [ ] Renseigner les vrais `productUid` Gelato et les URL des fichiers d'impression
 - [ ] Photos réelles des échantillons
 - [ ] Rédaction et validation juridique : CGV, mentions légales, retours, livraison
-- [ ] Relance des paniers abandonnés (sessions Stripe expirées → email)
+- [x] Paniers abandonnés : sessions Stripe expirées → page du back-office, relance par email (manuelle ou automatique, avec accord marketing)
 - [x] Personnalisation en runes sur la fiche produit (aperçu)
 - [x] Style nordique moderne (nuit, os, braise, or ; coins taillés ; bandeau de runes)
 - [x] Supports mug, toile, affiche, tote bag ; Pack Création -15 % dès 2 pièces

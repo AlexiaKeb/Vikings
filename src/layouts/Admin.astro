@@ -12,7 +12,7 @@ const { title, active } = Astro.props;
 type Item = [string, string, string, [string | null, string][]?];
 const ITEMS: Item[] = [
   ['/admin', 'Accueil', '⌂'],
-  ['/admin/commandes', 'Commandes', '▤', [[null, 'Brouillons'], [null, 'Paniers abandonnés']]],
+  ['/admin/commandes', 'Commandes', '▤', [[null, 'Brouillons'], ['/admin/commandes/abandonnes', 'Paniers abandonnés']]],
   ['/admin/produits', 'Produits', '◆', [['/admin/produits/marges', 'Coûts et marges'], [null, 'Collections'], [null, 'Cartes cadeaux']]],
   ['/admin/clients', 'Clients', '☺'],
   ['/admin/creations', 'Croissance', '✦', [['/admin/creations', 'Créations à relancer'], [null, 'Campagnes']]],

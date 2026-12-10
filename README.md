@@ -23,7 +23,7 @@ Back-office : `/admin` (tableau de bord), `/admin/commandes`, `/admin/produits` 
    projet et la clé `service_role`.
 2. **Stripe** : créer le compte, récupérer la clé secrète (commencer en mode test). Activer Apple Pay,
    Google Pay et le paiement en plusieurs fois dans le tableau de bord. Créer un webhook vers
-   `https://<worker>/api/webhooks/stripe` sur l'événement `checkout.session.completed`.
+   `https://<worker>/api/webhooks/stripe` sur les événements `checkout.session.completed` (commande payée) et `checkout.session.expired` (panier abandonné).
 3. **Gelato** : créer une clé API. Renseigner les vrais `productUid` dans `shared/catalog.ts`
    (fonction `gelatoUid`). Déclarer le webhook `https://<worker>/api/webhooks/gelato?token=<jeton>`.
    Vérifier le format exact des notifications d'expédition dans la documentation Gelato.

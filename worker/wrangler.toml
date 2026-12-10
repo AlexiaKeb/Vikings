@@ -11,3 +11,7 @@ BREVO_LIST_ID = "2"
 BREVO_SENDER_EMAIL = "clan@exemple-boutique.fr"
 META_PIXEL_ID = ""
 SUPABASE_URL = "https://kjdxqlbofkxoxuchryua.supabase.co"
+
+# Relance automatique des paniers abandonnés (toutes les heures, si activée dans Paramètres > Général)
+[triggers]
+crons = ["0 * * * *"]
