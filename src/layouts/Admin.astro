@@ -83,7 +83,7 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
   <body>
     <div id="admin-config" hidden data-api={BRAND.apiUrl} data-supabase-url={BRAND.supabaseUrl} data-supabase-key={BRAND.supabaseAnonKey}></div>
     <div class="shell">
-      <header class="top"><span class="runic" style="font-size:20px;color:#c9a24b">ᚠ</span><strong>{BRAND.name}</strong><span class="muted-top">Back-office</span><a href="/" class="topbtn">Voir la boutique ↗</a></header>
+      <header class="top"><span class="runic" style="font-size:20px;color:#c9a24b">ᚠ</span><strong id="store-name">{BRAND.name}</strong><span class="muted-top">Back-office</span><a href="/" class="topbtn">Voir la boutique ↗</a></header>
       <nav class="side" aria-label="Menu du back-office">
         {ITEMS.map((it) => (
           <>
@@ -99,7 +99,17 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
       <main class="admin"><slot /></main>
     </div>
     <script>
-      import { supabase } from '../scripts/admin';
+      import { supabase, adminApi } from '../scripts/admin';
+      // Nom de la boutique : lu dans Paramètres > Général (gardé en mémoire pour l'ouverture des pages suivantes).
+      const showName = (name: string) => {
+        document.getElementById('store-name')!.textContent = name;
+        document.title = document.title.replace(/Admin .*$/, `Admin ${name}`);
+      };
+      const cached = sessionStorage.getItem('storeName');
+      if (cached) showName(cached);
+      adminApi<{ storeName?: string }>('/settings').then((s) => {
+        if (s.storeName) { sessionStorage.setItem('storeName', s.storeName); showName(s.storeName); }
+      }).catch(() => {});
       document.getElementById('logout')?.addEventListener('click', async () => {
         await supabase().auth.signOut();
         location.href = '/admin/connexion';

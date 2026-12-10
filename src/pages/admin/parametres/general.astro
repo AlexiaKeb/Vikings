@@ -45,6 +45,8 @@ import Admin from '../../../layouts/Admin.astro';
       btn.disabled = true; msg.textContent = 'Enregistrement…';
       try {
         await adminApi('/settings', Object.fromEntries(new FormData(form).entries()));
+        const name = (form.elements.namedItem('storeName') as HTMLInputElement).value.trim();
+        if (name) { sessionStorage.setItem('storeName', name); document.getElementById('store-name')!.textContent = name; }
         msg.textContent = 'Enregistré ✓';
       } catch (e) { msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
       btn.disabled = false;
