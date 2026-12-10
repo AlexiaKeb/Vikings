@@ -22,7 +22,7 @@ const ITEMS: Item[] = [
   [null as unknown as string, 'Finances', '▦'],
   ['/admin/analyses', 'Analyses de données', '▥'],
 ];
-const PAGES = [...ITEMS.flatMap((it) => [it, ...(it[3] ?? []).map(([h, l]) => [h, l] as [string | null, string])]).filter((x) => x[0]).map((x) => ({ href: x[0], label: x[1] })), { href: '/admin/parametres', label: 'Paramètres' }, { href: '/admin/parametres/general', label: 'Paramètres · Général' }];
+const PAGES = [...ITEMS.flatMap((it) => [it, ...(it[3] ?? []).map(([h, l]) => [h, l] as [string | null, string])]).filter((x) => x[0]).map((x) => ({ href: x[0], label: x[1] })), { href: '/admin/parametres', label: 'Paramètres' }, { href: '/admin/parametres/general', label: 'Paramètres · Général' }, { href: '/admin/parametres/applications', label: 'Applications et intégrations' }];
 const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h === active);
 ---
 <!doctype html>
@@ -136,6 +136,7 @@ const open = (it: Item) => it[0] === active || (it[3] ?? []).some(([h]) => h ===
         <div class="group">Canaux de vente</div>
         <a href="/" target="_blank" rel="noopener"><i>▢</i>Online Store ↗</a>
         <div class="foot">
+          <a href="/admin/parametres/applications" class={active === '/admin/parametres/applications' ? 'on' : ''}><i>▦</i>Applications</a>
           <a href="/admin/parametres" class={active === '/admin/parametres' ? 'on' : ''}><i>⚙</i>Paramètres</a>
           <div class="store"><span class="avatar" id="store-initials">{BRAND.name.slice(0, 2).toUpperCase()}</span><strong id="store-name">{BRAND.name}</strong></div>
           <button type="button" id="logout">Se déconnecter</button>

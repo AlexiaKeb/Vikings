@@ -1,0 +1,31 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Applications" active="/admin/parametres/applications">
+  <div><h1>Applications</h1><p class="muted" style="margin:4px 0 0">Les services branchés à ta boutique. Les clés restent dans les secrets Cloudflare : ici, tu vois seulement si elles sont présentes.</p></div>
+  <div id="list" class="list"><div class="list-head">Chargement…</div></div>
+
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
+    type Item = { id: string; name: string; role: string; configured: boolean; missing: string[]; check?: { ok: boolean; detail: string } };
+    (async () => {
+      const box = document.getElementById('list')!;
+      try {
+        await requireSession();
+        const items = await adminApi<Item[]>('/integrations');
+        const ok = items.filter((i) => i.configured && (i.check?.ok ?? true)).length;
+        box.replaceChildren(el('div', { className: 'list-head', textContent: `${ok} service${ok > 1 ? 's' : ''} prêt${ok > 1 ? 's' : ''} sur ${items.length}` }),
+          ...items.map((i) => {
+            const bad = i.configured && i.check && !i.check.ok;
+            const label = !i.configured ? 'À brancher' : bad ? 'Erreur' : 'Connecté';
+            const tone = !i.configured ? 'amber' : bad ? 'red' : 'green';
+            const detail = !i.configured ? `Secrets manquants dans Cloudflare : ${i.missing.join(', ')}` : i.check?.detail ?? 'Clés présentes.';
+            return el('div', { style: 'display:flex;gap:16px;align-items:center;padding:14px 16px;border-top:1px solid #ebebeb;flex-wrap:wrap' },
+              el('div', { style: 'flex:1 1 260px' }, el('strong', { textContent: i.name }), el('div', { className: 'muted', textContent: i.role })),
+              el('div', { className: 'muted', style: 'flex:2 1 300px;font-size:13px', textContent: detail }),
+              el('span', { className: `pill ${tone}`, textContent: label }));
+          }));
+      } catch (e) { showError(box, e); }
+    })();
+  </script>
+</Admin>

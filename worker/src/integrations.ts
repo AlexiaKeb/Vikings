@@ -1,0 +1,36 @@
+// État des services branchés à la boutique. On ne renvoie JAMAIS une clé : seulement « présente » ou « absente ».
+import type { Env } from './env';
+
+export interface Integration { id: string; name: string; role: string; configured: boolean; missing: string[]; check?: { ok: boolean; detail: string } }
+
+const present = (v: unknown) => typeof v === 'string' && v.trim().length > 0 && !v.startsWith('TODO');
+
+async function checkPrintful(env: Env): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const res = await fetch('https://api.printful.com/v2/catalog-products?limit=1', { headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}` } });
+    if (res.ok) return { ok: true, detail: 'Connexion à Printful réussie.' };
+    if (res.status === 401 || res.status === 403) return { ok: false, detail: `Printful refuse la clé (erreur ${res.status}). Vérifie qu’elle est complète et qu’elle a bien les accès au catalogue.` };
+    return { ok: false, detail: `Printful a répondu avec l’erreur ${res.status}.` };
+  } catch {
+    return { ok: false, detail: 'Impossible de joindre Printful pour le moment.' };
+  }
+}
+
+export async function getIntegrations(env: Env): Promise<Integration[]> {
+  const def = (id: string, name: string, role: string, vars: Record<string, unknown>) => {
+    const missing = Object.entries(vars).filter(([, v]) => !present(v)).map(([k]) => k);
+    return { id, name, role, configured: missing.length === 0, missing } as Integration;
+  };
+  const list: Integration[] = [
+    def('stripe', 'Stripe', 'Paiement par carte', { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET }),
+    def('gelato', 'Gelato', 'Production et envoi des commandes', { GELATO_API_KEY: env.GELATO_API_KEY, GELATO_WEBHOOK_TOKEN: env.GELATO_WEBHOOK_TOKEN }),
+    def('printful', 'Printful', 'Aperçus produit réalistes (mockups)', { PRINTFUL_API_TOKEN: env.PRINTFUL_API_TOKEN }),
+    def('brevo', 'Brevo', 'Emails de commande et relances', { BREVO_API_KEY: env.BREVO_API_KEY }),
+    def('meta', 'Meta', 'Pixel et API de conversions', { META_CAPI_TOKEN: env.META_CAPI_TOKEN, META_PIXEL_ID: env.META_PIXEL_ID }),
+    def('supabase', 'Supabase', 'Base de données et connexion', { SUPABASE_SERVICE_KEY: env.SUPABASE_SERVICE_KEY }),
+    def('deploy', 'Bouton « Publier »', 'Republier le site depuis le back-office', { PAGES_DEPLOY_HOOK: env.PAGES_DEPLOY_HOOK }),
+  ];
+  const printful = list.find((i) => i.id === 'printful')!;
+  if (printful.configured) printful.check = await checkPrintful(env);
+  return list;
+}

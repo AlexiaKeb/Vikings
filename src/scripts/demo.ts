@@ -151,6 +151,15 @@ export async function demoApi<T>(path: string, body?: any): Promise<T> {
     db.profiles = (db.profiles ?? []).filter((x) => x.email !== body.email).concat({ email: body.email, note: body.note ?? '', tags: body.tags ?? [] });
     return done(body);
   }
+  if (path === '/integrations') return done([
+    { id: 'stripe', name: 'Stripe', role: 'Paiement par carte', configured: false, missing: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] },
+    { id: 'gelato', name: 'Gelato', role: 'Production et envoi des commandes', configured: false, missing: ['GELATO_API_KEY', 'GELATO_WEBHOOK_TOKEN'] },
+    { id: 'printful', name: 'Printful', role: 'Aperçus produit réalistes (mockups)', configured: true, missing: [], check: { ok: true, detail: 'Connexion à Printful réussie.' } },
+    { id: 'brevo', name: 'Brevo', role: 'Emails de commande et relances', configured: false, missing: ['BREVO_API_KEY'] },
+    { id: 'meta', name: 'Meta', role: 'Pixel et API de conversions', configured: false, missing: ['META_CAPI_TOKEN'] },
+    { id: 'supabase', name: 'Supabase', role: 'Base de données et connexion', configured: true, missing: [] },
+    { id: 'deploy', name: 'Bouton « Publier »', role: 'Republier le site depuis le back-office', configured: false, missing: ['PAGES_DEPLOY_HOOK'] },
+  ]);
   if (path === '/products') return done(db.overrides);
   if ((m = path.match(/^\/products\/([a-z0-9-]+)$/))) {
     const row = { design_slug: m[1], title: body.title || null, description: body.description || null, status: body.status, tags: body.tags ?? [], sort_order: body.sort_order ?? 0 };
