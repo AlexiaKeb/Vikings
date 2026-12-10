@@ -14,7 +14,7 @@ import { saveCustomerProfile } from './customers';
 import { getIntegrations, searchPrintfulCatalog } from './integrations';
 import { ensurePrices, listPrices, savePrices } from './prices';
 import { syncCosts } from './costs';
-import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection } from './variants';
+import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection, variantImages, setVariantImage } from './variants';
 import { ensureCustomDesigns, listStudioDesigns, saveStudioDesign, deleteStudioDesign, saveDesignFile } from './studio';
 import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
@@ -248,6 +248,8 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/prices') return json(await listPrices(env), 200, origin);
   if (request.method === 'POST' && path === '/prices') return json(await savePrices(env, body), 200, origin);
   if (request.method === 'POST' && path === '/costs/sync') return json(await syncCosts(env), 200, origin);
+  if (request.method === 'GET' && path === '/variants/images') return json(await variantImages(env, url.searchParams.get('support') ?? '', url.searchParams.get('color') ?? ''), 200, origin);
+  if (request.method === 'POST' && path === '/variants/image') return json(await setVariantImage(env, body), 200, origin);
   if (request.method === 'GET' && path === '/variants') return json(await listVariants(env), 200, origin);
   if (request.method === 'POST' && path === '/variants/sync') return json(await syncVariants(env, body), 200, origin);
   if (request.method === 'POST' && path === '/variants/select') return json(await saveVariantSelection(env, body), 200, origin);

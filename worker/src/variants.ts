@@ -79,7 +79,7 @@ export async function syncVariants(env: Env, body: Record<string, unknown>) {
     return {
       support, name, hex: f.hex.startsWith('#') ? f.hex : `#${f.hex}`, pf_color: pfColor,
       sizes: [...f.sizes].sort((a, b) => (SIZE_ORDER.indexOf(a) + 100) % 100 - (SIZE_ORDER.indexOf(b) + 100) % 100),
-      image: f.image, enabled: old?.enabled ?? legacy.has(pfColor), sort: old?.sort ?? sort++ + 1000, updated_at: now,
+      image: old?.image ?? f.image, enabled: old?.enabled ?? legacy.has(pfColor), sort: old?.sort ?? sort++ + 1000, updated_at: now,
     };
   });
   await db(env, 'support_colors?on_conflict=support,name', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(out) });
@@ -98,6 +98,43 @@ export async function saveVariantSelection(env: Env, body: Record<string, unknow
   const enc = (n: string[]) => `(${n.map((x) => `"${x.replace(/"/g, '')}"`).join(',')})`;
   await db(env, `support_colors?support=eq.${support}&name=not.in.${enc(names)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ enabled: false }) });
   await db(env, `support_colors?support=eq.${support}&name=in.${enc(names)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ enabled: true }) });
+  loadedAt = 0;
+  return { ok: true };
+}
+
+/** Photos Printful d'une couleur (mannequins, vue à plat…), pour choisir celle qu'affiche le site. */
+export async function variantImages(env: Env, support: string, color: string) {
+  const sup = apparelSupport(support);
+  const productId = PF_PRODUCT[sup];
+  if (!productId) throw new AdminError('Modèle Printful non choisi.');
+  const [row] = await db<Row[]>(env, `support_colors?support=eq.${sup}&name=eq.${encodeURIComponent(color)}&select=support,name,hex,pf_color,sizes,image,enabled,sort`);
+  if (!row) throw new AdminError('Couleur inconnue : récupère d’abord les variantes.', 404);
+
+  let variantId = 0;
+  for (let offset = 0; offset < 1000 && !variantId; offset += 100) {
+    const page = await pf<{ data?: { id: number; color?: string; size?: string }[] }>(env, `/v2/catalog-products/${productId}/catalog-variants?limit=100&offset=${offset}`);
+    const rows = page.data ?? [];
+    variantId = rows.find((v) => v.color === row.pf_color && /^(m|medium)$/i.test(v.size ?? ''))?.id ?? rows.find((v) => v.color === row.pf_color)?.id ?? 0;
+    if (rows.length < 100) break;
+  }
+  if (!variantId) throw new AdminError('Variante Printful introuvable pour cette couleur.');
+
+  const found: { url: string; label: string }[] = [];
+  const add = (url: unknown, label: string) => { if (typeof url === 'string' && /^https:\/\//.test(url) && !found.some((f) => f.url === url)) found.push({ url, label }); };
+  if (row.image) add(row.image, 'Photo actuelle');
+  const res = await pf<{ data?: { images?: { placement?: string; image_url?: string; background_color?: string }[] }[] }>(env, `/v2/catalog-products/${productId}/images?catalog_variant_ids=${variantId}`).catch(() => ({ data: [] as never[] }));
+  for (const item of res.data ?? []) for (const im of item.images ?? []) add(im.image_url, im.placement ?? 'Vue');
+  return { images: found.slice(0, 24) };
+}
+
+/** Choisit la photo Printful affichée pour une couleur. */
+export async function setVariantImage(env: Env, body: Record<string, unknown>) {
+  const sup = apparelSupport(body.support);
+  const color = String(body.color ?? '');
+  let host = '';
+  try { const u = new URL(String(body.image ?? '')); if (u.protocol === 'https:') host = u.hostname; } catch { /* invalide */ }
+  if (!host.endsWith('printful.com')) throw new AdminError('Cette photo ne vient pas de Printful.');
+  await db(env, `support_colors?support=eq.${sup}&name=eq.${encodeURIComponent(color)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ image: String(body.image), updated_at: new Date().toISOString() }) });
   loadedAt = 0;
   return { ok: true };
 }
