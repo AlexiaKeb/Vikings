@@ -6,7 +6,7 @@
 //   POST /api/creations         enregistre une création des générateurs → son identifiant
 import type { Env } from './env';
 import { priceCart, CartError, type CartLine, type PricedLine } from '../../shared/pricing';
-import { createCheckoutSession, verifyStripeSignature } from './stripe';
+import { createCheckoutSession, stripeRequest, verifyStripeSignature } from './stripe';
 import { db, toGelatoItems, createGelatoOrder, sendMetaPurchase, addContact, sendEmail, type Address } from './services';
 import { requireAdmin, AdminError, produceOrder, refundOrder, listPromoCodes, createPromoCode, relaunchCreations } from './admin';
 import { getSettings, saveSettings } from './settings';
@@ -62,7 +62,12 @@ export default {
 };
 
 async function checkout(request: Request, env: Env, origin: string) {
-  const body = (await request.json()) as { lines?: CartLine[] };
+  const body = (await request.json()) as { lines?: CartLine[]; email?: string; phone?: string; marketingConsent?: boolean };
+  // Étape « Informations » (comme Shopify) : email et téléphone sont demandés avant le paiement.
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const phone = String(body.phone ?? '').trim();
+  if (!EMAIL_RE.test(email) || email.length > 200) throw new CartError('Indique un email valide.');
+  if (!/^\+?[0-9 .()-]{6,20}$/.test(phone) || phone.replace(/\D/g, '').length < 6) throw new CartError('Indique un numéro de téléphone valide.');
   // Prix recalculés à partir du catalogue : le navigateur n'envoie aucun prix.
   const cart = priceCart(body.lines ?? []);
   // Chaque création citée doit exister (elle porte les réglages du fichier d'impression).
@@ -73,9 +78,10 @@ async function checkout(request: Request, env: Env, origin: string) {
   }
   const [order] = await db<{ id: string }[]>(env, 'orders', {
     method: 'POST',
-    body: JSON.stringify({ status: 'pending', lines: cart.lines, subtotal_cents: cart.subtotalCents, shipping_cents: cart.shippingCents, total_cents: cart.totalCents }),
+    body: JSON.stringify({ status: 'pending', email, phone, marketing_consent: body.marketingConsent === true, lines: cart.lines, subtotal_cents: cart.subtotalCents, shipping_cents: cart.shippingCents, total_cents: cart.totalCents }),
   });
-  const session = await createCheckoutSession(env, cart, order.id);
+  const customer = await stripeRequest<{ id: string }>(env, 'customers', { email, phone, metadata: { order_id: order.id } });
+  const session = await createCheckoutSession(env, cart, order.id, undefined, customer.id);
   await db(env, `orders?id=eq.${order.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session_id: session.id }) });
   return json({ url: session.url }, 200, origin);
 }
@@ -107,7 +113,7 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   if (!orderId) return json({ error: 'Commande introuvable' }, 400);
 
   // Idempotence : Stripe peut renvoyer le même événement plusieurs fois.
-  const [order] = await db<{ id: string; status: string; lines: PricedLine[] }[]>(env, `orders?id=eq.${orderId}&select=id,status,lines`);
+  const [order] = await db<{ id: string; status: string; lines: PricedLine[]; phone: string | null }[]>(env, `orders?id=eq.${orderId}&select=id,status,lines,phone`);
   if (!order) return json({ error: 'Commande introuvable' }, 400);
   // « abandoned » : le client est revenu payer par le lien de relance Stripe.
   if (!['pending', 'abandoned', 'draft'].includes(order.status)) return json({ received: true, duplicate: true });
@@ -115,7 +121,7 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   const ship = session.collected_information?.shipping_details ?? session.shipping_details;
   const customer = session.customer_details!;
   const address: Address = {
-    name: ship?.name ?? customer.name, email: customer.email!, phone: customer.phone,
+    name: ship?.name ?? customer.name, email: customer.email!, phone: customer.phone ?? order.phone,
     line1: ship!.address.line1, line2: ship!.address.line2, city: ship!.address.city,
     postalCode: ship!.address.postal_code, country: ship!.address.country,
   };
@@ -157,8 +163,7 @@ async function sessionExpired(session: StripeSession, env: Env) {
     method: 'PATCH', headers: { prefer: 'return=minimal' },
     body: JSON.stringify({
       status: 'abandoned', abandoned_at: new Date().toISOString(),
-      email: session.customer_details?.email ?? null,
-      marketing_consent: session.consent?.promotions === 'opt_in',
+      ...(session.customer_details?.email ? { email: session.customer_details.email } : {}),
       recovery_url: session.after_expiration?.recovery?.url ?? null,
     }),
   });

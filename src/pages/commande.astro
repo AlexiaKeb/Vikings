@@ -1,0 +1,87 @@
+---
+import Base from '../layouts/Base.astro';
+import { BRAND } from '../config';
+---
+<Base title="Commande">
+  <section>
+    <div class="wrap" style="max-width:920px">
+      <p class="muted" style="margin:0 0 6px"><a href="/panier">← Retour au panier</a></p>
+      <h1>Ta commande</h1>
+      <p class="muted" id="steps"><strong style="color:var(--gold)">1. Informations</strong> › 2. Livraison et paiement (page sécurisée Stripe)</p>
+      <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+        <form id="info" style="flex:3 1 340px;display:flex;flex-direction:column;gap:14px" novalidate>
+          <h2 style="margin:0">Contact</h2>
+          <label>Email<input class="field" type="email" name="email" autocomplete="email" required maxlength="200" placeholder="toi@exemple.fr"></label>
+          <label>Téléphone<input class="field" type="tel" name="phone" autocomplete="tel" required maxlength="20" placeholder="06 12 34 56 78"></label>
+          <p class="muted" style="margin:0;font-size:.9rem">Le téléphone sert uniquement au transporteur pour la livraison.</p>
+          <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="consent" style="margin-top:4px"><span>Je veux recevoir les nouveautés et offres du clan par email.</span></label>
+          <p id="error" style="color:var(--ember-text);margin:0" hidden></p>
+          <button class="btn full" id="go" type="submit" data-api={BRAND.apiUrl}>Continuer vers le paiement</button>
+          <p class="muted" style="margin:0;font-size:.9rem">Tu choisiras ton adresse de livraison et tu paieras sur la page sécurisée de Stripe. Nous ne voyons jamais ta carte.</p>
+        </form>
+        <aside style="flex:2 1 280px">
+          <h2 style="margin:0 0 10px">Récapitulatif</h2>
+          <div id="lines"></div>
+          <div id="totals" style="margin-top:14px"></div>
+          <p id="empty" hidden>Ton panier est vide. <a href="/">Découvre les pièces du clan</a>.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { readCart } from '../scripts/cart';
+    import { priceCart, euros, CartError } from '../../shared/pricing';
+
+    const form = document.getElementById('info') as HTMLFormElement;
+    const btn = document.getElementById('go') as HTMLButtonElement;
+    const errorEl = document.getElementById('error')!;
+    const KEY = 'clan-contact-v1';
+    const text = (tag: string, t: string, style = '') => { const n = document.createElement(tag); n.textContent = t; if (style) n.style.cssText = style; return n; };
+
+    // On retrouve les coordonnées d'un achat précédent sur cet appareil.
+    try { const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); (form.elements.namedItem('email') as HTMLInputElement).value = saved.email ?? ''; (form.elements.namedItem('phone') as HTMLInputElement).value = saved.phone ?? ''; } catch { /* rien */ }
+
+    const cart = readCart();
+    if (!cart.length) { document.getElementById('empty')!.hidden = false; form.hidden = true; }
+    else {
+      try {
+        const priced = priceCart(cart);
+        document.getElementById('lines')!.append(...priced.lines.map((l) => {
+          const row = text('div', '', 'display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)');
+          const left = text('div', ''); left.append(text('strong', `${l.quantity} × ${l.label}`), document.createElement('br'), text('span', `${l.color} · taille ${l.size}`, 'font-size:.9rem;opacity:.7'));
+          row.append(left, text('strong', euros(l.totalCents)));
+          return row;
+        }));
+        const t = document.getElementById('totals')!;
+        if (priced.discountCents) t.append(text('div', `Pack Création : -${euros(priced.discountCents)}`, 'color:var(--gold)'));
+        t.append(text('div', `Sous-total : ${euros(priced.subtotalCents)}`), text('div', `Livraison : ${priced.shippingCents ? euros(priced.shippingCents) : 'offerte'}`), text('div', `Total TTC : ${euros(priced.totalCents)}`, 'font-size:1.25rem;font-weight:700'));
+      } catch (e) { errorEl.hidden = false; errorEl.textContent = e instanceof CartError ? e.message : 'Panier invalide'; btn.disabled = true; }
+    }
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+      const phone = (form.elements.namedItem('phone') as HTMLInputElement).value.trim();
+      const consent = (form.elements.namedItem('consent') as HTMLInputElement).checked;
+      errorEl.hidden = true;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { errorEl.hidden = false; errorEl.textContent = 'Indique un email valide.'; return; }
+      if (!/^\+?[0-9 .()-]{6,20}$/.test(phone)) { errorEl.hidden = false; errorEl.textContent = 'Indique un numéro de téléphone valide.'; return; }
+      btn.disabled = true; btn.textContent = 'Redirection…';
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ email, phone }));
+        const res = await fetch(`${btn.dataset.api}/api/checkout`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ lines: readCart(), email, phone, marketingConsent: consent }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.url) throw new Error(data.error ?? 'Paiement indisponible');
+        window.location.href = data.url; // page de paiement Stripe
+      } catch (e) {
+        errorEl.hidden = false;
+        errorEl.textContent = e instanceof Error ? e.message : 'Paiement indisponible';
+        btn.disabled = false; btn.textContent = 'Continuer vers le paiement';
+      }
+    });
+  </script>
+</Base>

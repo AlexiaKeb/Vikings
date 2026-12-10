@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import { BRAND } from '../config';
 ---
 <Base title="Panier">
   <section>
@@ -12,7 +11,7 @@ import { BRAND } from '../config';
       <p id="empty" hidden>Ton panier est vide. <a href="/">Découvre les pièces du clan</a>.</p>
       <div id="totals" style="margin:20px 0"></div>
       <p class="muted">Délai total estimé : fabrication 2 à 4 jours ouvrés + livraison 2 à 5 jours ouvrés (à ajuster selon les délais réels Gelato).</p>
-      <button class="btn full" id="checkout" data-api={BRAND.apiUrl}>Payer en toute sécurité</button>
+      <a class="btn full" id="checkout" href="/commande">Passer la commande</a>
       <p id="error" style="color:var(--ember-text)" hidden></p>
     </div>
   </section>
@@ -23,7 +22,7 @@ import { BRAND } from '../config';
 
     const linesEl = document.getElementById('lines')!;
     const totalsEl = document.getElementById('totals')!;
-    const btn = document.getElementById('checkout') as HTMLButtonElement;
+    const btn = document.getElementById('checkout') as HTMLAnchorElement;
     const errorEl = document.getElementById('error')!;
 
     function render() {
@@ -62,23 +61,6 @@ import { BRAND } from '../config';
         <div>Livraison : <strong>${priced.shippingCents ? euros(priced.shippingCents) : 'offerte'}</strong></div>
         <div style="font-size:1.25rem">Total TTC : <strong>${euros(priced.totalCents)}</strong></div>`;
     }
-
-    btn.addEventListener('click', async () => {
-      btn.disabled = true; errorEl.hidden = true;
-      try {
-        const res = await fetch(`${btn.dataset.api}/api/checkout`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ lines: readCart() }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.url) throw new Error(data.error ?? 'Paiement indisponible');
-        window.location.href = data.url; // page de paiement Stripe
-      } catch (e) {
-        errorEl.hidden = false;
-        errorEl.textContent = e instanceof Error ? e.message : 'Paiement indisponible';
-        btn.disabled = false;
-      }
-    });
 
     window.addEventListener('cart:change', render);
     render();

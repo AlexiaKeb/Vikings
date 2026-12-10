@@ -24,17 +24,19 @@ export async function stripeRequest<T = unknown>(env: Env, path: string, body?: 
   return data;
 }
 
-export function createCheckoutSession(env: Env, cart: PricedCart, orderId: string, customerEmail?: string) {
+export function createCheckoutSession(env: Env, cart: PricedCart, orderId: string, customerEmail?: string, customerId?: string) {
   return stripeRequest<{ id: string; url: string }>(env, 'checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
     success_url: `${env.SITE_URL}/merci?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${env.SITE_URL}/panier`,
-    customer_email: customerEmail, // brouillon : l'email du client est prérempli
+    // Le client (email + téléphone) est connu avant le paiement : Stripe préremplit ses informations.
+    customer: customerId,
+    customer_update: customerId ? { shipping: 'auto', name: 'auto' } : undefined,
+    customer_email: customerId ? undefined : customerEmail, // brouillon : l'email du client est prérempli
     allow_promotion_codes: true, // codes promo créés dans le tableau de bord Stripe
     shipping_address_collection: { allowed_countries: ['FR', 'BE', 'LU', 'CH', 'MC'] },
     phone_number_collection: { enabled: true },
-    consent_collection: { promotions: 'auto' },
     after_expiration: { recovery: { enabled: true, allow_promotion_codes: true } }, // paniers abandonnés
     metadata: { order_id: orderId },
     payment_intent_data: { metadata: { order_id: orderId } },

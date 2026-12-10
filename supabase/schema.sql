@@ -143,3 +143,6 @@ create table if not exists customer_profiles (
 alter table customer_profiles enable row level security;
 drop policy if exists "admin lit les profils clients" on customer_profiles;
 create policy "admin lit les profils clients" on customer_profiles for select using (exists (select 1 from admins a where a.user_id = auth.uid()));
+
+-- Téléphone saisi à l'étape « Informations » du paiement (avant Stripe).
+alter table orders add column if not exists phone text;
