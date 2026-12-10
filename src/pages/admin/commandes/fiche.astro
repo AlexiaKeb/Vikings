@@ -10,8 +10,9 @@ import Admin from '../../../layouts/Admin.astro';
     import { supabase, requireSession, adminApi, euros, el, pill, showError } from '../../../scripts/admin';
 
     type Line = { label: string; color: string; size: string; quantity: number; unitCents: number; totalCents: number; discountCents?: number; personalization?: string; creation?: string };
+const PF_FR: Record<string, string> = { draft: 'Brouillon chez Printful (à confirmer)', pending: 'Reçue par Printful', inprocess: 'En fabrication', onhold: 'Bloquée chez Printful', partial: 'Expédiée en partie', fulfilled: 'Expédiée', failed: 'Échec chez Printful', canceled: 'Annulée chez Printful' };
     type Order = { id: string; created_at: string; status: string; email: string | null; note: string | null; subtotal_cents: number; shipping_cents: number; total_cents: number; paid_total_cents: number | null;
-      shipping_address: { name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string; phone?: string | null } | null; lines: Line[]; tracking_url: string | null; gelato_order_id: string | null };
+      shipping_address: { name: string; line1: string; line2?: string | null; city: string; postalCode: string; country: string; phone?: string | null } | null; lines: Line[]; tracking_url: string | null; gelato_order_id: string | null; printful_status?: string | null };
     const msg = document.getElementById('msg')!;
     const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const row = (a: string, b: string, strong = false) => el('div', { style: `display:flex;justify-content:space-between;gap:12px;padding:3px 0;${strong ? 'font-weight:650;border-top:1px solid #ebebeb;margin-top:6px;padding-top:8px' : ''}` }, el('span', { textContent: a }), el('span', { textContent: b }));
@@ -58,6 +59,7 @@ import Admin from '../../../layouts/Admin.astro';
           el('section', { className: 'card' }, el('h2', { textContent: 'Adresse de livraison' }),
             a ? el('div', {}, el('div', { textContent: a.name }), el('div', { textContent: a.line1 }), ...(a.line2 ? [el('div', { textContent: a.line2 })] : []), el('div', { textContent: `${a.postalCode} ${a.city}` }), el('div', { textContent: a.country })) : el('span', { className: 'muted', textContent: 'Non renseignée' })),
           el('section', { className: 'card' }, el('h2', { textContent: 'Suivi du colis' }),
+            ...(o.printful_status ? [el('div', { style: 'margin-bottom:6px', textContent: `Chez Printful : ${PF_FR[o.printful_status] ?? o.printful_status}` })] : []),
             o.tracking_url ? el('a', { href: o.tracking_url, target: '_blank', rel: 'noopener', textContent: 'Suivre le colis ↗' }) : el('span', { className: 'muted', textContent: o.gelato_order_id ? 'En attente d’expédition' : 'Pas encore envoyée en production' })),
           ...(o.note ? [el('section', { className: 'card' }, el('h2', { textContent: 'Note' }), el('div', { textContent: o.note }))] : [])));
     }
@@ -67,7 +69,7 @@ import Admin from '../../../layouts/Admin.astro';
         await requireSession();
         const id = new URLSearchParams(location.search).get('id') ?? '';
         const { data, error } = await supabase().from('orders')
-          .select('id,created_at,status,email,note,subtotal_cents,shipping_cents,total_cents,paid_total_cents,shipping_address,lines,tracking_url,gelato_order_id').eq('id', id).limit(1);
+          .select('id,created_at,status,email,note,subtotal_cents,shipping_cents,total_cents,paid_total_cents,shipping_address,lines,tracking_url,gelato_order_id,printful_status').eq('id', id).limit(1);
         if (error) throw error;
         if (!data?.length) throw new Error('Commande introuvable');
         render(data[0] as Order);

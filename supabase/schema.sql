@@ -202,3 +202,7 @@ create table if not exists public.creation_previews (
   primary key (creation_id, support, color)
 );
 alter table public.creation_previews enable row level security;
+
+-- Statut de la commande chez Printful (synchronisé par webhook ou par le bouton « Synchroniser »).
+alter table orders add column if not exists printful_status text;
+alter table orders add column if not exists printful_synced_at timestamptz;

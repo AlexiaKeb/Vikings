@@ -17,6 +17,7 @@ import { ensurePrices, listPrices, savePrices } from './prices';
 import { syncCosts } from './costs';
 import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection, variantImages, setVariantImage } from './variants';
 import { ensureCustomDesigns, listStudioDesigns, saveStudioDesign, deleteStudioDesign, saveDesignFile } from './studio';
+import { syncOrders, syncOrderByReference } from './orders-sync';
 import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
@@ -188,15 +189,11 @@ async function sessionExpired(session: StripeSession, env: Env) {
 async function printfulWebhook(request: Request, env: Env, url: URL) {
   // Printful ne signe pas ses notifications : l'URL déclarée chez Printful contient un jeton secret.
   if (!env.PRINTFUL_WEBHOOK_TOKEN || url.searchParams.get('token') !== env.PRINTFUL_WEBHOOK_TOKEN) return json({ error: 'Interdit' }, 403);
-  const event = (await request.json()) as { type?: string; data?: { order?: { external_id?: string }; shipment?: { tracking_url?: string }; tracking_url?: string } };
-  const reference = event.data?.order?.external_id;
-  if (event.type !== 'package_shipped' || !reference) return json({ received: true });
-  const [order] = await db<{ id: string; email: string; status: string }[]>(env, `orders?stripe_session_id=eq.${encodeURIComponent(reference)}&select=id,email,status`);
-  if (!order || order.status === 'shipped') return json({ received: true });
-  const tracking = event.data?.shipment?.tracking_url ?? event.data?.tracking_url;
-  await db(env, `orders?id=eq.${order.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'shipped', tracking_url: tracking ?? null }) });
-  await sendEmail(env, order.email, 'Ta pièce est en route',
-    `<p>Ta commande a quitté l’atelier.</p>${tracking ? `<p><a href="${tracking}">Suivre mon colis</a></p>` : ''}<p>Le Clan</p>`);
+  const event = (await request.json()) as { type?: string; data?: { order?: { external_id?: string }; external_id?: string; shipment?: { tracking_url?: string }; tracking_url?: string } };
+  const reference = event.data?.order?.external_id ?? event.data?.external_id;
+  if (!reference) return json({ received: true });
+  // Quel que soit l'événement (expédition, mise à jour, annulation, blocage…), on relit l'état réel de la commande chez Printful.
+  await syncOrderByReference(env, reference, event.data?.shipment?.tracking_url ?? event.data?.tracking_url).catch(() => undefined);
   return json({ received: true });
 }
 
@@ -248,6 +245,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/creations/relaunch') return json(await relaunchCreations(env, body), 200, origin);
   if (request.method === 'POST' && path === '/customers/profile') return json(await saveCustomerProfile(env, body), 200, origin);
   if (request.method === 'GET' && (m = path.match(/^\/mockups\/([a-z0-9-]+)$/))) return json(await listMockups(env, m[1]), 200, origin);
+  if (request.method === 'POST' && path === '/orders/sync') return json(await syncOrders(env), 200, origin);
   if (request.method === 'GET' && path === '/prices') return json(await listPrices(env), 200, origin);
   if (request.method === 'POST' && path === '/prices') return json(await savePrices(env, body), 200, origin);
   if (request.method === 'POST' && path === '/costs/sync') return json(await syncCosts(env), 200, origin);

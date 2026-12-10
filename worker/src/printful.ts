@@ -291,7 +291,7 @@ export async function registerPrintfulWebhook(env: Env, workerOrigin: string) {
   const res = await fetch('https://api.printful.com/v2/webhooks', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', 'X-PF-Store-Id': await getStoreId(env) },
-    body: JSON.stringify({ default_url: `${workerOrigin}/api/webhooks/printful?token=${env.PRINTFUL_WEBHOOK_TOKEN}`, events: [{ type: 'package_shipped' }] }),
+    body: JSON.stringify({ default_url: `${workerOrigin}/api/webhooks/printful?token=${env.PRINTFUL_WEBHOOK_TOKEN}`, events: ['package_shipped', 'package_returned', 'order_created', 'order_updated', 'order_failed', 'order_canceled', 'order_put_hold', 'order_remove_hold'].map((type) => ({ type })) }),
   });
   const data = (await res.json().catch(() => ({}))) as any;
   if (!res.ok) throw new AdminError(`Printful (${res.status}) : ${data?.error?.message ?? data?.message ?? 'erreur inconnue'}`, 502);

@@ -4,6 +4,8 @@ import Admin from '../../layouts/Admin.astro';
 <Admin title="Commandes" active="/admin/commandes">
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
     <h1 style="flex:1 1 200px">Commandes</h1>
+    <span class="muted" id="sync-msg" style="font-size:13px"></span>
+    <button type="button" class="btn ghost" id="sync">Synchroniser avec Printful</button>
     <button type="button" class="btn ghost" id="export">Exporter en CSV</button>
   </div>
   <div class="row">
@@ -20,11 +22,12 @@ import Admin from '../../layouts/Admin.astro';
   </div>
 
   <script>
-    import { supabase, requireSession, euros, shortDate, el, pill, showError } from '../../scripts/admin';
+    import { supabase, requireSession, adminApi, euros, shortDate, el, pill, showError } from '../../scripts/admin';
 
+const PF_FR: Record<string, string> = { draft: 'Brouillon chez Printful (à confirmer)', pending: 'Reçue par Printful', inprocess: 'En fabrication', onhold: 'Bloquée chez Printful', partial: 'Expédiée en partie', fulfilled: 'Expédiée', failed: 'Échec chez Printful', canceled: 'Annulée chez Printful' };
     type Line = { label: string; color: string; size: string; quantity: number; totalCents: number; personalization?: string; creation?: string; design: string };
     type Order = { id: string; created_at: string; status: string; email: string | null; total_cents: number; paid_total_cents: number | null; shipping_cents: number;
-      shipping_address: { name: string; line1: string; line2?: string; city: string; postalCode: string; country: string } | null; lines: Line[]; tracking_url: string | null; gelato_order_id: string | null };
+      shipping_address: { name: string; line1: string; line2?: string; city: string; postalCode: string; country: string } | null; lines: Line[]; tracking_url: string | null; gelato_order_id: string | null; printful_status?: string | null };
     const TABS: [string, string][] = [['all', 'Toutes'], ['paid_manual', 'À préparer'], ['in_production', 'En production'], ['shipped', 'Expédiées'], ['refunded', 'Remboursées']];
     let orders: Order[] = [];
     let tab = new URLSearchParams(location.search).get('statut') ?? 'all';
@@ -56,7 +59,7 @@ import Admin from '../../layouts/Admin.astro';
           el('td', { textContent: o.shipping_address?.name ?? o.email ?? '—' }),
           el('td', { className: 'muted', textContent: String(o.lines.reduce((n, l) => n + l.quantity, 0)) }),
           el('td', { textContent: euros(o.paid_total_cents ?? o.total_cents) }),
-          el('td', {}, pill(o.status)));
+          el('td', {}, pill(o.status), ...(o.printful_status ? [el('div', { className: 'muted', style: 'font-size:12px', textContent: PF_FR[o.printful_status] ?? o.printful_status })] : [])));
         tr.addEventListener('click', () => { location.href = `/admin/commandes/fiche?id=${o.id}`; });
         return tr;
       }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucune commande ne correspond.' }))]));
@@ -70,15 +73,31 @@ import Admin from '../../layouts/Admin.astro';
       a.click();
     });
 
+    async function load() {
+      const { data, error } = await supabase().from('orders')
+        .select('id,created_at,status,email,total_cents,paid_total_cents,shipping_cents,shipping_address,lines,tracking_url,gelato_order_id,printful_status')
+        .not('status', 'in', '(pending,abandoned,draft)').order('created_at', { ascending: false }).limit(500);
+      if (error) throw error;
+      orders = (data ?? []) as Order[];
+      renderTabs(); renderRows();
+    }
+    const syncBtn = document.getElementById('sync') as HTMLButtonElement, syncMsg = document.getElementById('sync-msg')!;
+    async function sync(quiet: boolean) {
+      syncBtn.disabled = true; if (!quiet) syncMsg.textContent = 'Synchronisation…';
+      try {
+        const r = await adminApi<{ checked: number; changed: number; remaining: number; problems: string[] }>('/orders/sync', {});
+        if (r.changed) await load();
+        syncMsg.textContent = r.problems.length ? `Printful n’a pas répondu pour ${r.problems.length} commande(s).` : r.checked ? `${r.checked} commande(s) vérifiée(s), ${r.changed} mise(s) à jour${r.remaining ? ` · ${r.remaining} à vérifier (clique encore)` : ''}.` : quiet ? '' : 'Rien à synchroniser.';
+      } catch (e) { if (!quiet) syncMsg.textContent = e instanceof Error ? e.message : 'Synchronisation impossible.'; }
+      syncBtn.disabled = false;
+    }
+    syncBtn.addEventListener('click', () => sync(false));
+
     (async () => {
       try {
         await requireSession();
-        const { data, error } = await supabase().from('orders')
-          .select('id,created_at,status,email,total_cents,paid_total_cents,shipping_cents,shipping_address,lines,tracking_url,gelato_order_id')
-          .not('status', 'in', '(pending,abandoned,draft)').order('created_at', { ascending: false }).limit(500);
-        if (error) throw error;
-        orders = (data ?? []) as Order[];
-        renderTabs(); renderRows();
+        await load();
+        sync(true); // mise à jour discrète à l'ouverture de la page
       } catch (e) {
         showError(document.getElementById('rows')!, e);
       }
