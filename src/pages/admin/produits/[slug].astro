@@ -20,6 +20,13 @@ const line = LINES.find((l) => l.id === design.line)!;
         </label>
         <span class="muted" style="font-size:12px">Laisse vide pour garder le texte d’origine. Ton : tutoiement, phrases courtes, « pièce » plutôt que « produit ».</span>
       </section>
+      <section class="card" id="mk" style="display:none;flex-direction:column;gap:10px">
+        <h2 style="margin:0">Aperçus Printful</h2>
+        <span class="muted" style="font-size:13px">Génère les vraies photos de cette pièce sur chaque format et couleur. Puis clique sur « Publier » pour les voir sur le site.</span>
+        <button class="btn" type="button" id="mk-go">Générer les aperçus</button>
+        <div id="mk-out" style="font-size:13px;display:flex;flex-direction:column;gap:4px"></div>
+        <div id="mk-grid" style="display:grid;gap:14px"></div>
+      </section>
       <section class="card" style="display:flex;flex-direction:column;gap:12px">
         <h2 style="margin:0">Organisation</h2>
         <label class="f">Tags (séparés par des virgules)<input class="f" name="tags" placeholder="drakkar, héritage, cadeau" /></label>
@@ -38,13 +45,6 @@ const line = LINES.find((l) => l.id === design.line)!;
         <p class="muted" style="margin:0 0 8px;font-size:13px">Ligne {line.name}{design.personalizable ? ' · personnalisable' : ''}. Fixés dans le catalogue du code.</p>
         <table>{design.supports.map((s) => <tr><td>{SUPPORTS[s].name}</td><td>{euros(SUPPORTS[s].priceCents)}</td></tr>)}</table>
         {design.personalizable && <p class="muted" style="margin:8px 0 0;font-size:12px">+{euros(PERSONALIZATION_CENTS)} par vêtement personnalisé.</p>}
-      </section>
-      <section class="card" id="mk" style="display:none;flex-direction:column;gap:10px">
-        <h2 style="margin:0">Aperçus Printful</h2>
-        <span class="muted" style="font-size:13px">Génère les vraies photos de cette pièce sur chaque format et couleur. Puis clique sur « Publier » pour les voir sur le site.</span>
-        <button class="btn" type="button" id="mk-go">Générer les aperçus</button>
-        <div id="mk-out" style="font-size:13px;display:flex;flex-direction:column;gap:4px"></div>
-        <div id="mk-grid" style="display:grid;gap:10px"></div>
       </section>
       <a class="btn ghost" style="text-align:center;text-decoration:none" href={`/produits/${design.slug}`} target="_blank" rel="noopener">Voir sur la boutique ↗</a>
     </aside>
