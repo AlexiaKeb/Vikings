@@ -9,7 +9,7 @@ const INK = { light: '#efe4cf', dark: '#1b1a17' } as const;
 const SIZE = 2400;
 
 async function fontsReady() {
-  await Promise.all([document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ'), document.fonts.load("100px 'Cinzel'"), document.fonts.load("800 100px 'Big Shoulders Display'")]).catch(() => undefined);
+  await Promise.all([document.fonts.load("100px 'Noto Sans Runic'", 'ᚠᚢᚦ'), document.fonts.load("700 100px 'Space Grotesk'"), document.fonts.load("500 40px 'JetBrains Mono'"), document.fonts.load("800 100px 'Big Shoulders Display'")]).catch(() => undefined);
 }
 
 function fit(ctx: CanvasRenderingContext2D, text: string, family: string, max: number, maxWidth: number, weight = '') {
@@ -47,7 +47,7 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
   const runic = "'Noto Sans Runic', serif";
   const cx = W / 2;
   const line = (text: string, y: number, family: string, max: number, widthRatio = 0.8, weight = '', alpha = 1) => {
-    ctx.globalAlpha = alpha; ctx.fillStyle = ink; fit(ctx, text, family, max, W * widthRatio, weight); ctx.fillText(text, cx, y); ctx.globalAlpha = 1;
+    ctx.globalAlpha = alpha; ctx.fillStyle = ink; (ctx as any).letterSpacing = family.includes('Space Grotesk') ? '0.08em' : '0px'; fit(ctx, text, family, max, W * widthRatio, weight); ctx.fillText(text, cx, y); (ctx as any).letterSpacing = '0px'; ctx.globalAlpha = 1;
   };
 
   const emb = p.emblem && c.generator !== 'bouclier' ? await emblemImage(String(p.emblem), ink) : null;
@@ -68,14 +68,14 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
       ctx.beginPath(); ctx.arc(cx, y, 90, 0, Math.PI * 2); ctx.fill();
     }
     line(c.runes, H * 0.8, runic, 260, 0.8);
-    line(c.label.toUpperCase(), H * 0.9, "'Cinzel', serif", 150, 0.78, '700');
+    line(c.label.toUpperCase(), H * 0.9, "'Space Grotesk', sans-serif", 150, 0.78, '700');
   } else if (c.generator === 'arbre') {
     const parents = (p.parents as string[] | undefined) ?? [];
     const kids = (p.kids as string[] | undefined) ?? [];
     line(c.runes, H * 0.26, runic, 420, 0.84);
-    line(c.label.toUpperCase(), H * 0.4, "'Cinzel', serif", 200, 0.8, '700');
+    line(c.label.toUpperCase(), H * 0.4, "'Space Grotesk', sans-serif", 200, 0.8, '700');
     if (p.year) line(`FONDÉ EN ${String(p.year)}`, H * 0.48, "'Inter', sans-serif", 80, 0.6, '600', 0.8);
-    if (parents.length) line(parents.join('  &  '), H * 0.6, "'Cinzel', serif", 130, 0.8, '600');
+    if (parents.length) line(parents.join('  &  '), H * 0.6, "'Space Grotesk', sans-serif", 130, 0.8, '600');
     if (kids.length) line(kids.join('  ·  '), H * 0.72, "'Inter', sans-serif", 100, 0.86, '600', 0.9);
   } else if (c.generator === 'nom-viking') {
     const name = String(p.name ?? c.label);
@@ -94,18 +94,18 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     const top = H * (0.5 - 0.09 * lines.length);
     lines.forEach((r, i) => line(r, top + i * 260, runic, 200, 0.84));
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, top + lines.length * 260 + 20, 320, 6);
-    line(text.toUpperCase(), top + lines.length * 260 + 140, "'Cinzel', serif", 110, 0.82, '600', 0.9);
+    line(text.toUpperCase(), top + lines.length * 260 + 140, "'Space Grotesk', sans-serif", 110, 0.82, '600', 0.9);
   } else if (c.generator === 'saga') {
     line(c.runes, H * 0.24, runic, 340, 0.84);
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.34, 320, 6);
-    if (p.names) line(String(p.names).toUpperCase(), H * 0.45, "'Cinzel', serif", 190, 0.82, '700');
+    if (p.names) line(String(p.names).toUpperCase(), H * 0.45, "'Space Grotesk', sans-serif", 190, 0.82, '700');
     line(String(p.date ?? ''), H * 0.6, "'Big Shoulders Display', sans-serif", 330, 0.8, '800');
     if (p.place) line(String(p.place).toUpperCase(), H * 0.74, "'Inter', sans-serif", 110, 0.8, '600', 0.9);
     if (p.occasionLabel) line(String(p.occasionLabel).toUpperCase(), H * 0.84, "'Inter', sans-serif", 80, 0.7, '600', 0.7);
   } else if (c.generator === 'equipage') {
     const members = (p.members as string[] | undefined) ?? [];
     line(c.runes, H * 0.24, runic, 400, 0.84);
-    line(c.label.toUpperCase(), H * 0.38, "'Cinzel', serif", 190, 0.82, '700');
+    line(c.label.toUpperCase(), H * 0.38, "'Space Grotesk', sans-serif", 190, 0.82, '700');
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.46, 320, 6);
     const rows: string[] = []; let cur = '';
     ctx.font = `600 110px 'Inter', sans-serif`;
@@ -116,12 +116,12 @@ export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob>
     line(c.runes, H * 0.3, runic, 480, 0.84);
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.42, 320, 6);
     line(String(p.title ?? c.label).toUpperCase(), H * 0.54, "'Big Shoulders Display', sans-serif", 400, 0.82, '800');
-    if (p.first) line(String(p.first).toUpperCase(), H * 0.68, "'Cinzel', serif", 170, 0.8, '600');
+    if (p.first) line(String(p.first).toUpperCase(), H * 0.68, "'Space Grotesk', sans-serif", 170, 0.8, '600');
     if (p.motto) line(String(p.motto), H * 0.8, "'Inter', sans-serif", 90, 0.8, '600', 0.85);
   } else {
     line(c.runes, H * 0.42, runic, 560, 0.86);
     ctx.fillStyle = ink; ctx.fillRect(cx - 160, H * 0.54, 320, 6);
-    line(String(p.name ?? c.label).toUpperCase(), H * 0.62, "'Cinzel', serif", 230, 0.8, '600');
+    line(String(p.name ?? c.label).toUpperCase(), H * 0.62, "'Space Grotesk', sans-serif", 230, 0.8, '600');
   }
   if (emb) ctx.restore();
   drawFrame(ctx, W, H, ink, String(p.frame ?? ''));

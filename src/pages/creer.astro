@@ -21,7 +21,7 @@ const TOOLS = [
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:28px">
         {TOOLS.map((t) => (
           <a class="card" href={t.href}>
-            <div style="background:linear-gradient(#e7dfcf,#d9cfba);padding:22px 22px 26px"><img data-sample={t.sample} alt={`Exemple : ${t.title}`} width="300" height="400" style="width:100%;display:block;height:auto;aspect-ratio:3/4;object-fit:cover" /></div>
+            <div style="background:linear-gradient(#1a1f22,#0c0e10);padding:22px 22px 26px"><img data-sample={t.sample} alt={`Exemple : ${t.title}`} width="300" height="400" style="width:100%;display:block;height:auto;aspect-ratio:3/4;object-fit:cover" /></div>
             <div class="body"><h3>{t.title}</h3><span class="muted">{t.text}</span><br /><strong style="color:var(--ember-text)">{t.cta} →</strong></div>
           </a>
         ))}

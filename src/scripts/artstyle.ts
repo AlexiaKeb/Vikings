@@ -2,18 +2,23 @@
 // (même code que l'aperçu) et sont enregistrés dans les réglages de la création.
 import type { Creation } from './creation';
 
-export const FRAMES = [['simple', 'Simple'], ['cadre', 'Cadre'], ['plaque', 'Plaque'], ['frise', 'Frise']] as const;
-export const TONES = [['ivoire', 'Ivoire'], ['or', 'Or'], ['rouge', 'Rouge']] as const;
+export const FRAMES = [['simple', 'Épuré'], ['reperes', 'Repères'], ['fin', 'Filet'], ['etiquette', 'Étiquette']] as const;
+export const TONES = [['ivoire', 'Os'], ['braise', 'Braise'], ['glace', 'Glace']] as const;
 export const EMBLEMS = [['aucun', 'Aucun'], ['loup', 'Loup'], ['drakkar', 'Drakkar'], ['arbre', 'Arbre de vie']] as const;
 export type Frame = (typeof FRAMES)[number][0];
-export type Tone = (typeof TONES)[number][0];
+export type Tone = 'ivoire' | 'braise' | 'glace' | 'or' | 'rouge';
 
 // Encre selon la couleur de la pièce : « light » sur pièce foncée, « dark » sur pièce claire, « poster » sur fond de couleur.
+// « or » et « rouge » restent reconnus pour les anciennes créations.
 export const TONE_INK: Record<Tone, { light: string; dark: string; poster: string | null }> = {
-  ivoire: { light: '#efe4cf', dark: '#1b1a17', poster: null },
+  ivoire: { light: '#efe9dd', dark: '#111315', poster: null },
+  braise: { light: '#ff5a2c', dark: '#c2370f', poster: '#ff5a2c' },
+  glace: { light: '#8fd3ff', dark: '#1f6fa3', poster: '#8fd3ff' },
   or: { light: '#c9a24b', dark: '#7a5a14', poster: '#c9a24b' },
   rouge: { light: '#d9573f', dark: '#9b2d20', poster: '#d9573f' },
 };
+// Anciens styles (cadre, plaque, frise) : traduits en styles actuels.
+const FRAME_ALIAS: Record<string, string> = { cadre: 'fin', plaque: 'reperes', frise: 'etiquette' };
 
 const val = (name: string) => document.querySelector<HTMLInputElement>(`[name=${name}]:checked`)?.value;
 
@@ -28,32 +33,29 @@ export function applyArtStyle(c: Creation): Creation {
   return c;
 }
 
-/** Dessine le cadre autour du contenu (marges de 5 %, le contenu reste à l'intérieur). */
+/** Dessine le style autour du contenu : traits fins et géométriques, façon streetwear. */
 export function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, ink: string, frame: string) {
+  frame = FRAME_ALIAS[frame] ?? frame;
   if (!frame || frame === 'simple') return;
-  ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.globalAlpha = 0.95; ctx.lineJoin = 'round';
-  const m = Math.round(W * 0.045);
-  if (frame === 'cadre') {
-    ctx.lineWidth = 14; ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
-    ctx.lineWidth = 5; ctx.strokeRect(m + 34, m + 34, W - 2 * m - 68, H - 2 * m - 68);
-    for (const [x, y] of [[m, m], [W - m, m], [m, H - m], [W - m, H - m]]) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-30, -30, 60, 60); ctx.restore();
+  ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'butt';
+  const m = Math.round(W * 0.06);
+  if (frame === 'reperes') {
+    // Quatre angles, comme des repères de coupe.
+    const L = Math.round(W * 0.09); ctx.lineWidth = 9;
+    for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]] as const) {
+      ctx.beginPath(); ctx.moveTo(x + dx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * L); ctx.stroke();
     }
-  } else if (frame === 'plaque') {
-    const r = 140, x = m, y = m, w = W - 2 * m, h = H - 2 * m;
-    const path = (i: number) => { ctx.beginPath(); ctx.roundRect(x + i, y + i, w - 2 * i, h - 2 * i, r - i); };
-    ctx.lineWidth = 18; path(0); ctx.stroke();
-    ctx.lineWidth = 5; path(44); ctx.stroke();
-    for (const yy of [y, y + h]) { ctx.save(); ctx.translate(W / 2, yy); ctx.rotate(Math.PI / 4); ctx.fillRect(-26, -26, 52, 52); ctx.restore(); }
-  } else if (frame === 'frise') {
-    // Deux bandes de losanges et de traits en haut et en bas, façon bordure de tissage.
-    const band = (y: number) => {
-      ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(m, y - 34); ctx.lineTo(W - m, y - 34); ctx.moveTo(m, y + 34); ctx.lineTo(W - m, y + 34); ctx.stroke();
-      const step = 92; const n = Math.floor((W - 2 * m) / step);
-      const start = (W - n * step) / 2 + step / 2;
-      for (let i = 0; i < n; i++) { ctx.save(); ctx.translate(start + i * step, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-15, -15, 30, 30); ctx.restore(); }
-    };
-    band(m + 40); band(H - m - 40);
+  } else if (frame === 'fin') {
+    ctx.lineWidth = 5; ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  } else if (frame === 'etiquette') {
+    // Filets en haut et en bas, avec une ligne de texte technique.
+    ctx.lineWidth = 5;
+    const top = m + 40, bot = H - m - 40;
+    ctx.beginPath(); ctx.moveTo(m, top + 34); ctx.lineTo(W - m, top + 34); ctx.moveTo(m, bot - 34); ctx.lineTo(W - m, bot - 34); ctx.stroke();
+    ctx.font = "500 44px 'JetBrains Mono', monospace"; ctx.textBaseline = 'middle';
+    (ctx as any).letterSpacing = '0.14em';
+    ctx.textAlign = 'left'; ctx.fillText('VIKING AVENUE', m, top); ctx.textAlign = 'right'; ctx.fillText('2026', W - m, top);
+    ctx.textAlign = 'left'; ctx.fillText('FAIT POUR TOI', m, bot); ctx.textAlign = 'right'; ctx.fillText('1/1', W - m, bot);
   }
   ctx.restore();
 }

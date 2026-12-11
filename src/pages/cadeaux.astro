@@ -2,13 +2,13 @@
 import Base from '../layouts/Base.astro';
 // Chaque modèle ouvre un créateur déjà rempli et stylé : il suffit de changer les prénoms.
 const GIFTS = [
-  { sample: 'g-naissance', title: 'Cadeau de naissance', text: 'Le jour où il ou elle est arrivé·e, en runes.', href: '/saga?occ=naissance&sg-names=Léo&sg-place=Nantes&frame=plaque&tone=or' },
-  { sample: 'g-mariage', title: 'Cadeau de mariage', text: 'Vos prénoms, la date et le lieu de votre saga.', href: '/saga?occ=mariage&sg-names=Claire %26 Thomas&sg-place=Saint-Malo&frame=cadre&tone=or' },
-  { sample: 'g-anniv', title: 'Anniversaire', text: 'Une date marquante, à porter ou à accrocher.', href: '/saga?occ=anniversaire&sg-names=Marie&frame=frise&tone=rouge' },
-  { sample: 'g-sport', title: 'Équipe de sport', text: 'Le nom de l’équipe et tous les joueurs.', href: '/equipage?eq-team=Les Loups&members=Hugo,Noé,Lucas,Jules,Tom,Léo,Max,Enzo&frame=frise&tone=rouge' },
-  { sample: 'g-famille', title: 'Famille réunie', text: 'Une pièce pour chacun, aux mêmes couleurs du clan.', href: '/equipage?eq-team=Les Dubois&members=Marc,Sophie,Léa,Hugo,Emma&frame=cadre&tone=ivoire' },
-  { sample: 'g-mot', title: 'Mot doux', text: 'Un « je t’aime » ou « toujours ensemble » en runes.', href: '/phrase?ph-text=Toujours ensemble&frame=plaque&tone=rouge' },
-  { sample: 'g-devise', title: 'Devise personnelle', text: 'Ta phrase fétiche, écrite pour durer.', href: '/phrase?ph-text=Force et honneur&frame=cadre&tone=or' },
+  { sample: 'g-naissance', title: 'Cadeau de naissance', text: 'Le jour où il ou elle est arrivé·e, en runes.', href: '/saga?occ=naissance&sg-names=Léo&sg-place=Nantes&frame=reperes&tone=glace' },
+  { sample: 'g-mariage', title: 'Cadeau de mariage', text: 'Vos prénoms, la date et le lieu de votre saga.', href: '/saga?occ=mariage&sg-names=Claire %26 Thomas&sg-place=Saint-Malo&frame=fin&tone=glace' },
+  { sample: 'g-anniv', title: 'Anniversaire', text: 'Une date marquante, à porter ou à accrocher.', href: '/saga?occ=anniversaire&sg-names=Marie&frame=etiquette&tone=braise' },
+  { sample: 'g-sport', title: 'Équipe de sport', text: 'Le nom de l’équipe et tous les joueurs.', href: '/equipage?eq-team=Les Loups&members=Hugo,Noé,Lucas,Jules,Tom,Léo,Max,Enzo&frame=etiquette&tone=braise' },
+  { sample: 'g-famille', title: 'Famille réunie', text: 'Une pièce pour chacun, aux mêmes couleurs du clan.', href: '/equipage?eq-team=Les Dubois&members=Marc,Sophie,Léa,Hugo,Emma&frame=fin&tone=ivoire' },
+  { sample: 'g-mot', title: 'Mot doux', text: 'Un « je t’aime » ou « toujours ensemble » en runes.', href: '/phrase?ph-text=Toujours ensemble&frame=reperes&tone=braise' },
+  { sample: 'g-devise', title: 'Devise personnelle', text: 'Ta phrase fétiche, écrite pour durer.', href: '/phrase?ph-text=Force et honneur&frame=fin&tone=glace' },
 ];
 ---
 <Base title="Idées cadeaux" description="Des modèles prêts à offrir : naissance, mariage, anniversaire, équipe, famille. Tu changes les prénoms, on s’occupe du reste.">
@@ -20,7 +20,7 @@ const GIFTS = [
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:28px">
         {GIFTS.map((g) => (
           <a class="card" href={g.href}>
-            <div style="background:linear-gradient(#e7dfcf,#d9cfba);padding:22px 22px 26px"><img data-sample={g.sample} alt={`Exemple : ${g.title}`} width="300" height="400" style="width:100%;display:block;height:auto;aspect-ratio:3/4;object-fit:cover" /></div>
+            <div style="background:linear-gradient(#1a1f22,#0c0e10);padding:22px 22px 26px"><img data-sample={g.sample} alt={`Exemple : ${g.title}`} width="300" height="400" style="width:100%;display:block;height:auto;aspect-ratio:3/4;object-fit:cover" /></div>
             <div class="body"><h3>{g.title}</h3><span class="muted">{g.text}</span><br /><strong style="color:var(--ember-text)">Personnaliser →</strong></div>
           </a>
         ))}
