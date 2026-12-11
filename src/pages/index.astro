@@ -1,100 +1,169 @@
 ---
 import Base from '../layouts/Base.astro';
 import DesignCard from '../components/DesignCard.astro';
-import Mockup from '../components/Mockup.astro';
 import { BRAND } from '../config';
-import { PACKS } from '../../shared/catalog';
-import { storefrontDesigns } from '../lib/storefront';
-import { euros } from '../../shared/pricing';
-const kit = PACKS.find((p) => p.slug === 'kit-du-clan')!;
-const featured = (await storefrontDesigns()).filter((d) => !d.generator).slice(0, 4);
+import { LINES } from '../../shared/catalog';
+import { storefrontDesigns, storefrontPhotos } from '../lib/storefront';
+const all = (await storefrontDesigns()).filter((d) => !d.generator);
+const featured = all.slice(0, 4);
+// Photos de pièces portées (Printful), quand elles existent : première vue de la première pièce qui en a.
+const tiles: { url: string; name: string; slug: string }[] = [];
+for (const d of all) {
+  const ph = await storefrontPhotos(d.slug);
+  const first = Object.values(ph).find((v) => v.length);
+  if (first) tiles.push({ url: first[0], name: d.name, slug: d.slug });
+  if (tiles.length >= 3) break;
+}
+const families = [
+  { n: '01', name: 'Totem', text: 'Loup, corbeau, cerf, ours : des emblèmes dessinés comme des logos.', href: '/collections' },
+  { n: '02', name: 'Clan', text: 'Ton nom, ta famille, ta date. Une identité visuelle faite pour toi.', href: '/creer' },
+  { n: '03', name: 'North', text: 'Montagnes, mers, navigation : le Nord en compositions artistiques.', href: '/collections' },
+];
 ---
 <Base title={BRAND.name}>
   <section class="hero">
-    <span class="watermark" aria-hidden="true">ᚱ</span>
     <div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">{BRAND.community}</p>
-        <h1 style="font-size: clamp(3rem, 8vw, 5.4rem)">{BRAND.promise}</h1>
-        <p>Des pièces vikings à porter tous les jours, imprimées à la demande en Europe. Choisis un design, ou crée le tien avec ton prénom en runes.</p>
-        <p style="display:flex;flex-wrap:wrap;gap:14px;margin-top:28px">
-          <a class="btn" href="/boutique">Voir la boutique</a>
-          <a class="btn ghost" href="/creer">Créer ma pièce</a>
-        </p>
+      <div class="hero-copy">
+        <p class="eyebrow">{BRAND.community} · 2026</p>
+        <h1 class="hero-title">Porte<br />ton clan<span class="dot">.</span></h1>
+        <p>Des pièces inspirées de la culture viking, dessinées pour aujourd’hui. Choisis une pièce, ou crée ton propre emblème.</p>
+        <div class="hero-actions">
+          <a class="btn" href="/boutique">Découvrir la collection</a>
+          <a class="btn ghost" href="/creer">Créer mon emblème</a>
+        </div>
       </div>
-      <Mockup support="hoodie" slug="le-drakkar" />
+      <div class="mosaic" aria-hidden="true">
+        <div class="m m1"><svg viewBox="0 0 100 100"><path d="M50 0a50 50 0 0 0 0 100z" fill="#a7b84c"/><path d="M50 0a50 50 0 0 1 0 100z" fill="#777d70"/></svg></div>
+        <div class="m m2 dots"><svg viewBox="0 0 100 100"><g fill="#a7b84c"><circle cx="20" cy="20" r="14"/><circle cx="50" cy="20" r="14"/><circle cx="80" cy="20" r="14"/><circle cx="20" cy="50" r="14"/><circle cx="50" cy="50" r="14"/><circle cx="80" cy="50" r="14"/><circle cx="20" cy="80" r="14"/><circle cx="50" cy="80" r="14"/><circle cx="80" cy="80" r="14"/></g></svg></div>
+        <div class="m m3 photo">{tiles[0] ? <img src={tiles[0].url} alt="" loading="eager" /> : <img data-sample="g-mariage" alt="" />}</div>
+        <div class="m m4"><svg viewBox="0 0 100 100"><g stroke="#a7b84c" stroke-width="3.4" stroke-linecap="round">{Array.from({ length: 24 }, (_, i) => { const a = (i * 15) * Math.PI / 180; return <line x1={50 + Math.cos(a) * 20} y1={50 + Math.sin(a) * 20} x2={50 + Math.cos(a) * 46} y2={50 + Math.sin(a) * 46} />; })}</g></svg></div>
+        <div class="m m5 photo">{tiles[1] ? <img src={tiles[1].url} alt="" loading="eager" /> : <img data-sample="quiz" alt="" />}</div>
+        <div class="m m6"><svg viewBox="0 0 100 100"><path d="M50 4C54 34 66 46 96 50 66 54 54 66 50 96 46 66 34 54 4 50 34 46 46 34 50 4z" fill="#a94e35"/></svg></div>
+        <div class="m m7"><svg viewBox="0 0 100 100"><path d="M50 4l10 22 24-8-6 24 22 10-22 10 6 24-24-8-10 22-10-22-24 8 6-24-22-10 22-10-6-24 24 8z" fill="#a7b84c"/></svg></div>
+        <div class="m m8"><svg viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="#1c1f1d"/><path d="M0 100V0a100 100 0 0 1 100 100z" fill="#a7b84c"/><circle cx="72" cy="72" r="20" fill="#777d70"/></svg></div>
+        <div class="m m9 photo">{tiles[2] ? <img src={tiles[2].url} alt="" loading="eager" /> : <img data-sample="equipage" alt="" />}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="perks">
+    <div class="wrap perk-grid">
+      <div><span>01</span><strong>Fait pour toi</strong><p>Imprimé à la demande, uniquement quand tu commandes.</p></div>
+      <div><span>02</span><strong>Personnalisable</strong><p>Ton nom, ta phrase, ta date, ton emblème.</p></div>
+      <div><span>03</span><strong>Livré en Europe</strong><p>Offert dès 69 €, 4,90 € en dessous.</p></div>
+      <div><span>04</span><strong>Aperçu avant d’acheter</strong><p>Tu vois ta création sur la pièce avant de payer.</p></div>
     </div>
   </section>
 
   <section>
     <div class="wrap">
-      <div class="sec-head"><div><p class="eyebrow">Par où commencer ?</p><h2>Que veux-tu faire ?</h2></div></div>
-      <div class="paths">
-        <a class="path" href="/boutique">
-          <Mockup support="tshirt" slug="yggdrasil" color="Sable" />
-          <div><strong>Choisir une pièce du clan</strong><span class="muted">Des designs prêts à porter : sweats, t-shirts, affiches, mugs.</span></div>
-        </a>
-        <a class="path" href="/creer">
-          <img data-sample="runes" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
-          <div><strong>Créer ma pièce unique</strong><span class="muted">Quiz viking, prénom en runes, notre saga, équipage, bouclier, arbre.</span></div>
-        </a>
+      <div class="sec-head"><div><p class="eyebrow">Collections</p><h2>Trois univers</h2></div><a class="sec-link" href="/collections">Toutes les collections</a></div>
+      <div class="fam-grid">
+        {families.map((f) => (
+          <a class="fam" href={f.href}><span class="n">{f.n}</span><span class="t">{f.name}</span><span class="d">{f.text}</span><span class="go">Explorer →</span></a>
+        ))}
       </div>
     </div>
   </section>
 
-  <section>
+  <section style="padding-top:0">
     <div class="wrap">
-      <div class="sec-head">
-        <div><p class="eyebrow">Gratuit, sans compte</p><h2>Crée une pièce qui n’existe qu’une fois</h2><p class="muted">Réponds, écris, vois le résultat sur la pièce. Tu commandes seulement si tu aimes.</p></div>
-        <a class="sec-link" href="/creer">Tous les créateurs →</a>
-      </div>
-      <div class="paths">
-        <a class="path" href="/quiz">
-          <img data-sample="quiz" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
-          <div><strong>Quel viking es-tu ?</strong><span class="muted">Cinq questions, un titre à porter : Jarl, Skald, Navigateur, Forgeron…</span></div>
-        </a>
-        <a class="path" href="/saga">
-          <img data-sample="saga" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
-          <div><strong>Notre saga</strong><span class="muted">Une date et un lieu en runes. Mariage, naissance, anniversaire : une idée cadeau.</span></div>
-        </a>
-        <a class="path" href="/equipage">
-          <img data-sample="equipage" alt="Exemple de design" width="120" height="160" style="width:120px;aspect-ratio:3/4;object-fit:cover;background:#1c2a30;flex:none" />
-          <div><strong>L’équipage du clan</strong><span class="muted">Famille, club, amis : un nom et tous les prénoms, une pièce pour chacun.</span></div>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <section style="background:var(--night-deep);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
-    <div class="wrap">
-      <div class="sec-head">
-        <div><p class="eyebrow">La boutique</p><h2>Les pièces du moment</h2><p class="muted">Chaque design existe en plusieurs formats et couleurs.</p></div>
-        <a class="sec-link" href="/boutique">Tout voir →</a>
-      </div>
+      <div class="sec-head"><div><p class="eyebrow">La boutique</p><h2>Les pièces du moment</h2></div><a class="sec-link" href="/boutique">Tout voir</a></div>
       <div class="grid">{featured.map((d) => <DesignCard design={d} />)}</div>
     </div>
   </section>
 
-  <section>
+  <section style="background:var(--night-deep);border-block:1px solid var(--line)">
     <div class="wrap">
-      <div class="sec-head"><div><p class="eyebrow">Simple et rapide</p><h2>Comment ça marche</h2></div></div>
-      <div class="steps">
-        <div><strong>Tu choisis ou tu crées</strong><span class="muted">Un design de la boutique, ou ton propre prénom en runes.</span></div>
-        <div><strong>Tu vois le résultat</strong><span class="muted">L’aperçu s’affiche sur la pièce avant que tu commandes.</span></div>
-        <div><strong>On l’imprime pour toi</strong><span class="muted">Fabriquée à la demande en Europe, puis livrée chez toi.</span></div>
+      <div class="sec-head"><div><p class="eyebrow">Personnaliser</p><h2>Crée ce qui n’existe qu’une fois</h2><p class="muted">Gratuit, sans compte. Tu commandes seulement si tu aimes.</p></div><a class="sec-link" href="/creer">Tous les créateurs</a></div>
+      <div class="creators">
+        <a href="/quiz"><img data-sample="quiz" alt="Exemple : Quel viking es-tu ?" /><strong>Quel viking es-tu ?</strong><span>Cinq questions, un titre à porter.</span></a>
+        <a href="/saga"><img data-sample="g-mariage" alt="Exemple : Notre saga" /><strong>Notre saga</strong><span>Une date et un lieu en runes.</span></a>
+        <a href="/equipage"><img data-sample="equipage" alt="Exemple : l’équipage" /><strong>L’équipage</strong><span>Famille, club, amis : une pièce pour chacun.</span></a>
+        <a href="/runes"><img data-sample="runes" alt="Exemple : prénom en runes" /><strong>Ton prénom en runes</strong><span>Futhark ancien ou récent.</span></a>
       </div>
     </div>
   </section>
 
-  <section style="background:var(--night-deep);border-top:1px solid var(--line)">
-    <div class="wrap" style="display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      <div><h3>Fabriqué à la demande</h3><p class="muted">Chaque pièce est imprimée quand tu la commandes. Zéro stock, zéro gaspillage.</p></div>
-      <div><h3>Livraison offerte dès 69 €</h3><p class="muted">Et 4,90 € en dessous. Le délai complet est affiché au panier.</p></div>
-      <div><h3>Des pièces uniques</h3><p class="muted">Ton prénom, ta date, ton équipage : chaque création est faite pour toi et pour personne d’autre.</p></div>
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><div><p class="eyebrow">Du clic à ta porte</p><h2>Imprimé à la demande</h2></div></div>
+      <div class="steps">
+        <div><strong>Tu choisis ou tu crées</strong><span class="muted">Une pièce de la boutique, ou ton propre design.</span></div>
+        <div><strong>Tu vois le résultat</strong><span class="muted">L’aperçu s’affiche sur la pièce avant que tu commandes.</span></div>
+        <div><strong>On l’imprime pour toi</strong><span class="muted">Fabriquée en Europe, puis livrée chez toi.</span></div>
+      </div>
     </div>
   </section>
+
+  <section style="padding-top:0">
+    <div class="wrap news">
+      <div><p class="eyebrow">Newsletter</p><h2>Rejoins le clan</h2><p class="muted">Les nouvelles collections et les idées cadeaux, directement dans ta boîte. Désinscription en un clic.</p></div>
+      <form id="news" data-api={BRAND.apiUrl}>
+        <input class="field" type="email" name="email" placeholder="Ton email" required autocomplete="email" aria-label="Ton email" />
+        <label class="consent"><input type="checkbox" name="consent" required /> J’accepte de recevoir les emails de Viking Avenue.</label>
+        <button class="btn" type="submit">Je rejoins le clan</button>
+        <p id="news-msg" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <style>
+    .hero-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; }
+    .hero-title { font-size: clamp(4.4rem, 11vw, 9rem); line-height: .9; margin: 0 0 24px; }
+    .hero-title .dot { color: var(--lichen); }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 32px; }
+    .mosaic { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .m { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface); display: grid; place-items: center; }
+    .m svg { width: 78%; height: 78%; }
+    .m.m1 svg, .m.m8 svg { width: 100%; height: 100%; }
+    .m.photo { background: var(--surface-2); }
+    .m.photo img { width: 100%; height: 100%; object-fit: cover; }
+    .m.photo img[data-sample] { object-fit: contain; background: #0f1214; box-shadow: none; }
+    .m4, .m6, .m7 { animation: float 8s ease-in-out infinite; }
+    .m6 { animation-delay: -2s; } .m7 { animation-delay: -4s; }
+    @keyframes float { 50% { transform: translateY(-6px); } }
+    @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; gap: 36px; } .hero { padding-top: 40px; } }
+    .perks { padding: 0; border-block: 1px solid var(--line); }
+    .perk-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .perk-grid > div { padding: 32px 24px; border-right: 1px solid var(--line); }
+    .perk-grid > div:last-child { border-right: 0; }
+    .perk-grid span { font: 500 .75rem var(--mono); color: var(--lichen); letter-spacing: .14em; }
+    .perk-grid strong { display: block; font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 1.35rem; margin: 10px 0 4px; }
+    .perk-grid p { margin: 0; color: var(--muted); font-size: .92rem; }
+    @media (max-width: 860px) { .perk-grid { grid-template-columns: 1fr 1fr; } .perk-grid > div { border-bottom: 1px solid var(--line); } }
+    .fam-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .fam { display: flex; flex-direction: column; gap: 10px; min-height: 340px; padding: 28px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(160deg, var(--surface), var(--night-deep)); text-decoration: none; transition: border-color .25s, transform .25s; }
+    .fam:hover { border-color: var(--lichen); transform: translateY(-4px); color: inherit; }
+    .fam .n { font: 500 .8rem var(--mono); color: var(--lichen); letter-spacing: .14em; }
+    .fam .t { font-family: var(--display); font-size: clamp(3rem, 6vw, 4.6rem); text-transform: uppercase; line-height: 1; margin-top: auto; }
+    .fam .d { color: var(--muted); }
+    .fam .go { font: 500 .78rem var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    @media (max-width: 860px) { .fam-grid { grid-template-columns: 1fr; } .fam { min-height: 220px; } }
+    .creators { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+    .creators a { text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+    .creators img { width: 100%; height: auto; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; background: var(--surface); transition: transform .3s; }
+    .creators a:hover img { transform: translateY(-4px); }
+    .creators strong { margin-top: 10px; font-size: 1.05rem; }
+    .creators span { color: var(--muted); font-size: .92rem; }
+    @media (max-width: 860px) { .creators { grid-template-columns: 1fr 1fr; } }
+    .news { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; border: 1px solid var(--line); border-radius: 18px; padding: 48px; background: var(--surface); }
+    .news form { display: grid; gap: 12px; }
+    .consent { font-size: .85rem; color: var(--muted); }
+    @media (max-width: 860px) { .news { grid-template-columns: 1fr; padding: 28px; gap: 24px; } }
+  </style>
   <script>
     import { fillSamples } from '../scripts/samples';
     fillSamples();
+    const form = document.getElementById('news') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('news-msg')!; msg.hidden = false;
+      try {
+        const res = await fetch(`${form.dataset.api}/api/waitlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: new FormData(form).get('email'), source: 'site' }) });
+        if (!res.ok) throw new Error();
+        msg.textContent = 'C’est noté. Bienvenue dans le clan.'; form.reset();
+      } catch { msg.textContent = 'Une erreur est survenue, réessaie dans un instant.'; }
+    });
   </script>
 </Base>

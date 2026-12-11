@@ -104,8 +104,8 @@ export function mockupSvg(support: SupportId, color: string, slug: string): stri
   const ink = isApparel ? garment(color).ink : OBJECT_INK;
   const [x, y, w, h] = AREA[support];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" role="img" aria-label="Aperçu : ${slug} en ${support}" style="display:block;width:100%;height:auto">
-    <defs><radialGradient id="bg-${support}" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#f1ede4"/><stop offset="1" stop-color="#ddd6c7"/></radialGradient></defs>
-    <rect width="400" height="500" fill="url(#bg-${support})"/><ellipse cx="200" cy="470" rx="130" ry="10" fill="#000" opacity=".12"/>
+    <defs><radialGradient id="bg-${support}" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#5a615b"/><stop offset="1" stop-color="#2c302d"/></radialGradient></defs>
+    <rect width="400" height="500" fill="url(#bg-${support})"/><ellipse cx="200" cy="470" rx="130" ry="10" fill="#000" opacity=".35"/>
     ${body(support, color)}
     <svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="color:${ink}">${artFor(slug, isApparel && !isLightColor(color))}</svg></svg>`;
 }

@@ -4,7 +4,9 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import '@fontsource/big-shoulders-display/800';
-import '@fontsource/grenze-gotisch/700';
+import '@fontsource/anton';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import '@fontsource/jetbrains-mono/500.css';
@@ -25,6 +27,7 @@ import { LINES } from '../../shared/catalog';
 
 interface Props { title: string; description?: string }
 const { title, description = `${BRAND.promise} Vêtements viking fabriqués à la demande en Europe.` } = Astro.props;
+const path = Astro.url.pathname;
 const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
 ---
 <!doctype html>
@@ -44,26 +47,28 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <div class="bar">Livraison offerte dès 69 € · Fabriqué à la demande en Europe</div>
     <header class="site">
       <div class="wrap">
-        <a class="logo" href="/">{BRAND.name}</a>
+        <a class="logo" href="/">Viking<span>.</span>Avenue</a>
         <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-main"><span></span><span></span><span></span></button>
-        <nav class="main" id="menu-main">
-          <a href="/boutique">Boutique</a>
-          {LINES.filter((l) => l.id !== 'clan').map((l) => <a href={`/collections/${l.id}`}>{l.name}</a>)}
-          <a href="/collections/packs">Packs</a>
-          <a class="accent" href="/creer">Créer ma pièce</a>
+        <nav class="main" id="menu-main" aria-label="Navigation principale">
+          <a href="/boutique" aria-current={path.startsWith('/boutique') || path.startsWith('/produits') ? 'page' : undefined}>Boutique</a>
+          <a href="/collections" aria-current={path.startsWith('/collections') ? 'page' : undefined}>Collections</a>
+          <a href="/creer" aria-current={['/creer', '/cadeaux', '/quiz', '/runes', '/phrase', '/saga', '/equipage', '/bouclier', '/nom-viking', '/arbre'].some((x) => path.startsWith(x)) ? 'page' : undefined}>Personnaliser</a>
+          <a href="/notre-histoire" aria-current={path.startsWith('/notre-histoire') ? 'page' : undefined}>Notre histoire</a>
         </nav>
         <a class="cart-link" href="/panier">Panier (<span data-cart-count>0</span>)</a>
       </div>
     </header>
-    <div class="rune-band" aria-hidden="true">ᚠᚢᚦᚬᚱᚴ ᚼᚾᛁᛅᛋ ᛏᛒᛘᛚᛦ ᚠᚢᚦᚬᚱᚴ ᚼᚾᛁᛅᛋ ᛏᛒᛘᛚᛦ ᚠᚢᚦᚬᚱᚴ ᚼᚾᛁᛅᛋ ᛏᛒᛘᛚᛦ ᚠᚢᚦᚬᚱᚴ</div>
     <main><slot /></main>
     <footer class="site">
-      <div class="wrap cols">
-        <div><strong>{BRAND.name}</strong><p>{BRAND.promise}<br />{BRAND.community}.</p></div>
-        <div><strong>Boutique</strong><a href="/boutique">Toutes les pièces</a>{LINES.map((l) => <a href={`/collections/${l.id}`}>{l.name}</a>)}<a href="/collections/packs">Packs</a></div>
-        <div><strong>Créer ma pièce</strong><a href="/creer">Tous les créateurs</a><a href="/cadeaux">Idées cadeaux</a><a href="/quiz">Quel viking es-tu ?</a><a href="/runes">Prénom en runes</a><a href="/phrase">Phrase en runes</a><a href="/saga">Notre saga</a><a href="/equipage">Équipage</a><a href="/bouclier">Bouclier du clan</a><a href="/nom-viking">Nom viking</a><a href="/arbre">Arbre du clan</a></div>
-        <div><strong>Aide</strong><a href="/livraison">Livraison</a><a href="/retours">Retours</a><a href="/guide-des-tailles">Guide des tailles</a></div>
-        <div><strong>Légal</strong><a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a></div>
+      <div class="wrap">
+        <div class="cols">
+          <div class="brandcol"><a class="logo" href="/">Viking<span>.</span>Avenue</a><p>{BRAND.promise}<br />Vêtements et objets personnalisés, imprimés à la demande en Europe.</p></div>
+          <div><strong>Boutique</strong><a href="/boutique">Toutes les pièces</a><a href="/collections">Collections</a><a href="/collections/packs">Packs</a></div>
+          <div><strong>Personnaliser</strong><a href="/creer">Tous les créateurs</a><a href="/cadeaux">Idées cadeaux</a><a href="/quiz">Quel viking es-tu ?</a><a href="/runes">Prénom en runes</a><a href="/saga">Notre saga</a><a href="/equipage">Équipage</a></div>
+          <div><strong>Aide</strong><a href="/livraison">Livraison</a><a href="/retours">Retours</a><a href="/guide-des-tailles">Guide des tailles</a><a href="/notre-histoire">Notre histoire</a></div>
+          <div><strong>Légal</strong><a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a></div>
+        </div>
+        <div class="legal"><span>© {new Date().getFullYear()} {BRAND.name}</span><span>Fabriqué à la demande · Livraison en Europe</span></div>
       </div>
     </footer>
     <script>

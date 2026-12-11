@@ -1,0 +1,39 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LINES } from '../../../shared/catalog';
+import { storefrontDesigns } from '../../lib/storefront';
+const all = (await storefrontDesigns()).filter((d) => !d.generator);
+const nums = ['01', '02', '03'];
+---
+<Base title="Collections" description="Les collections Viking Avenue : des pièces à porter, à offrir ou à créer pour toi.">
+  <section style="padding-bottom:32px">
+    <div class="wrap">
+      <p class="eyebrow">Collections</p>
+      <h1>Trois façons de porter ton clan</h1>
+      <p class="muted" style="max-width:560px">Chaque collection existe en sweat, t-shirt, affiche, mug et plus encore.</p>
+    </div>
+  </section>
+  <section style="padding-top:0">
+    <div class="wrap coll-list">
+      {LINES.map((l, i) => (
+        <a class="coll" href={`/collections/${l.id}`}>
+          <span class="n">{nums[i] ?? ''}</span>
+          <span class="t">{l.name}</span>
+          <span class="d">{l.tagline}</span>
+          <span class="c">{all.filter((d) => d.line === l.id).length} designs →</span>
+        </a>
+      ))}
+      <a class="coll" href="/collections/packs"><span class="n">+</span><span class="t">Packs</span><span class="d">Plusieurs pièces, un prix. Livraison offerte.</span><span class="c">Voir les packs →</span></a>
+    </div>
+  </section>
+  <style>
+    .coll-list { border-top: 1px solid var(--line); }
+    .coll { display: grid; grid-template-columns: 70px 1.2fr 1.6fr auto; gap: 20px; align-items: center; padding: 34px 4px; border-bottom: 1px solid var(--line); text-decoration: none; transition: padding .25s, background .25s; }
+    .coll:hover { padding-left: 20px; background: var(--surface); color: inherit; }
+    .coll .n { font: 500 0.85rem var(--mono); color: var(--lichen); letter-spacing: .12em; }
+    .coll .t { font-family: var(--display); font-size: clamp(2.2rem, 5vw, 4rem); text-transform: uppercase; line-height: 1; }
+    .coll .d { color: var(--muted); }
+    .coll .c { font: 500 0.78rem var(--mono); text-transform: uppercase; letter-spacing: .1em; }
+    @media (max-width: 760px) { .coll { grid-template-columns: 1fr; gap: 6px; } }
+  </style>
+</Base>

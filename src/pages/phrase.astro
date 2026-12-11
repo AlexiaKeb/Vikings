@@ -41,7 +41,7 @@ import Suggestions from '../components/Suggestions.astro';
       const t = text.value.trim().replace(/\s+/g, ' ');
       const futhark = (app.querySelector<HTMLInputElement>('[name=futhark]:checked')!).value as Futhark;
       const runes = toRunes(t, futhark) || 'ᚴᛚᛅᚾ';
-      const c: Creation = { generator: 'phrase', label: (t || 'Ma phrase').slice(0, 30), runes, params: { text: t.slice(0, 40), futhark }, bg: '#1b1a17', ink: '#e4d8c3' };
+      const c: Creation = { generator: 'phrase', label: (t || 'Ma phrase').slice(0, 30), runes, params: { text: t.slice(0, 40), futhark }, bg: '#0f1214', ink: '#efe9dd' };
       previewInto(img, c);
       if (t) publishCreation(c);
     }

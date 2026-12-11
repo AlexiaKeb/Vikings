@@ -42,7 +42,7 @@ const OCCASIONS = [['mariage', 'Mariage'], ['naissance', 'Naissance'], ['anniver
       const names = val('sg-names'), place = val('sg-place');
       const runes = toRunes(TITLE[occ.value], 'recent');
       const c: Creation = { generator: 'saga', label: [names || TITLE[occ.value], date].filter(Boolean).join(' · ').slice(0, 30), runes,
-        params: { occasion: occ.value, occasionLabel: occ.dataset.label, names, date, place }, bg: '#1c2a30', ink: '#c9a24b' };
+        params: { occasion: occ.value, occasionLabel: occ.dataset.label, names, date, place }, bg: '#0f1214', ink: '#efe9dd' };
       previewInto(img, c);
       if (date) publishCreation(c);
     }

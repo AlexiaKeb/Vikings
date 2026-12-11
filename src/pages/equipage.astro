@@ -35,7 +35,7 @@ import Suggestions from '../components/Suggestions.astro';
       const team = (document.getElementById('eq-team') as HTMLInputElement).value.trim();
       const members = [...app.querySelectorAll<HTMLInputElement>('.eq-m')].map((i) => i.value.trim()).filter(Boolean).slice(0, 10);
       const runes = toRunes(team, 'recent') || 'ᚴᛚᛅᚾ';
-      const c: Creation = { generator: 'equipage', label: (team || 'Équipage').slice(0, 30), runes, params: { team, members }, bg: '#2f3e2c', ink: '#f4efe6' };
+      const c: Creation = { generator: 'equipage', label: (team || 'Équipage').slice(0, 30), runes, params: { team, members }, bg: '#0f1214', ink: '#efe9dd' };
       previewInto(img, c);
       if (team) publishCreation(c);
     }

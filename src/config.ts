@@ -8,7 +8,7 @@ const API_URL = rawApi
 export const BRAND = {
   name: 'Viking Avenue',
   promise: 'Porte ton clan.',
-  community: '160 000 membres dans le clan',
+  community: 'Nordic streetwear',
   // URL du Worker (paiement, liste d'attente, back-office). Pour un Worker local : PUBLIC_API_URL=http://localhost:8787
   apiUrl: API_URL,
   // Identifiant du pixel Meta (public, pas un secret).

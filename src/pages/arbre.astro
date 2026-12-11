@@ -73,7 +73,7 @@ const KIDS = ['Léa', 'Hugo', 'Emma', '', '', ''];
       document.getElementById('t-year')!.textContent = year ? `FONDÉ EN ${year}` : '';
       document.getElementById('t-parents')!.replaceChildren(...parents.map((p) => chip(p, true)));
       document.getElementById('t-kids')!.replaceChildren(...kids.map((k) => chip(k, false)));
-      if (family) publishCreation({ generator: 'arbre', label: `Clan ${family}`.slice(0, 30), runes, params: { family, year, parents, kids }, bg: '#1c2a30', ink: '#c9a24b' });
+      if (family) publishCreation({ generator: 'arbre', label: `Clan ${family}`.slice(0, 30), runes, params: { family, year, parents, kids }, bg: '#0f1214', ink: '#efe9dd' });
     }
     app.addEventListener('input', render);
     render();
