@@ -16,18 +16,18 @@ for (const d of all.slice(0, 4)) {
   pieces.push({ d, main, photos, front: views[0], back: views[1], from: Math.min(...d.supports.map((x) => SUPPORTS[x].priceCents)) });
 }
 const universes = [
-  { name: 'Totem', text: 'Loup, corbeau, cerf : des emblèmes dessinés comme des logos.', img: '/photos/totem', href: '/collections' },
-  { name: 'Clan', text: 'Ton nom, ta famille, ton blason. Fait pour toi.', img: '/photos/clan', href: '/creer' },
-  { name: 'North', text: 'Fjords, montagnes, mer : le Nord en grand format.', img: '/photos/north', href: '/collections' },
+  { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble, sur la poitrine.', img: '/photos/u-totem', href: '/collections' },
+  { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/u-clan', href: '/creer' },
+  { name: 'North', text: 'Le Nord version ville : béton, pierre et grands espaces.', img: '/photos/u-quai', href: '/collections' },
 ];
 ---
 <Base title={BRAND.name}>
   <section class="hero2">
-    <img class="hero2-img" src="/photos/hero.webp" alt="Homme portant un sweat à capuche noir à emblème de loup devant une architecture nordique" fetchpriority="high" />
+    <img class="hero2-img" src="/photos/urban.webp" alt="Un homme en sweat à capuche loup et une femme en t-shirt Yggdrasil, sous un pont, sur les quais" fetchpriority="high" />
     <div class="hero2-shade"></div>
     <div class="wrap hero2-in">
       <p class="kicker">Nordic streetwear</p>
-      <h1>Porte<br />ton clan.</h1>
+      <h1>Porte ton clan.</h1>
       <p class="sub">Le Nord, à ta façon.</p>
       <div class="hero2-actions">
         <a class="cta" href="/boutique">Découvrir la collection</a>
@@ -42,7 +42,7 @@ const universes = [
       <div class="uni-grid">
         {universes.map((u, i) => (
           <a class={`u u${i + 1}`} href={u.href}>
-            <img src={`${u.img}-s.webp`} srcset={`${u.img}-s.webp 1024w, ${u.img}.webp 2048w`} sizes="(max-width: 800px) 100vw, 33vw" alt="" loading="lazy" />
+            <img src={`${u.img}.webp`} alt="" loading="lazy" />
             <span class="u-txt"><strong>{u.name}</strong><em>{u.text}</em><b>Explorer →</b></span>
           </a>
         ))}
@@ -71,12 +71,13 @@ const universes = [
   </section>
 
   <section class="perso">
-    <img src="/photos/clan.webp" alt="" loading="lazy" />
-    <div class="perso-shade"></div>
-    <div class="wrap perso-in">
-      <h2>Ton nom.<br />Ton emblème.</h2>
-      <p>Crée une pièce qui n’existe qu’une fois. Aperçu avant d’acheter, imprimée à la demande.</p>
-      <a class="cta" href="/creer">Personnaliser ma pièce</a>
+    <div class="wrap perso-grid">
+      <div class="perso-in">
+        <h2>Ton nom.<br />Ton emblème.</h2>
+        <p>Crée une pièce qui n’existe qu’une fois. Aperçu avant d’acheter, imprimée à la demande.</p>
+        <a class="cta" href="/creer">Personnaliser ma pièce</a>
+      </div>
+      <img src="/photos/u-clan.webp" alt="T-shirt écru avec un arbre de vie et deux corbeaux" loading="lazy" />
     </div>
   </section>
 
@@ -102,27 +103,29 @@ const universes = [
 
   <style>
     .hero2, .uni, .shop, .perso, .facts { --sans: 'Inter', system-ui, sans-serif; }
-    .hero2 { position: relative; min-height: min(88vh, 820px); display: flex; align-items: flex-end; overflow: hidden; padding: 0; }
-    .hero2-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 30%; }
-    .hero2-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(21,23,22,.88) 0%, rgba(21,23,22,.45) 45%, rgba(21,23,22,0) 70%), linear-gradient(0deg, rgba(21,23,22,.7), rgba(21,23,22,0) 40%); }
-    .hero2-in, .perso-in { width: 100%; }
-    .hero2-in { position: relative; padding-top: 120px; padding-bottom: 72px; }
-    .kicker { font: 500 .8rem 'Inter'; letter-spacing: .22em; text-transform: uppercase; margin: 0 0 18px; color: var(--chalk); opacity: .85; }
-    .hero2 h1 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: clamp(4rem, 10vw, 8.5rem); line-height: .92; margin: 0 0 18px; }
+    .hero2 { position: relative; min-height: max(100vh, 760px); display: flex; align-items: flex-end; overflow: hidden; padding: 0; }
+    .hero2-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; }
+    .hero2-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(16,14,13,.95) 0%, rgba(16,14,13,.7) 28%, rgba(16,14,13,0) 62%), linear-gradient(90deg, rgba(16,14,13,.55), rgba(16,14,13,0) 55%); }
+    .hero2::after, .perso::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .18; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    .hero2-in { width: 100%; }
+    .hero2-in { position: relative; padding-top: 120px; padding-bottom: 56px; }
+    .kicker { font: 600 .8rem 'Inter'; letter-spacing: .22em; text-transform: uppercase; margin: 0 0 18px; color: #d9684d; }
+    .hero2 h1 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: clamp(3.4rem, 8vw, 7rem); line-height: .95; margin: 0 0 14px; }
     .sub { font: 600 clamp(1.1rem, 2vw, 1.5rem) 'Space Grotesk', sans-serif; margin: 0 0 32px; color: var(--chalk); }
     .hero2-actions { display: flex; flex-wrap: wrap; gap: 14px; }
     .cta { display: inline-flex; align-items: center; justify-content: center; padding: 17px 34px; border-radius: 999px; background: var(--chalk); color: var(--charcoal); font: 600 .9rem 'Inter'; letter-spacing: .04em; text-decoration: none; border: 1.5px solid var(--chalk); transition: background .2s, color .2s, transform .2s; }
-    .cta:hover { background: var(--lichen); border-color: var(--lichen); color: var(--charcoal); transform: translateY(-2px); }
+    .cta { --red: #b3472f; }
+    .cta:hover { background: var(--red); border-color: var(--red); color: var(--chalk); transform: translateY(-2px); }
     .cta.line { background: rgba(21,23,22,.35); color: var(--chalk); backdrop-filter: blur(6px); }
     .cta.line:hover { background: var(--chalk); color: var(--charcoal); border-color: var(--chalk); }
     .head2 { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 28px; }
     .head2 h2 { font: 700 clamp(1.6rem, 3vw, 2.2rem) 'Space Grotesk', sans-serif; text-transform: none; letter-spacing: -.01em; margin: 0; }
-    .head2 a { font: 500 .9rem 'Inter'; color: var(--chalk); text-decoration: none; border-bottom: 1px solid var(--moss); padding-bottom: 2px; }
+    .head2 a { font: 500 .9rem 'Inter'; color: var(--chalk); text-decoration: none; border-bottom: 1px solid #b3472f; padding-bottom: 2px; }
     .uni, .shop { padding: 72px 0 0; }
     .uni-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
     .u { position: relative; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 3 / 4; color: var(--chalk); text-decoration: none; }
     .u img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s; }
-    .u1 img { object-position: 62% 50%; } .u2 img { object-position: 50% 50%; } .u3 img { object-position: 50% 50%; }
+    
     .u:hover img { transform: scale(1.05); }
     .u::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(21,23,22,.92), rgba(21,23,22,.2) 50%, rgba(21,23,22,0) 70%); }
     .u-txt { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 24px; display: grid; gap: 6px; }
@@ -141,17 +144,18 @@ const universes = [
     .p-name { font: 600 1rem 'Space Grotesk', sans-serif; }
     .p-price { font: 500 .95rem 'Inter'; white-space: nowrap; }
     .p-sub { display: block; margin-top: 2px; font: 400 .82rem 'Inter'; color: var(--muted); }
-    .perso { position: relative; margin-top: 72px; min-height: 520px; display: flex; align-items: center; overflow: hidden; }
-    .perso > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-    .perso-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(21,23,22,.9), rgba(21,23,22,.55) 50%, rgba(21,23,22,.1)); }
-    .perso-in { position: relative; padding-block: 80px; }
+    .perso { margin-top: 72px; padding: 0; }
+    .perso-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+    .perso-grid img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; max-height: 620px; }
+    .perso-in { padding-block: 40px; }
     .perso h2 { font: 400 clamp(2.8rem, 6vw, 5rem)/.95 'Anton', Impact, sans-serif; text-transform: uppercase; margin: 0 0 16px; }
     .perso p { max-width: 440px; margin: 0 0 28px; font: 400 1.05rem 'Inter'; opacity: .9; }
+    @media (max-width: 900px) { .perso-grid { grid-template-columns: 1fr; gap: 24px; } }
     .facts { padding: 48px 0; }
     .facts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
     .facts strong { display: block; font: 600 1.05rem 'Space Grotesk', sans-serif; margin-bottom: 4px; }
     .facts span { color: var(--muted); font: 400 .92rem 'Inter'; }
-    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 4 / 5; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { min-height: 92vh; } .hero2-shade { background: linear-gradient(0deg, rgba(21,23,22,.9), rgba(21,23,22,.2) 70%); } .hero2-img { object-position: 78% 40%; } .head2 { flex-direction: column; gap: 6px; } }
+    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 4 / 5; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { display: block; min-height: 0; } .hero2-img { position: static; height: 68vh; } .hero2-shade { display: none; } .hero2::after { display: none; } .hero2-in { padding-top: 28px; padding-bottom: 36px; } .head2 { flex-direction: column; gap: 6px; } }
     .news { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; border: 1px solid var(--line); border-radius: 18px; padding: 48px; background: var(--surface); }
     .news form { display: grid; gap: 12px; }
     .consent { font-size: .85rem; color: var(--muted); }
