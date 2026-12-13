@@ -18,7 +18,7 @@ for (const d of all.slice(0, 4)) {
 const universes = [
   { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble.', img: '/photos/totem', href: '/collections' },
   { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/clan', href: '/creer' },
-  { name: 'North', text: 'Montagnes, fjords, aurores : le Nord en grand.', img: '/photos/north', href: '/collections' },
+  { name: 'North', text: 'Drakkar, aurores, mers du Nord : le grand large.', img: '/photos/north', href: '/collections' },
 ];
 ---
 <Base title={BRAND.name}>
@@ -123,7 +123,7 @@ const universes = [
     .head2 a { font: 500 .9rem 'Inter'; color: var(--chalk); text-decoration: none; border-bottom: 1px solid #b3472f; padding-bottom: 2px; }
     .uni, .shop { padding: 72px 0 0; }
     .uni-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .u { position: relative; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 6 / 7; color: var(--chalk); text-decoration: none; }
+    .u { position: relative; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 1 / 1; color: var(--chalk); text-decoration: none; }
     .u img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s; }
     
     .u:hover img { transform: scale(1.05); }
@@ -134,7 +134,7 @@ const universes = [
     .u-txt b { font: 600 .8rem 'Inter'; letter-spacing: .1em; text-transform: uppercase; margin-top: 6px; }
     .pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 16px; }
     .p { display: block; text-decoration: none; color: var(--chalk); }
-    .p-img { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; background: #1d201e; }
+    .p-img { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 4px; background: #1d201e; }
     .p-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .4s, transform .6s; }
     .p-img .b { opacity: 0; }
     .p:hover .p-img .b { opacity: 1; }
@@ -146,7 +146,7 @@ const universes = [
     .p-sub { display: block; margin-top: 2px; font: 400 .82rem 'Inter'; color: var(--muted); }
     .perso { margin-top: 72px; padding: 0; }
     .perso-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
-    .perso-grid img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; max-height: 620px; }
+    .perso-grid img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; max-height: 620px; }
     .perso-in { padding-block: 40px; }
     .perso h2 { font: 400 clamp(2.8rem, 6vw, 5rem)/.95 'Anton', Impact, sans-serif; text-transform: uppercase; margin: 0 0 16px; }
     .perso p { max-width: 440px; margin: 0 0 28px; font: 400 1.05rem 'Inter'; opacity: .9; }
@@ -155,7 +155,7 @@ const universes = [
     .facts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
     .facts strong { display: block; font: 600 1.05rem 'Space Grotesk', sans-serif; margin-bottom: 4px; }
     .facts span { color: var(--muted); font: 400 .92rem 'Inter'; }
-    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 6 / 7; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { display: block; min-height: 0; aspect-ratio: auto; } .hero2-img { position: static; height: 68vh; } .hero2-shade { display: none; } .hero2::after { display: none; } .hero2-in { padding-top: 28px; padding-bottom: 36px; } .head2 { flex-direction: column; gap: 6px; } }
+    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 1 / 1; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { display: block; min-height: 0; aspect-ratio: auto; } .hero2-img { position: static; height: 68vh; } .hero2-shade { display: none; } .hero2::after { display: none; } .hero2-in { padding-top: 28px; padding-bottom: 36px; } .head2 { flex-direction: column; gap: 6px; } }
     .news { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; border: 1px solid var(--line); border-radius: 18px; padding: 48px; background: var(--surface); }
     .news form { display: grid; gap: 12px; }
     .consent { font-size: .85rem; color: var(--muted); }
