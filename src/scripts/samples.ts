@@ -7,7 +7,7 @@ const r = (t: string) => toRunes(t, 'recent');
 const base = { bg: '#0f1214', ink: '#efe9dd' };
 export const SAMPLES: Record<string, Creation> = {
   runes: { generator: 'runes', label: 'Astrid', runes: r('Astrid'), params: { name: 'Astrid', futhark: 'recent', frame: 'fin', emblem: 'loup' }, ...base },
-  bouclier: { generator: 'bouclier', label: 'Clan Ragnar', runes: r('Ragnar'), params: { clan: 'Ragnar', frame: 'reperes' }, ...base },
+  bouclier: { generator: 'bouclier', label: 'Clan Ragnar', runes: r('Ragnar'), params: { v: 2, clan: 'Ragnar', animal: 'ours', symbol: 'hache', palette: 'noir-argent', motto: 'Fort ensemble' }, ...base },
   'nom-viking': { generator: 'nom-viking', label: 'Ragna Louve', runes: r('Ragna'), params: { name: 'Ragna', patronym: 'fille de Sven', nickname: 'la Louve', frame: 'fin', emblem: 'loup' }, ...base },
   quiz: { generator: 'quiz', label: 'Skald', runes: r('Skald'), params: { title: 'Skald', first: 'Chroniqueur du clan', motto: 'Les mots survivent aux épées.', frame: 'reperes', emblem: 'loup' }, ...base },
   saga: { generator: 'saga', label: 'Claire & Thomas', runes: r('Notre mariage'), params: { names: 'Claire & Thomas', date: '15 juin 2019', place: 'Saint-Malo', occasionLabel: 'Mariage', frame: 'fin' }, ...base },

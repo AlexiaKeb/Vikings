@@ -18,6 +18,7 @@
 - [x] Générateurs bouclier, nom viking, arbre du clan + bloc de suggestions + enregistrement des créations
 - [x] Back-office : tableau de bord, commandes (production, remboursement), marges, créations (relance), clients, codes promo
 - [ ] Génération automatique des fichiers d'impression personnalisés (aujourd'hui : dépôt manuel dans R2)
+- [x] Crée ton clan (/clan) : parcours en 5 étapes, moteur de composition unique (aperçu = fichier d’impression), contrôle qualité ; illustrations à fournir en haute définition (voir src/clan/LISEZ-MOI.md)
 - [x] Back-office : page Analyses (période libre, comparaison, par pièce, nouveaux/fidèles, pays, export CSV)
 - [x] Back-office : habillage et menu façon Shopify, page Paramètres (lecture seule)
 - [x] Réglages Général modifiables (table store_settings, route /api/admin/settings)

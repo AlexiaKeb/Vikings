@@ -3,6 +3,7 @@
 // « poster » (fond de couleur, pour affiche et toile). Tous à fond transparent sauf « poster ».
 import type { Creation } from './creation';
 import { applyArtStyle, drawFrame, emblemImage, TONE_INK, type Tone } from './artstyle';
+import { renderClan, toBlob } from '../clan/engine';
 
 export type ArtVariant = 'light' | 'dark' | 'poster';
 const INK = { light: '#efe4cf', dark: '#1b1a17' } as const;
@@ -33,6 +34,8 @@ async function shieldImage(): Promise<HTMLImageElement | null> {
 
 export async function renderArt(c: Creation, variant: ArtVariant): Promise<Blob> {
   await fontsReady();
+  // « Crée ton clan » (v2) : moteur de composition dédié, le même que l'aperçu de la page.
+  if (c.generator === 'bouclier' && (c.params as { v?: number }).v === 2) return toBlob((await renderClan(c.params as never, variant)).canvas);
   const poster = variant === 'poster';
   const W = poster ? 1800 : SIZE, H = SIZE;
   const canvas = document.createElement('canvas');

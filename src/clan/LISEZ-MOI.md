@@ -1,6 +1,6 @@
 # Bibliothèque graphique « Crée ton clan »
 
-Un élément = un fichier PNG. Dépose-le dans le bon dossier : il apparaît tout seul dans le configurateur
+Un élément = un fichier PNG. Dépose-le dans le bon dossier de `public/clan/` : il apparaît tout seul dans le configurateur
 au prochain déploiement (aucun code à modifier).
 
 | Dossier | Noms de fichier attendus |

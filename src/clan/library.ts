@@ -4,18 +4,19 @@
 export const NAME_MAX = 24;
 export const MOTTO_MAX = 40;
 
-export interface Asset { id: string; label: string; meaning?: string; file: string }
+/** « color » : illustration peinte, dessinée telle quelle. « ink » : trait sombre sur transparent, teinté à la couleur de la palette. */
+export interface Asset { id: string; label: string; meaning?: string; file: string; mode: 'color' | 'ink' }
 export const ANIMALS: Asset[] = [
-  { id: 'loup', label: 'Loup', meaning: 'Loyauté', file: '/clan/animaux/loup.png' },
-  { id: 'corbeau', label: 'Corbeau', meaning: 'Sagesse', file: '/clan/animaux/corbeau.png' },
-  { id: 'ours', label: 'Ours', meaning: 'Force', file: '/clan/animaux/ours.png' },
-  { id: 'cerf', label: 'Cerf', meaning: 'Noblesse', file: '/clan/animaux/cerf.png' },
+  { id: 'loup', label: 'Loup', meaning: 'Loyauté', file: '/clan/animaux/loup.png', mode: 'ink' },
+  { id: 'corbeau', label: 'Corbeau', meaning: 'Sagesse', file: '/clan/animaux/corbeau.png', mode: 'color' },
+  { id: 'ours', label: 'Ours', meaning: 'Force', file: '/clan/animaux/ours.png', mode: 'color' },
+  { id: 'cerf', label: 'Cerf', meaning: 'Noblesse', file: '/clan/animaux/cerf.png', mode: 'color' },
 ];
 export const SYMBOLS: Asset[] = [
-  { id: 'hache', label: 'Hache', file: '/clan/symboles/hache.png' },
-  { id: 'bouclier', label: 'Bouclier', file: '/clan/symboles/bouclier.png' },
-  { id: 'drakkar', label: 'Drakkar', file: '/clan/symboles/drakkar.png' },
-  { id: 'arbre', label: 'Arbre de vie', file: '/clan/symboles/arbre.png' },
+  { id: 'hache', label: 'Hache', file: '/clan/symboles/hache.png', mode: 'color' },
+  { id: 'bouclier', label: 'Bouclier', file: '/clan/symboles/bouclier.png', mode: 'color' },
+  { id: 'drakkar', label: 'Drakkar', file: '/clan/symboles/drakkar.png', mode: 'ink' },
+  { id: 'arbre', label: 'Arbre de vie', file: '/clan/symboles/arbre.png', mode: 'ink' },
 ];
 
 export interface Palette {
