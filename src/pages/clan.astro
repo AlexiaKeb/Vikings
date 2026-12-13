@@ -24,7 +24,8 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
       <div class="cc-grid">
         <div class="cc-stage-wrap">
           <div class="cc-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected="true" data-view="garment">Sur la pièce</button>
+            <button type="button" role="tab" aria-selected="true" data-view="garment">Aperçu rapide</button>
+            <button type="button" role="tab" aria-selected="false" data-view="real">Pièce réelle</button>
             <button type="button" role="tab" aria-selected="false" data-view="print">Fichier d’impression</button>
           </div>
           <div class="cc-stage" id="stage" data-view="garment">
@@ -37,6 +38,12 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
             </svg>
             <img id="art" alt="Aperçu du blason" width="900" height="900" />
             <span id="busy" class="cc-busy" hidden>Mise à jour…</span>
+            <div id="real" class="cc-real" hidden>
+              <img id="real-img" alt="Ton blason sur la vraie pièce" hidden />
+              <div id="real-views" class="cc-views"></div>
+              <p id="real-msg" class="cc-real-msg">Vois ton blason sur la vraie pièce, photographiée comme elle sera livrée.</p>
+              <button type="button" id="real-go" class="cc-btn">Générer l’aperçu de la pièce</button>
+            </div>
           </div>
           <ul class="cc-qc" id="qc" aria-live="polite"></ul>
           <div class="cc-actions">
@@ -136,8 +143,16 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     .cc-garment #g-hole { fill: rgba(0,0,0,.35); } .cc-garment #g-cord { stroke: rgba(255,255,255,.25); stroke-width: 3; stroke-linecap: round; }
     #art { position: absolute; left: 50%; top: 47%; width: 66%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); transition: opacity .25s; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
     .cc-stage[data-view=print] { background: repeating-conic-gradient(#2b2f31 0 25%, #202325 0 50%) 0 0 / 28px 28px; }
-    .cc-stage[data-view=print] .cc-garment { opacity: 0; }
+    .cc-stage[data-view=print] .cc-garment, .cc-stage[data-view=real] .cc-garment, .cc-stage[data-view=real] #art { opacity: 0; }
     .cc-stage[data-view=print] #art { left: 50%; top: 50%; width: 92%; filter: none; }
+    .cc-real { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: #121414; text-align: center; }
+    .cc-real[hidden], #real-img[hidden] { display: none; }
+    #real-img { max-width: 100%; max-height: 72%; object-fit: contain; border-radius: 6px; background: #fff; }
+    .cc-views { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .cc-views button { width: 54px; height: 54px; padding: 0; border: 1.5px solid #3f454a; border-radius: 6px; overflow: hidden; background: #fff; cursor: pointer; }
+    .cc-views button[aria-pressed=true] { border-color: var(--cc-silver); }
+    .cc-views img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cc-real-msg { color: #b9bec2; font-size: .85rem; margin: 0; max-width: 340px; }
     .cc-busy { position: absolute; right: 12px; top: 12px; font: 500 .75rem 'Inter'; color: #b9bec2; }
     .cc-qc { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; font: 400 .8rem 'Inter'; }
     .cc-qc li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; color: #b9bec2; }
@@ -193,7 +208,9 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
 
   <script>
     import { toRunes } from '../../shared/runes';
-    import { publishCreation } from '../scripts/creation';
+    import { publishCreation, saveCreation, currentCreation } from '../scripts/creation';
+    import { uploadArt } from '../scripts/printart';
+    import { SUPPORTS } from '../../shared/catalog';
     import { renderClan, toBlob, type QcItem, type Variant } from '../clan/engine';
     import { paletteById, type ClanParams } from '../clan/library';
 
@@ -220,7 +237,7 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     $('next').addEventListener('click', () => { if (step === 4) { document.getElementById('produits')?.scrollIntoView({ behavior: 'smooth' }); root.querySelector('.cc-stage-wrap')?.classList.add('show-extra'); } else showStep(step + 1); });
     root.querySelectorAll<HTMLButtonElement>('.cc-tabs button').forEach((b) => b.addEventListener('click', () => {
       root.querySelectorAll('.cc-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      stage.dataset.view = b.dataset.view!; refresh();
+      stage.dataset.view = b.dataset.view!; $('real').hidden = stage.dataset.view !== 'real'; if (stage.dataset.view !== 'real') refresh();
     }));
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -251,6 +268,28 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
       const { canvas } = await renderClan(params(), variantOf());
       const a = document.createElement('a'); a.href = URL.createObjectURL(await toBlob(canvas)); a.download = `clan-${(params().clan || 'blason').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
+    // Pièce réelle : mêmes appels que le bloc « Voir sur la pièce » (création enregistrée, fichier d'impression envoyé, aperçu demandé).
+    const api = root.dataset.api!;
+    const realMsg = $('real-msg'), realImg = $<HTMLImageElement>('real-img'), realGo = $<HTMLButtonElement>('real-go'), views = $('real-views');
+    let realFor = '';
+    const garmentColor = () => { const want = paletteById(picked('palette')).garmentLight ? 'Sable' : 'Noir'; return SUPPORTS.hoodie.colors.includes(want) ? want : SUPPORTS.hoodie.colors[0]; };
+    realGo.addEventListener('click', async () => {
+      const c = currentCreation(); const key = JSON.stringify([c?.params, garmentColor()]);
+      if (!c || !c.params || !(c.params as { animal?: string }).animal || !c.label.trim()) { realMsg.textContent = 'Choisis d’abord un nom de clan et un animal.'; return; }
+      realGo.disabled = true; realMsg.textContent = 'Ton aperçu se prépare, compte environ une minute…';
+      try {
+        const id = await saveCreation(api);
+        if (!id || !(await uploadArt(api, id, c))) throw new Error('save');
+        const res = await fetch(`${api}/api/creations/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ creation: id, support: 'hoodie', color: garmentColor() }) });
+        const data = (await res.json().catch(() => ({}))) as { urls?: string[] };
+        if (!res.ok || !data.urls?.length) throw new Error('preview');
+        const show = (u: string) => { realImg.src = u; realImg.hidden = false; views.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.u === u))); };
+        views.replaceChildren(...data.urls.map((u) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = u; b.setAttribute('aria-label', 'Changer de vue'); const i = document.createElement('img'); i.src = u; i.alt = ''; b.append(i); b.addEventListener('click', () => show(u)); return b; }));
+        show(data.urls[0]); realFor = key; realMsg.textContent = 'Touche une miniature pour changer de vue.'; realGo.textContent = 'Actualiser l’aperçu';
+      } catch { realMsg.textContent = 'Aperçu indisponible pour l’instant. Réessaie dans un instant.'; }
+      realGo.disabled = false;
+    });
+    root.addEventListener('input', () => { if (realFor && stage.dataset.view === 'real') realMsg.textContent = 'Tu as modifié ton blason : actualise l’aperçu pour le voir sur la pièce.'; });
     root.addEventListener('input', refresh); root.addEventListener('change', refresh);
     showStep(0); draw();
   </script>
