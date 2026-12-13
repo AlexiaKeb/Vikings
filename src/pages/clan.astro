@@ -24,11 +24,11 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
       <div class="cc-grid">
         <div class="cc-stage-wrap">
           <div class="cc-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected="true" data-view="garment">Aperçu rapide</button>
-            <button type="button" role="tab" aria-selected="false" data-view="real">Pièce réelle</button>
+            <button type="button" role="tab" aria-selected="true" data-view="real">Pièce réelle</button>
+            <button type="button" role="tab" aria-selected="false" data-view="garment">Aperçu rapide</button>
             <button type="button" role="tab" aria-selected="false" data-view="print">Fichier d’impression</button>
           </div>
-          <div class="cc-stage" id="stage" data-view="garment">
+          <div class="cc-stage" id="stage" data-view="real">
             <svg class="cc-garment" viewBox="0 0 400 440" aria-hidden="true">
               <path id="g-body" d="M132 66 C160 96 240 96 268 66 L338 92 L388 306 L332 320 L320 188 L324 432 L76 432 L80 188 L68 320 L12 306 L62 92 Z" />
               <path id="g-pocket" d="M128 330 L272 330 L292 410 L108 410 Z" />
@@ -38,10 +38,10 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
             </svg>
             <img id="art" alt="Aperçu du blason" width="900" height="900" />
             <span id="busy" class="cc-busy" hidden>Mise à jour…</span>
-            <div id="real" class="cc-real" hidden>
+            <div id="real" class="cc-real">
               <img id="real-img" alt="Ton blason sur la vraie pièce" hidden />
               <div id="real-views" class="cc-views"></div>
-              <p id="real-msg" class="cc-real-msg">Vois ton blason sur la vraie pièce, photographiée comme elle sera livrée.</p>
+              <p id="real-msg" class="cc-real-msg">L’aperçu sur la vraie pièce se lance quand ton blason est composé.</p>
               <button type="button" id="real-go" class="cc-btn">Générer l’aperçu de la pièce</button>
             </div>
           </div>
@@ -143,9 +143,12 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     .cc-garment #g-hole { fill: rgba(0,0,0,.35); } .cc-garment #g-cord { stroke: rgba(255,255,255,.25); stroke-width: 3; stroke-linecap: round; }
     #art { position: absolute; left: 50%; top: 47%; width: 66%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); transition: opacity .25s; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
     .cc-stage[data-view=print] { background: repeating-conic-gradient(#2b2f31 0 25%, #202325 0 50%) 0 0 / 28px 28px; }
-    .cc-stage[data-view=print] .cc-garment, .cc-stage[data-view=real] .cc-garment, .cc-stage[data-view=real] #art { opacity: 0; }
+    .cc-stage[data-view=print] .cc-garment, .cc-stage.has-real[data-view=real] .cc-garment, .cc-stage.has-real[data-view=real] #art { opacity: 0; }
     .cc-stage[data-view=print] #art { left: 50%; top: 50%; width: 92%; filter: none; }
-    .cc-real { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: #121414; text-align: center; }
+    .cc-real { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; background: transparent; text-align: center; pointer-events: none; }
+    .cc-real > * { pointer-events: auto; }
+    .cc-stage.has-real .cc-real { justify-content: center; background: #121414; }
+    .cc-real:not(:has(#real-img:not([hidden]))) .cc-real-msg { background: rgba(18,20,20,.8); padding: 6px 10px; border-radius: 6px; }
     .cc-real[hidden], #real-img[hidden] { display: none; }
     #real-img { max-width: 100%; max-height: 72%; object-fit: contain; border-radius: 6px; background: #fff; }
     .cc-views { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -237,7 +240,7 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     $('next').addEventListener('click', () => { if (step === 4) { document.getElementById('produits')?.scrollIntoView({ behavior: 'smooth' }); root.querySelector('.cc-stage-wrap')?.classList.add('show-extra'); } else showStep(step + 1); });
     root.querySelectorAll<HTMLButtonElement>('.cc-tabs button').forEach((b) => b.addEventListener('click', () => {
       root.querySelectorAll('.cc-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      stage.dataset.view = b.dataset.view!; $('real').hidden = stage.dataset.view !== 'real'; if (stage.dataset.view !== 'real') refresh();
+      stage.dataset.view = b.dataset.view!; $('real').hidden = stage.dataset.view !== 'real'; refresh();
     }));
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -285,10 +288,20 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
         if (!res.ok || !data.urls?.length) throw new Error('preview');
         const show = (u: string) => { realImg.src = u; realImg.hidden = false; views.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.u === u))); };
         views.replaceChildren(...data.urls.map((u) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = u; b.setAttribute('aria-label', 'Changer de vue'); const i = document.createElement('img'); i.src = u; i.alt = ''; b.append(i); b.addEventListener('click', () => show(u)); return b; }));
-        show(data.urls[0]); realFor = key; realMsg.textContent = 'Touche une miniature pour changer de vue.'; realGo.textContent = 'Actualiser l’aperçu';
+        show(data.urls[0]); stage.classList.add('has-real'); realFor = key; realMsg.textContent = 'Touche une miniature pour changer de vue.'; realGo.textContent = 'Actualiser l’aperçu';
       } catch { realMsg.textContent = 'Aperçu indisponible pour l’instant. Réessaie dans un instant.'; }
       realGo.disabled = false;
     });
+    // Lancement automatique : dès l'étape Couleurs, quand le blason n'a plus bougé depuis 2,5 s et qu'il diffère du dernier aperçu.
+    let autoTimer: ReturnType<typeof setTimeout> | undefined;
+    const autoReal = () => {
+      clearTimeout(autoTimer);
+      if (stage.dataset.view !== 'real' || step < 3 || realGo.disabled) return;
+      autoTimer = setTimeout(() => { const c = currentCreation(); if (c && JSON.stringify([c.params, garmentColor()]) !== realFor) realGo.click(); }, 2500);
+    };
+    root.addEventListener('input', autoReal); root.addEventListener('change', autoReal);
+    $('next').addEventListener('click', autoReal);
+    root.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', autoReal));
     root.addEventListener('input', () => { if (realFor && stage.dataset.view === 'real') realMsg.textContent = 'Tu as modifié ton blason : actualise l’aperçu pour le voir sur la pièce.'; });
     root.addEventListener('input', refresh); root.addEventListener('change', refresh);
     showStep(0); draw();
