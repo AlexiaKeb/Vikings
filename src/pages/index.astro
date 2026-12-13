@@ -16,9 +16,9 @@ for (const d of all.slice(0, 4)) {
   pieces.push({ d, main, photos, front: views[0], back: views[1], from: Math.min(...d.supports.map((x) => SUPPORTS[x].priceCents)) });
 }
 const universes = [
-  { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble, sur la poitrine.', img: '/photos/u-totem', href: '/collections' },
-  { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/u-clan', href: '/creer' },
-  { name: 'North', text: 'Le Nord version ville : béton, pierre et grands espaces.', img: '/photos/u-quai', href: '/collections' },
+  { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble.', img: '/photos/totem', href: '/collections' },
+  { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/clan', href: '/creer' },
+  { name: 'North', text: 'Montagnes, fjords, aurores : le Nord en grand.', img: '/photos/north', href: '/collections' },
 ];
 ---
 <Base title={BRAND.name}>
@@ -77,7 +77,7 @@ const universes = [
         <p>Crée une pièce qui n’existe qu’une fois. Aperçu avant d’acheter, imprimée à la demande.</p>
         <a class="cta" href="/creer">Personnaliser ma pièce</a>
       </div>
-      <img src="/photos/u-clan.webp" alt="T-shirt écru avec un arbre de vie et deux corbeaux" loading="lazy" />
+      <img src="/photos/perso-tee.webp" alt="T-shirt écru avec un arbre de vie et deux corbeaux" loading="lazy" />
     </div>
   </section>
 
@@ -123,7 +123,7 @@ const universes = [
     .head2 a { font: 500 .9rem 'Inter'; color: var(--chalk); text-decoration: none; border-bottom: 1px solid #b3472f; padding-bottom: 2px; }
     .uni, .shop { padding: 72px 0 0; }
     .uni-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .u { position: relative; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 3 / 4; color: var(--chalk); text-decoration: none; }
+    .u { position: relative; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 6 / 7; color: var(--chalk); text-decoration: none; }
     .u img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s; }
     
     .u:hover img { transform: scale(1.05); }
@@ -155,7 +155,7 @@ const universes = [
     .facts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
     .facts strong { display: block; font: 600 1.05rem 'Space Grotesk', sans-serif; margin-bottom: 4px; }
     .facts span { color: var(--muted); font: 400 .92rem 'Inter'; }
-    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 4 / 5; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { display: block; min-height: 0; aspect-ratio: auto; } .hero2-img { position: static; height: 68vh; } .hero2-shade { display: none; } .hero2::after { display: none; } .hero2-in { padding-top: 28px; padding-bottom: 36px; } .head2 { flex-direction: column; gap: 6px; } }
+    @media (max-width: 900px) { .pgrid { grid-template-columns: 1fr 1fr; } .uni-grid { grid-template-columns: 1fr; } .u { aspect-ratio: 6 / 7; } .facts-grid { grid-template-columns: 1fr; gap: 16px; } .hero2 { display: block; min-height: 0; aspect-ratio: auto; } .hero2-img { position: static; height: 68vh; } .hero2-shade { display: none; } .hero2::after { display: none; } .hero2-in { padding-top: 28px; padding-bottom: 36px; } .head2 { flex-direction: column; gap: 6px; } }
     .news { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; border: 1px solid var(--line); border-radius: 18px; padding: 48px; background: var(--surface); }
     .news form { display: grid; gap: 12px; }
     .consent { font-size: .85rem; color: var(--muted); }
