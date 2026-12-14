@@ -2,6 +2,7 @@
 // Printful reste la source des fiches : design, aperçus, couleurs, tailles, prix. Le site ne fait que les lire.
 import { pf, PF_PRODUCT } from './printful';
 import type { Env } from './env';
+import { registerPieces } from '../../shared/catalog';
 
 interface SyncVariant {
   id: number; name?: string; color?: string; size?: string; sku?: string; retail_price?: string; currency?: string;
@@ -48,4 +49,21 @@ export async function listStoreProducts(env: Env) {
     out.push(shape(p, one.result?.sync_variants ?? []));
   }
   return { products: out };
+}
+
+/** Pièces lues chez Printful, gardées 10 minutes (le paiement n'attend pas Printful à chaque commande). */
+let piecesCache: { at: number; products: ReturnType<typeof shape>[] } | undefined;
+export async function loadPieces(env: Env) {
+  if (!piecesCache || Date.now() - piecesCache.at > 10 * 60_000) {
+    try { piecesCache = { at: Date.now(), products: (await listStoreProducts(env)).products }; }
+    catch (e) { if (!piecesCache) throw e; }
+  }
+  registerPieces(piecesCache!.products);
+  return piecesCache!.products;
+}
+
+/** Version publique pour le site : rien de sensible, seulement ce qu'il faut pour afficher et vendre. */
+export async function publicPieces(env: Env) {
+  const products = await loadPieces(env);
+  return products.map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, variants: p.variants, colors: p.colors }));
 }

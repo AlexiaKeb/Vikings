@@ -1,6 +1,7 @@
 // Tests sans dépendance : `npm test`
 import { toRunes, tokenize } from '../shared/runes';
 import { priceCart, CartError } from '../shared/pricing';
+import { registerPieces } from '../shared/catalog';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -46,6 +47,15 @@ throws('Design inconnu refusé', () => priceCart([{ ...tee, design: 'pirate' }])
 throws('Taille inconnue refusée', () => priceCart([{ ...tee, size: 'XXXXL' }]));
 throws('Personnalisation sur un design non personnalisable refusée', () => priceCart([{ ...tee, personalization: 'Leif' }]));
 throws('Panier vide refusé', () => priceCart([]));
+
+// Pièces créées dans Printful : prix du site, variante réelle, aucune confiance dans le navigateur.
+registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoodie', variants: [{ id: 900, color: 'Black', size: 'M' }, { id: 901, color: 'Black', size: 'XL' }] }, { id: 102, title: 'Sans collection', line: null, support: 'hoodie', variants: [{ id: 1, color: 'Black', size: 'M' }] }]);
+const pf1 = priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'XL', quantity: 1 }]);
+eq('Pièce Printful : prix du site (69,90 €) et variante Printful', [pf1.subtotalCents, pf1.lines[0].variant], [6990, 901]);
+throws('Pièce Printful : taille inexistante refusée', () => priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'S', quantity: 1 }]));
+throws('Pièce Printful : couleur inexistante refusée', () => priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Noir', size: 'M', quantity: 1 }]));
+throws('Pièce Printful : support non proposé refusé', () => priceCart([{ design: 'pf-101', support: 'tshirt', color: 'Black', size: 'M', quantity: 1 }]));
+throws('Pièce sans collection reconnue : non vendue', () => priceCart([{ design: 'pf-102', support: 'hoodie', color: 'Black', size: 'M', quantity: 1 }]));
 
 console.log(failed ? `\n${failed} test(s) en échec` : '\nTous les tests passent');
 process.exit(failed ? 1 : 0);

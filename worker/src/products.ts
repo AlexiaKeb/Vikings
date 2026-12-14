@@ -5,6 +5,7 @@ import { AdminError } from './admin';
 import { getDesign } from '../../shared/catalog';
 import { publicColors } from './variants';
 import { publicPrices } from './prices';
+import { publicPieces } from './printful-products';
 
 export interface Override { design_slug: string; title: string | null; description: string | null; status: 'active' | 'draft'; tags: string[]; sort_order: number }
 
@@ -19,6 +20,7 @@ export async function publicCatalog(env: Env) {
   return {
     customDesigns,
     mockups,
+    pieces: await publicPieces(env).catch(() => []),
     supportColors: await publicColors(env),
     prices: await publicPrices(env),
     drafts: rows.filter((r) => r.status === 'draft').map((r) => r.design_slug),

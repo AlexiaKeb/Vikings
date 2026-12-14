@@ -27,6 +27,8 @@ export interface PricedLine extends CartLine {
   totalCents: number;
   /** Remise Pack Création sur la ligne (déjà déduite de totalCents). */
   discountCents: number;
+  /** Variante Printful de la pièce (couleur × taille), pour les pièces créées dans Printful. */
+  variant?: number;
 }
 
 export interface PricedCart {
@@ -65,13 +67,21 @@ export function priceLine(line: CartLine): PricedLine {
     unitCents = SUPPORTS[line.support].priceCents;
     label = `${design.name} — ${SUPPORTS[line.support].name}`;
   }
+  let variant: number | undefined;
   for (const s of items) {
     if (!design.supports.includes(s)) throw new CartError(`${design.name} n’existe pas en ${SUPPORTS[s].name}`);
-    if (!SUPPORTS[s].colors.includes(line.color)) throw new CartError('Couleur invalide');
+    if (!design.printful && !SUPPORTS[s].colors.includes(line.color)) throw new CartError('Couleur invalide');
   }
-  const sizes = line.size.split(',');
-  if (sizes.length !== items.length || sizes.some((sz, i) => !SUPPORTS[items[i]].sizes.includes(sz))) {
-    throw new CartError('Taille invalide');
+  if (design.printful) {
+    // Pièce Printful : la variante (couleur × taille) doit exister chez Printful. Le prix reste celui du support.
+    const v = design.printful.variants.find((x) => x.color === line.color && x.size === line.size);
+    if (!v) throw new CartError('Cette couleur ou cette taille n’est pas disponible.');
+    variant = v.id;
+  } else {
+    const sizes = line.size.split(',');
+    if (sizes.length !== items.length || sizes.some((sz, i) => !SUPPORTS[items[i]].sizes.includes(sz))) {
+      throw new CartError('Taille invalide');
+    }
   }
   if (design.limitedUntil && Date.now() > Date.parse(design.limitedUntil + 'T23:59:59+01:00')) {
     throw new CartError(`${design.name} n’est plus disponible`);
@@ -88,7 +98,7 @@ export function priceLine(line: CartLine): PricedLine {
     unitCents += getPersonalizationCents() * apparel;
     if (line.personalization) label += ` · « ${line.personalization} »`;
   }
-  return { ...line, quantity: qty, label, unitCents, totalCents: unitCents * qty, discountCents: 0 };
+  return { ...line, quantity: qty, label, unitCents, totalCents: unitCents * qty, discountCents: 0, ...(variant ? { variant } : {}) };
 }
 
 /** Clé qui regroupe les pièces d'une même création (même design, même personnalisation). */

@@ -22,7 +22,7 @@ import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registe
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
-import { listStoreProducts } from './printful-products';
+import { listStoreProducts, loadPieces } from './printful-products';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
 const json = (data: unknown, status = 200, origin = '*') =>
@@ -86,6 +86,7 @@ async function checkout(request: Request, env: Env, origin: string) {
   if (!EMAIL_RE.test(email) || email.length > 200) throw new CartError('Indique un email valide.');
   if (!/^\+?[0-9 .()-]{6,20}$/.test(phone) || phone.replace(/\D/g, '').length < 6) throw new CartError('Indique un numéro de téléphone valide.');
   // Prix recalculés à partir du catalogue : le navigateur n'envoie aucun prix.
+  await loadPieces(env).catch(() => undefined);
   const cart = priceCart(body.lines ?? []);
   // Chaque création citée doit exister (elle porte les réglages du fichier d'impression).
   const ids = [...new Set(cart.lines.map((l) => l.creation).filter((x): x is string => Boolean(x)))];

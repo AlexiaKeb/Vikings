@@ -17,9 +17,11 @@ const formats = [
   ...design.supports.map((s) => ({ value: `support:${s}`, label: SUPPORTS[s].name, cents: SUPPORTS[s].priceCents, items: [s] })),
   ...packs.map((p) => ({ value: `pack:${p.slug}`, label: p.name, cents: p.priceCents, items: p.items })),
 ];
-const colorsBySupport = Object.fromEntries(Object.values(SUPPORTS).filter((s) => s.kind === 'apparel').map((s) => [s.id, s.colors.map((c) => ({ name: c, hex: COLOR_HEX[c] ?? '#1f2123' }))]));
-const colors = formats[0].items.every((i) => SUPPORTS[i].kind === 'apparel') ? SUPPORTS[formats[0].items[0]].colors : SUPPORTS.hoodie.colors;
-const supportsInfo = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, { name: s.name, kind: s.kind, sizes: s.sizes }]));
+const pfv = design.printful;
+// Pièce Printful : couleurs et tailles réelles de la fiche Printful (les prix restent ceux du site).
+const colorsBySupport = Object.fromEntries(Object.values(SUPPORTS).filter((s) => s.kind === 'apparel').map((s) => [s.id, (pfv && design.supports.includes(s.id) ? pfv.colors : s.colors).map((c) => ({ name: c, hex: COLOR_HEX[c] ?? '#9aa093' }))]));
+const colors = pfv ? pfv.colors : formats[0].items.every((i) => SUPPORTS[i].kind === 'apparel') ? SUPPORTS[formats[0].items[0]].colors : SUPPORTS.hoodie.colors;
+const supportsInfo = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, { name: s.name, kind: s.kind, sizes: pfv && design.supports.includes(s.id) ? pfv.sizes : s.sizes }]));
 // Les designs des générateurs (hors runes) se créent d'abord sur leur page : la commande référence la création.
 const GENERATOR_PAGE: Record<string, string> = { bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre', phrase: '/phrase', saga: '/saga', equipage: '/equipage', quiz: '/quiz' };
 const generatorPage = design.generator ? GENERATOR_PAGE[design.generator] : undefined;
@@ -28,7 +30,7 @@ const productLd = {
   offers: { '@type': 'Offer', priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: 'https://schema.org/InStock' },
 };
 ---
-<Base title={design.name} description={design.story}>
+<Base title={design.name} description={design.story || undefined}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
   <div class="wrap product">
     <div class="gallery">
@@ -87,8 +89,7 @@ const productLd = {
         <li>✓ Paiement sécurisé par Stripe</li>
       </ul>
 
-      <h2 style="font-size:1.2rem">L’histoire</h2>
-      <p>{design.story}</p>
+      {design.story && <><h2 style="font-size:1.2rem">L’histoire</h2><p>{design.story}</p></>}
     </form>
     )}
   </div>

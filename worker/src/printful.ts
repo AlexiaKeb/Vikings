@@ -251,6 +251,20 @@ export function layerFor(url: string, area: { print_area_width?: number; print_a
 
 /** Crée la commande chez Printful (brouillon), puis la confirme si PRINTFUL_AUTO_CONFIRM = on. Retourne l'identifiant Printful. */
 export async function createPrintfulOrder(env: Env, reference: string, orderId: string, lines: PricedLine[], to: Address): Promise<{ id: string; confirmed: boolean }> {
+  // Pièces créées dans Printful : le design, la couleur et la taille sont déjà dans la variante synchronisée.
+  if (lines.some((l) => l.variant)) {
+    if (!lines.every((l) => l.variant)) throw new Error('Commande mixte : pièces Printful et anciennes pièces. Sépare-les.');
+    const created = await pf<{ result?: { id: number } }>(env, '/orders', {
+      external_id: reference, // = identifiant de session Stripe
+      shipping: 'STANDARD',
+      recipient: { name: to.name, address1: to.line1, address2: to.line2 ?? undefined, city: to.city, country_code: to.country, zip: to.postalCode, email: to.email, phone: to.phone ?? undefined },
+      items: lines.map((l, i) => ({ sync_variant_id: l.variant, quantity: l.quantity, external_id: `${orderId}-${i}` })),
+    });
+    const id = created.result?.id;
+    if (!id) throw new Error('Printful n’a pas créé la commande');
+    if (env.PRINTFUL_AUTO_CONFIRM === 'on') { await pf(env, `/orders/${id}/confirm`, {}); return { id: String(id), confirmed: true }; }
+    return { id: String(id), confirmed: false };
+  }
   const placements = new Map<number, Awaited<ReturnType<typeof placementFor>>>();
   const items: unknown[] = [];
   for (const [i, l] of lines.entries()) {

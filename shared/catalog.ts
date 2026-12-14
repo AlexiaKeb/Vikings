@@ -32,6 +32,8 @@ export interface Design {
   /** Design produit par un générateur : la commande doit référencer une création enregistrée. */
   generator?: GeneratorId;
   limitedUntil?: string; // date ISO de retrait (éditions limitées)
+  /** Pièce créée dans Printful (Ajouter un produit) : variantes réelles couleur × taille. Le prix reste celui du support. */
+  printful?: { productId: number; variants: { id: number; color: string; size: string }[]; colors: string[]; sizes: string[] };
 }
 
 export interface Pack {
@@ -160,6 +162,23 @@ export function isLightColor(name: string): boolean {
 /** Ajoute des designs créés dans le back-office (Studio) au catalogue, sans doublon. */
 export function registerDesigns(extra: Design[]) {
   for (const d of extra) { if (!DESIGNS.some((x) => x.slug === d.slug)) DESIGNS.push(d); }
+}
+
+/** Pièce Printful transmise par le Worker (build du site, panier). */
+export interface PieceRow { id: number; title: string; line: string | null; support: string | null; story?: string; variants: { id: number; color: string | null; size: string | null }[] }
+/** Remplace les pièces Printful du catalogue. Une pièce sans collection reconnue ou sans catégorie reconnue n'est pas vendue. */
+export function registerPieces(rows: PieceRow[]) {
+  for (let i = DESIGNS.length - 1; i >= 0; i--) if (DESIGNS[i].slug.startsWith('pf-')) DESIGNS.splice(i, 1);
+  for (const r of rows) {
+    if (!r.line || !LINES.some((l) => l.id === r.line) || !r.support || !(r.support in SUPPORTS)) continue;
+    const apparel = SUPPORTS[r.support as SupportId].kind === 'apparel';
+    const variants = r.variants.map((v) => ({ id: v.id, color: apparel ? v.color || 'Standard' : 'Standard', size: v.size || 'Unique' }));
+    if (!variants.length) continue;
+    DESIGNS.push({
+      slug: `pf-${r.id}`, name: r.title, line: r.line as LineId, story: r.story ?? '', supports: [r.support as SupportId],
+      printful: { productId: r.id, variants, colors: [...new Set(variants.map((v) => v.color))], sizes: [...new Set(variants.map((v) => v.size))] },
+    });
+  }
 }
 
 export const getDesign = (slug: string) => DESIGNS.find((d) => d.slug === slug);

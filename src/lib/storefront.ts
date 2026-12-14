@@ -1,11 +1,11 @@
 // Designs affichés sur le site : catalogue du code + fiches modifiées dans le back-office (textes, statut, ordre).
 // Lu au build depuis le Worker. Si le Worker ne répond pas, le site se construit avec le catalogue du code.
-import { DESIGNS, SUPPORTS, registerDesigns, registerSupportColors, registerPrices, type ColorRow, type Design, type SupportId } from '../../shared/catalog';
+import { DESIGNS, SUPPORTS, registerPieces, registerSupportColors, registerPrices, type ColorRow, type Design, type PieceRow } from '../../shared/catalog';
 import { BRAND } from '../config';
 
 export type StoreDesign = Design & { tags: string[] };
 interface CatalogResponse {
-  customDesigns?: { slug: string; name: string; line: Design['line']; story: string; supports: string[] }[];
+  pieces?: (PieceRow & { colors?: { name: string; image: string | null }[] })[];
   supportColors?: ColorRow[];
   prices?: { key: string; cents: number }[];
   mockups?: { design_slug: string; support: string; color: string; url: string }[];
@@ -15,6 +15,7 @@ interface CatalogResponse {
 
 let cache: Promise<StoreDesign[]> | undefined;
 let photoCache: Record<string, Record<string, string[]>> = {};
+export let piecesData: CatalogResponse['pieces'] = [];
 
 async function build(): Promise<StoreDesign[]> {
   let data: CatalogResponse = { drafts: [], overrides: [] };
@@ -25,13 +26,14 @@ async function build(): Promise<StoreDesign[]> {
   } catch {
     console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
   }
-  registerDesigns((data.customDesigns ?? []).map((d) => ({ slug: d.slug, name: d.name, line: d.line, story: d.story, supports: d.supports.filter((x): x is SupportId => x in SUPPORTS) })));
+  registerPieces(data.pieces ?? []);
+  piecesData = data.pieces ?? [];
   registerSupportColors(data.supportColors ?? []);
   registerPrices(data.prices ?? []);
   photoCache = {};
-  for (const m of data.mockups ?? []) ((photoCache[m.design_slug] ??= {})[`${m.support}|${m.color}`] ??= []).push(m.url);
+  for (const p of data.pieces ?? []) for (const c of p.colors ?? []) if (c.image && p.support) ((photoCache[`pf-${p.id}`] ??= {})[`${p.support}|${c.name}`] ??= []).push(c.image);
   const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));
-  return DESIGNS.filter((d) => !data.drafts.includes(d.slug))
+  return DESIGNS.filter((d) => d.slug.startsWith('pf-') && !data.drafts.includes(d.slug))
     .map((d, i) => {
       const o = data.overrides.find((x) => x.design_slug === d.slug);
       return { index: i, design: { ...d, name: o?.title || d.name, story: o?.description || d.story, tags: o?.tags ?? [] } };
