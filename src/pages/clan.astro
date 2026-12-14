@@ -10,25 +10,25 @@ const here = (f: string) => existsSync(join(process.cwd(), 'public', f));
 const animals = ANIMALS.map((a) => ({ ...a, ok: here(a.file) }));
 const symbols = SYMBOLS.map((a) => ({ ...a, ok: here(a.file) }));
 const firstAnimal = animals.find((a) => a.ok)?.id ?? '';
-const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
+const layouts = [{ animal: '', symbol: '' }, ...animals.filter((a) => a.ok).map((a, i, all) => ({ animal: a.id, symbol: symbols.filter((x) => x.ok)[i % Math.max(1, symbols.filter((x) => x.ok).length)]?.id ?? '' }))];
 ---
-<Base title="Crée ton clan" description="Crée le blason de ton clan : nom, animal totem, symbole, couleurs et devise. Aperçu en direct sur la pièce, puis commande.">
-  <section class="cc" id="cc" data-api={BRAND.apiUrl} data-palettes={JSON.stringify(PALETTES)} data-name-max={NAME_MAX}>
+<Base title="Crée ton clan" description="Tape ton nom : ton blason de clan se compose en direct, en runes, sur la pièce. Imprimé à la demande, une seule fois.">
+  <section class="cc" id="cc" data-api={BRAND.apiUrl} data-palettes={JSON.stringify(PALETTES)} data-name-max={NAME_MAX} data-layouts={JSON.stringify(layouts)}>
     <div class="wrap">
       <header class="cc-head">
         <p class="cc-kicker">Pièce unique</p>
         <h1>Crée ton clan</h1>
-        <p class="cc-sub">Un blason à ton nom, vu en direct sur la pièce. Imprimé à la demande, une seule fois.</p>
+        <p class="cc-sub">Tape ton nom. Ton blason apparaît, lettre après lettre. Imprimé à la demande, une seule fois.</p>
       </header>
 
       <div class="cc-grid">
         <div class="cc-stage-wrap">
           <div class="cc-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected="true" data-view="real">Pièce réelle</button>
-            <button type="button" role="tab" aria-selected="false" data-view="garment">Aperçu rapide</button>
+            <button type="button" role="tab" aria-selected="true" data-view="garment">Aperçu</button>
+            <button type="button" role="tab" aria-selected="false" data-view="real">Pièce réelle</button>
             <button type="button" role="tab" aria-selected="false" data-view="print">Fichier d’impression</button>
           </div>
-          <div class="cc-stage" id="stage" data-view="real">
+          <div class="cc-stage" id="stage" data-view="garment">
             <svg class="cc-garment" viewBox="0 0 400 440" aria-hidden="true">
               <path id="g-body" d="M132 66 C160 96 240 96 268 66 L338 92 L388 306 L332 320 L320 188 L324 432 L76 432 L80 188 L68 320 L12 306 L62 92 Z" />
               <path id="g-pocket" d="M128 330 L272 330 L292 410 L108 410 Z" />
@@ -38,10 +38,10 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
             </svg>
             <img id="art" alt="Aperçu du blason" width="900" height="900" />
             <span id="busy" class="cc-busy" hidden>Mise à jour…</span>
-            <div id="real" class="cc-real">
+            <div id="real" class="cc-real" hidden>
               <img id="real-img" alt="Ton blason sur la vraie pièce" hidden />
               <div id="real-views" class="cc-views"></div>
-              <p id="real-msg" class="cc-real-msg">L’aperçu sur la vraie pièce se lance quand ton blason est composé.</p>
+              <p id="real-msg" class="cc-real-msg">Vois ton blason sur la vraie pièce, photographiée comme elle sera livrée.</p>
               <button type="button" id="real-go" class="cc-btn">Générer l’aperçu de la pièce</button>
             </div>
           </div>
@@ -53,68 +53,29 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
         </div>
 
         <div class="cc-panel">
-          <ol class="cc-steps" id="steps">
-            {STEPS.map((s, i) => <li><button type="button" data-go={i} aria-current={i === 0 ? 'step' : undefined}><span>{i + 1}</span>{s}</button></li>)}
-          </ol>
+          <h2>Ton blason</h2>
+          <label for="clan">Ton nom, ou celui de ta famille</label>
+          <input id="clan" class="cc-input" maxlength={NAME_MAX} value="Ulfson" autocomplete="off" />
+          <p class="cc-hint">Tape : le blason se compose à chaque lettre.</p>
 
-          <div class="cc-step" data-step="0">
-            <h2>Identité du clan</h2>
-            <label for="clan">Nom du clan</label>
-            <input id="clan" class="cc-input" maxlength={NAME_MAX} value="Ulfson" autocomplete="off" />
-            <p class="cc-hint"><span id="clan-count">0</span> / {NAME_MAX} caractères. Les noms courts ressortent mieux.</p>
+          <div class="cc-row">
+            <button type="button" id="other" class="cc-btn">↻ Autre version</button>
+            <span id="vlabel" class="cc-hint"></span>
           </div>
 
-          <div class="cc-step" data-step="1" hidden>
-            <h2>Animal totem</h2>
-            <div class="cc-cards" role="radiogroup" aria-label="Animal totem">
-              {animals.map((a) => (
-                <label class:list={['cc-card', !a.ok && 'off']}>
-                  <input type="radio" name="animal" value={a.id} checked={a.id === firstAnimal} disabled={!a.ok} />
-                  <span class="cc-thumb"><img src={a.file} alt="" loading="lazy" class:list={[a.mode === 'ink' && 'inv']} hidden={!a.ok} /></span>
-                  <strong>{a.label}</strong><em>{a.ok ? a.meaning : 'Illustration à venir'}</em>
-                </label>
-              ))}
-            </div>
+          <div class="cc-pal" role="radiogroup" aria-label="Couleurs">
+            {PALETTES.map((p, i) => (
+              <label class="cc-pcard"><input type="radio" name="palette" value={p.id} checked={i === 0} />
+                <span class="sw" style={`background:${p.garment}`}><i style={`background:${p.onDark.ink}`}></i><i style={`background:${p.onDark.accent}`}></i></span>
+                <strong>{p.name}</strong>
+              </label>
+            ))}
           </div>
 
-          <div class="cc-step" data-step="2" hidden>
-            <h2>Symbole</h2>
-            <div class="cc-cards" role="radiogroup" aria-label="Symbole">
-              <label class="cc-card"><input type="radio" name="symbol" value="" checked /><span class="cc-thumb none">Aucun</span><strong>Sans symbole</strong><em>Blason épuré</em></label>
-              {symbols.map((a) => (
-                <label class:list={['cc-card', !a.ok && 'off']}>
-                  <input type="radio" name="symbol" value={a.id} disabled={!a.ok} />
-                  <span class="cc-thumb"><img src={a.file} alt="" loading="lazy" class:list={[a.mode === 'ink' && 'inv']} hidden={!a.ok} /></span>
-                  <strong>{a.label}</strong><em>{a.ok ? 'Médaillon sur l’anneau' : 'Illustration à venir'}</em>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div class="cc-step" data-step="3" hidden>
-            <h2>Couleurs</h2>
-            <div class="cc-pal" role="radiogroup" aria-label="Couleurs">
-              {PALETTES.map((p, i) => (
-                <label class="cc-pcard"><input type="radio" name="palette" value={p.id} checked={i === 0} />
-                  <span class="sw" style={`background:${p.garment}`}><i style={`background:${p.onDark.ink}`}></i><i style={`background:${p.onDark.accent}`}></i></span>
-                  <strong>{p.name}</strong>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div class="cc-step" data-step="4" hidden>
-            <h2>Devise</h2>
-            <label for="motto">Ta devise</label>
-            <input id="motto" class="cc-input" maxlength={MOTTO_MAX} value="Fort ensemble" autocomplete="off" />
-            <p class="cc-hint"><span id="motto-count">0</span> / {MOTTO_MAX} caractères.</p>
-            <label class="cc-check"><input type="checkbox" id="nomotto" /> Sans devise</label>
-          </div>
-
-          <div class="cc-nav">
-            <button type="button" id="prev" class="cc-btn ghost">Retour</button>
-            <button type="button" id="next" class="cc-btn">Continuer</button>
-          </div>
+          <label for="motto">Ta devise</label>
+          <input id="motto" class="cc-input small" maxlength={MOTTO_MAX} value="Fort ensemble" autocomplete="off" />
+          <label class="cc-check"><input type="checkbox" id="nomotto" /> Sans devise</label>
+          <p class="cc-hint"><span id="clan-count" hidden></span><span id="motto-count" hidden></span>Ensuite, ajoute la pièce à ton panier juste en dessous : l’aperçu sur la vraie pièce se prépare à ce moment-là.</p>
         </div>
       </div>
     </div>
@@ -196,6 +157,11 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     .cc-pal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .cc-pcard .sw { display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 2.2; border-radius: 6px; border: 1px solid rgba(255,255,255,.12); margin-bottom: 8px; }
     .cc-pcard .sw i { width: 26px; height: 26px; border-radius: 50%; display: block; border: 1px solid rgba(0,0,0,.3); }
+    .cc-panel h2 { font: 400 1.9rem 'Anton', Impact, sans-serif; text-transform: uppercase; margin: 0 0 16px; }
+    .cc-panel label:not(.cc-pcard):not(.cc-check) { display: block; font: 600 .85rem 'Inter'; margin: 18px 0 8px; color: #d6dadd; }
+    .cc-input.small { font-size: 1rem; padding: 12px 14px; }
+    .cc-row { display: flex; align-items: center; gap: 14px; margin: 20px 0 6px; flex-wrap: wrap; }
+    .cc-pal { margin-top: 16px; }
     .cc-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; }
     @media (max-width: 900px) {
       .cc-grid { grid-template-columns: 1fr; gap: 24px; }
@@ -221,23 +187,19 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const clanEl = $<HTMLInputElement>('clan'), mottoEl = $<HTMLInputElement>('motto'), noMotto = $<HTMLInputElement>('nomotto');
     const art = $<HTMLImageElement>('art'), stage = $('stage'), qcEl = $('qc'), busy = $('busy');
-    const picked = (n: string) => root.querySelector<HTMLInputElement>(`[name=${n}]:checked`)?.value ?? '';
+    const layouts: { animal: string; symbol: string }[] = JSON.parse(root.dataset.layouts || '[]');
+    let li = 0;
+    const picked = (n: string) => n === 'animal' ? (layouts[li]?.animal ?? '') : n === 'symbol' ? (layouts[li]?.symbol ?? '') : (root.querySelector<HTMLInputElement>(`[name=${n}]:checked`)?.value ?? '');
+    const vlabel = $('vlabel');
+    const labelOf = () => (li === 0 ? 'Version runes' : `Version illustrée ${li}`) + ` · ${li + 1} / ${layouts.length}`;
+    $('other').addEventListener('click', () => { li = (li + 1) % layouts.length; vlabel.textContent = labelOf(); refresh(); });
+    vlabel.textContent = labelOf(); if (layouts.length < 2) $('other').hidden = true;
 
-    let step = 0, n = 0, url = '';
+    let n = 0, url = '';
     const params = (): ClanParams => ({ v: 2, clan: clanEl.value.trim().replace(/\s+/g, ' '), animal: picked('animal'), symbol: picked('symbol'), palette: picked('palette'), motto: noMotto.checked ? '' : mottoEl.value.trim().replace(/\s+/g, ' ') });
     /** Version affichée : l'encre suit la couleur de la pièce de la palette. */
     const variantOf = (): Variant => (paletteById(picked('palette')).garmentLight ? 'dark' : 'light');
 
-    function showStep(i: number) {
-      step = Math.max(0, Math.min(4, i));
-      root.querySelectorAll<HTMLElement>('.cc-step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
-      root.querySelectorAll<HTMLButtonElement>('#steps button').forEach((b, k) => { b.toggleAttribute('aria-current', k === step); if (k === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('done', k < step); });
-      ($('prev') as HTMLButtonElement).disabled = step === 0;
-      $('next').textContent = step === 4 ? 'Voir ma pièce' : 'Continuer';
-    }
-    root.querySelectorAll<HTMLButtonElement>('#steps button').forEach((b) => b.addEventListener('click', () => showStep(Number(b.dataset.go))));
-    $('prev').addEventListener('click', () => showStep(step - 1));
-    $('next').addEventListener('click', () => { if (step === 4) { document.getElementById('produits')?.scrollIntoView({ behavior: 'smooth' }); root.querySelector('.cc-stage-wrap')?.classList.add('show-extra'); } else showStep(step + 1); });
     root.querySelectorAll<HTMLButtonElement>('.cc-tabs button').forEach((b) => b.addEventListener('click', () => {
       root.querySelectorAll('.cc-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
       stage.dataset.view = b.dataset.view!; $('real').hidden = stage.dataset.view !== 'real'; refresh();
@@ -264,7 +226,7 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
       qcEl.dataset.ok = String(!bad);
       if (bad) { const li = document.createElement('li'); li.className = 'error'; const b = document.createElement('b'); b.textContent = '⚠'; const t = document.createElement('strong'); t.textContent = 'Fichier non conforme pour l’impression : ne commande pas cette pièce avant d’avoir corrigé les points ci-dessus.'; li.append(b, t); qcEl.prepend(li); }
       // Même création pour le bloc « sur la pièce » : le fichier envoyé à l'impression sort du même moteur.
-      if (p.clan && p.animal) publishCreation({ generator: 'bouclier', label: `Clan ${p.clan}`.slice(0, 30), runes: toRunes(p.clan, 'recent') || 'ᚴᛚᛅᚾ', params: { ...p } as Record<string, unknown>, bg: pal.garment, ink: pal.onDark.ink });
+      if (p.clan) publishCreation({ generator: 'bouclier', label: `Clan ${p.clan}`.slice(0, 30), runes: toRunes(p.clan, 'recent') || 'ᚴᛚᛅᚾ', params: { ...p } as Record<string, unknown>, bg: pal.garment, ink: pal.onDark.ink });
     }
 
     $('dl').addEventListener('click', async () => {
@@ -278,7 +240,7 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     const garmentColor = () => { const want = paletteById(picked('palette')).garmentLight ? 'Sable' : 'Noir'; return SUPPORTS.hoodie.colors.includes(want) ? want : SUPPORTS.hoodie.colors[0]; };
     realGo.addEventListener('click', async () => {
       const c = currentCreation(); const key = JSON.stringify([c?.params, garmentColor()]);
-      if (!c || !c.params || !(c.params as { animal?: string }).animal || !c.label.trim()) { realMsg.textContent = 'Choisis d’abord un nom de clan et un animal.'; return; }
+      if (!c || !c.params || !c.label.trim()) { realMsg.textContent = 'Écris d’abord un nom de clan.'; return; }
       realGo.disabled = true; realMsg.textContent = 'Ton aperçu se prépare, compte environ une minute…';
       try {
         const id = await saveCreation(api);
@@ -292,19 +254,8 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
       } catch { realMsg.textContent = 'Aperçu indisponible pour l’instant. Réessaie dans un instant.'; }
       realGo.disabled = false;
     });
-    // Lancement automatique : dès l'étape Couleurs, quand le blason n'a plus bougé depuis 2,5 s et qu'il diffère du dernier aperçu.
-    let autoTimer: ReturnType<typeof setTimeout> | undefined;
-    const autoReal = () => {
-      clearTimeout(autoTimer);
-      if (stage.dataset.view !== 'real' || realGo.disabled) return;
-      autoTimer = setTimeout(() => { const c = currentCreation(); if (c && JSON.stringify([c.params, garmentColor()]) !== realFor) realGo.click(); }, 1200);
-    };
-    root.addEventListener('input', autoReal); root.addEventListener('change', autoReal);
-    $('next').addEventListener('click', autoReal);
-    root.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', autoReal));
-    autoReal();
     root.addEventListener('input', () => { if (realFor && stage.dataset.view === 'real') realMsg.textContent = 'Tu as modifié ton blason : actualise l’aperçu pour le voir sur la pièce.'; });
     root.addEventListener('input', refresh); root.addEventListener('change', refresh);
-    showStep(0); draw();
+    draw();
   </script>
 </Base>

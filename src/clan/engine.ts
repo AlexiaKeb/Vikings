@@ -1,6 +1,7 @@
 // Moteur de composition « Crée ton clan » : un seul code dessine l'aperçu, le fichier d'impression et le contrôle qualité.
 // Aucune illustration n'est déformée : chaque image est mise à l'échelle uniformément (contain), jamais étirée.
 import { ANIMALS, SYMBOLS, MOTTO_MAX, NAME_MAX, clamp, paletteById, type Asset, type ClanParams } from './library';
+import { toRunes } from '../../shared/runes';
 import { drawMedallion, drawRing, drawRule } from './ornaments';
 
 export type Variant = 'light' | 'dark' | 'poster';
@@ -9,8 +10,8 @@ export interface ClanRender { canvas: HTMLCanvasElement; qc: QcItem[] }
 
 export const sizeFor = (variant: Variant) => ({ W: variant === 'poster' ? 1800 : 2400, H: 2400 });
 
-const FONTS = ["400 100px 'Anton'", "700 100px 'Space Grotesk'", "600 100px 'Space Grotesk'"];
-export async function fontsReady() { await Promise.all(FONTS.map((f) => document.fonts.load(f, 'AaÉ'))).catch(() => undefined); }
+const FONTS = ["100px 'Noto Sans Runic'", "400 100px 'Anton'", "700 100px 'Space Grotesk'", "600 100px 'Space Grotesk'"];
+export async function fontsReady() { await Promise.all(FONTS.map((f) => document.fonts.load(f, 'AaÉᚠᚢᚦ'))).catch(() => undefined); }
 
 interface Loaded { canvas: HTMLCanvasElement; box: [number, number, number, number]; natW: number; natH: number }
 const cache = new Map<string, Promise<Loaded | null>>();
@@ -75,8 +76,19 @@ export async function renderClan(input: Partial<ClanParams>, variant: Variant): 
   const animal = ANIMALS.find((a) => a.id === p.animal);
   let worst = 0, worstName = '';
   const note = (name: string, k: number, l: Loaded) => { if (k > worst) { worst = k; worstName = `${name} : ${l.natW} px d’origine pour ${Math.round(l.natW * k)} px imprimés`; } };
-  if (!animal) qc.push({ level: 'error', label: 'Animal totem', detail: 'Aucun animal choisi.' });
-  else {
+  if (!animal) {
+    // Version « runes » : ton nom écrit en runes au centre de l'anneau. Rien que du texte, donc net à toute taille.
+    const runes = toRunes(p.clan, 'recent') || 'ᚴᛚᛅᚾ';
+    const maxW = (R - 70) * 2 * 0.98;
+    const words = runes.split(' ').length > 1 ? runes.split(' ') : [runes];
+    const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : runes.length > 7 ? [runes.slice(0, Math.ceil(runes.length / 2)), runes.slice(Math.ceil(runes.length / 2))] : [runes];
+    ctx.fillStyle = ink; (ctx as any).letterSpacing = '0.12em';
+    let size = lines.length > 1 ? 330 : 420;
+    do { ctx.font = `${size}px 'Noto Sans Runic', serif`; size -= 8; } while (Math.max(...lines.map((l) => ctx.measureText(l).width)) > maxW && size > 60);
+    lines.forEach((l, i) => ctx.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * size * 1.25));
+    (ctx as any).letterSpacing = '0px';
+    qc.push({ level: 'ok', label: 'Composition', detail: 'Nom en runes : texte vectoriel, aucune illustration à agrandir.' });
+  } else {
     const l = await loadAsset(animal, ink);
     if (!l) qc.push({ level: 'error', label: 'Animal totem', detail: `Illustration introuvable (${animal.file}).` });
     else { const k = drawContain(ctx, l, cx, cy, (R - 55) * 2, (R - 55) * 2); note(animal.label, k, l); }
