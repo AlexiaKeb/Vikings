@@ -21,7 +21,7 @@ import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registe
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
-import { loadPieces, adminPieces, savePiece, removePiece } from './printful-products';
+import { loadPieces, adminPieces, savePiece, removePiece, uploadPieceImage } from './printful-products';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
 const json = (data: unknown, status = 200, origin = '*') =>
@@ -144,9 +144,12 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
 
   // Lot 1 : les pièces personnalisées partent en traitement manuel (fichier d'impression à générer).
   const personalized = order.lines.some((l) => l.personalization || l.creation);
+  // Pièces en stock : jamais envoyées à Printful, tu les expédies toi-même (commande « à traiter à la main »).
+  const stockLines = order.lines.filter((l) => l.stock);
+  const printfulLines = order.lines.filter((l) => !l.stock);
   await db(env, `orders?id=eq.${orderId}`, {
     method: 'PATCH',
-    body: JSON.stringify({ status: personalized ? 'paid_manual' : 'paid', email: address.email, shipping_address: address, paid_total_cents: session.amount_total, payment_intent: session.payment_intent ?? null }),
+    body: JSON.stringify({ status: personalized || stockLines.length ? 'paid_manual' : 'paid', email: address.email, shipping_address: address, paid_total_cents: session.amount_total, payment_intent: session.payment_intent ?? null }),
   });
 
   ctx.waitUntil((async () => {
@@ -158,9 +161,10 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
       sendMetaPurchase(env, session.id, session.amount_total, address),
       addContact(env, address.email, address.name.split(' ')[0], 'achat'),
     ];
-    if (!personalized) {
+    for (const l of stockLines) tasks.push(decrementStock(env, l));
+    if (!personalized && printfulLines.length) {
       tasks.push(
-        createPrintfulOrder(env, session.id, orderId, order.lines, address)
+        createPrintfulOrder(env, session.id, orderId, printfulLines, address)
           .then((g) => db(env, `orders?id=eq.${orderId}`, { method: 'PATCH', body: JSON.stringify({ gelato_order_id: g.id, ...(g.confirmed ? { status: 'in_production' } : {}) }) })),
       );
     }
@@ -169,6 +173,13 @@ async function stripeWebhook(request: Request, env: Env, ctx: ExecutionContext) 
   })());
 
   return json({ received: true });
+}
+
+/** Stock d'une pièce vendue : on retire la quantité achetée (jamais sous zéro). */
+async function decrementStock(env: Env, l: PricedLine) {
+  const [row] = await db<{ printful_id: number; stock: number | null }[]>(env, `pieces?slug=eq.${encodeURIComponent(l.design)}&select=printful_id,stock`);
+  if (!row || row.stock == null) return;
+  await db(env, `pieces?printful_id=eq.${row.printful_id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ stock: Math.max(0, row.stock - l.quantity) }) });
 }
 
 /** Session Stripe expirée sans paiement : la commande devient un panier abandonné (avec le lien de récupération). */
@@ -260,6 +271,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/pieces') return json(await adminPieces(env, url.searchParams.get('refresh') === '1'), 200, origin);
   if (request.method === 'POST' && path === '/pieces') return json(await savePiece(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/pieces/image') return json(await uploadPieceImage(env, body), 200, origin);
   if (request.method === 'POST' && path === '/pieces/remove') return json(await removePiece(env, body), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);

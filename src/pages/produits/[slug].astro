@@ -30,7 +30,7 @@ const productLd = {
   offers: { '@type': 'Offer', priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: 'https://schema.org/InStock' },
 };
 ---
-<Base title={design.name} description={design.story || undefined}>
+<Base title={design.seoTitle || design.name} description={design.seoDescription || design.story || undefined}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
   <div class="wrap product">
     <div class="gallery">
@@ -80,12 +80,13 @@ const productLd = {
 
 
 
-      <button class="btn full" type="submit">Ajouter au panier</button>
+      {design.source === 'stock' && design.stockQty != null && design.stockQty <= 5 && <p><strong>{design.stockQty > 0 ? `Plus que ${design.stockQty} en stock.` : 'Épuisée pour le moment.'}</strong></p>}
+      <button class="btn full" type="submit" disabled={design.source === 'stock' && design.stockQty === 0}>{design.source === 'stock' && design.stockQty === 0 ? 'Épuisée' : 'Ajouter au panier'}</button>
       <p id="added" class="muted" hidden>Ajouté. <a href="/panier">Voir le panier</a></p>
 
       <ul class="reassure">
-        <li>✓ Fabriqué à la demande en Europe</li>
-        <li>✓ Délai total affiché au panier (fabrication + livraison)</li>
+        {design.source === 'stock' ? <li>✓ Pièce en stock, expédiée directement par nos soins</li> : <li>✓ Fabriqué à la demande en Europe</li>}
+        {design.source === 'stock' ? <li>✓ Frais de livraison affichés au panier</li> : <li>✓ Délai total affiché au panier (fabrication + livraison)</li>}
         <li>✓ Paiement sécurisé par Stripe</li>
       </ul>
 

@@ -31,12 +31,22 @@ async function build(): Promise<StoreDesign[]> {
   registerSupportColors(data.supportColors ?? []);
   registerPrices(data.prices ?? []);
   photoCache = {};
-  for (const p of data.pieces ?? []) for (const c of p.colors ?? []) if (c.image && p.support) ((photoCache[`pf-${p.id}`] ??= {})[`${p.support}|${SUPPORTS[p.support as keyof typeof SUPPORTS]?.kind === 'object' ? 'Standard' : c.name}`] ??= []).push(c.image);
+  for (const p of data.pieces ?? []) {
+    const slug = p.slug || `${p.source === 'stock' ? 'st' : 'pf'}-${p.id}`;
+    if (!p.support) continue;
+    const obj = SUPPORTS[p.support as keyof typeof SUPPORTS]?.kind === 'object';
+    for (const c of p.colors ?? []) {
+      const list = ((photoCache[slug] ??= {})[`${p.support}|${obj ? 'Standard' : c.name}`] ??= []);
+      if (c.image) list.push(c.image);
+    }
+    // Photos ajoutées à la main : après celle(s) de Printful, pour chaque couleur.
+    for (const k of Object.keys(photoCache[slug] ?? {})) for (const u of p.images ?? []) if (!photoCache[slug][k].includes(u)) photoCache[slug][k].push(u);
+  }
   const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));
-  return DESIGNS.filter((d) => d.slug.startsWith('pf-') && !data.drafts.includes(d.slug))
+  return DESIGNS.filter((d) => d.piece && !data.drafts.includes(d.slug))
     .map((d, i) => {
       const o = data.overrides.find((x) => x.design_slug === d.slug);
-      return { index: i, design: { ...d, name: o?.title || d.name, story: o?.description || d.story, tags: o?.tags ?? [] } };
+      return { index: i, design: { ...d, name: o?.title || d.name, story: o?.description || d.story, tags: d.tags?.length ? d.tags : o?.tags ?? [] } };
     })
     .sort((a, b) => (order.get(a.design.slug) ?? 0) - (order.get(b.design.slug) ?? 0) || a.index - b.index)
     .map((x) => x.design);

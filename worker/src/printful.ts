@@ -47,11 +47,18 @@ let storeId: string | undefined;
 async function getStoreId(env: Env): Promise<string> {
   if (env.PRINTFUL_STORE_ID) return env.PRINTFUL_STORE_ID;
   if (storeId !== undefined) return storeId;
-  const res = await fetch('https://api.printful.com/v2/stores', { headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}` } });
+  const h = { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}` };
+  const res = await fetch('https://api.printful.com/v2/stores', { headers: h });
   if (res.status === 401) throw new AdminError('Printful refuse la clé (401) : elle est invalide ou expirée. Crée une nouvelle clé dans Printful et mets-la à jour dans les secrets du Worker.');
   const data = (await res.json().catch(() => ({}))) as { data?: { id: number }[] };
-  const id = data.data?.[0]?.id;
-  return (storeId = res.ok && id ? String(id) : '');
+  let id: number | undefined = res.ok ? data.data?.[0]?.id : undefined;
+  if (!id) { // ancienne API : liste des boutiques du compte
+    const r1 = await fetch('https://api.printful.com/stores', { headers: h });
+    const d1 = (await r1.json().catch(() => ({}))) as { result?: { id: number }[] };
+    id = r1.ok ? d1.result?.[0]?.id : undefined;
+  }
+  if (id) return (storeId = String(id));
+  return ''; // pas mis en cache : on réessaiera
 }
 const storeHeader = async (env: Env): Promise<Record<string, string>> => { const id = await getStoreId(env); return id ? { 'X-PF-Store-Id': id } : {}; };
 

@@ -35,6 +35,17 @@ export interface Design {
   /** Pièce créée dans Printful (Ajouter un produit) : variantes réelles couleur × taille. Le prix reste celui du support. */
   /** Prix de vente choisi pour cette pièce (centimes TTC). Sinon, prix du support. */
   priceCents?: number;
+  /** Pièce de la boutique (Printful ou stock à toi) : sert à les retrouver et les remplacer à chaque chargement. */
+  piece?: true;
+  /** « printful » : fabriquée à la commande. « stock » : pièce physique que tu expédies toi-même. */
+  source?: 'printful' | 'stock';
+  /** Stock restant (pièces en stock). Absent = non suivi. */
+  stockQty?: number;
+  /** Photos ajoutées à la main sur la fiche. */
+  images?: string[];
+  tags?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
   printful?: { productId: number; variants: { id: number; color: string; size: string }[]; colors: string[]; sizes: string[] };
 }
 
@@ -167,17 +178,19 @@ export function registerDesigns(extra: Design[]) {
 }
 
 /** Pièce Printful transmise par le Worker (build du site, panier). */
-export interface PieceRow { id: number; title: string; line: string | null; support: string | null; story?: string; priceCents?: number | null; variants: { id: number; color: string | null; size: string | null }[] }
+export interface PieceRow { id: number; title: string; line: string | null; support: string | null; story?: string; priceCents?: number | null; source?: 'printful' | 'stock'; slug?: string; images?: string[]; tags?: string[]; seoTitle?: string; seoDescription?: string; stock?: number | null; variants: { id: number; color: string | null; size: string | null }[] }
 /** Remplace les pièces Printful du catalogue. Une pièce sans collection reconnue ou sans catégorie reconnue n'est pas vendue. */
 export function registerPieces(rows: PieceRow[]) {
-  for (let i = DESIGNS.length - 1; i >= 0; i--) if (DESIGNS[i].slug.startsWith('pf-')) DESIGNS.splice(i, 1);
+  for (let i = DESIGNS.length - 1; i >= 0; i--) if (DESIGNS[i].piece) DESIGNS.splice(i, 1);
   for (const r of rows) {
     if (!r.line || !LINES.some((l) => l.id === r.line) || !r.support || !(r.support in SUPPORTS)) continue;
     const apparel = SUPPORTS[r.support as SupportId].kind === 'apparel';
     const variants = r.variants.map((v) => ({ id: v.id, color: apparel ? v.color || 'Standard' : 'Standard', size: v.size || 'Unique' }));
     if (!variants.length) continue;
     DESIGNS.push({
-      slug: `pf-${r.id}`, name: r.title, line: r.line as LineId, story: r.story ?? '', supports: [r.support as SupportId], ...(r.priceCents ? { priceCents: r.priceCents } : {}),
+      slug: r.slug || `${r.source === 'stock' ? 'st' : 'pf'}-${r.id}`, piece: true, source: r.source ?? 'printful', images: r.images ?? [], tags: r.tags ?? [],
+      ...(r.seoTitle ? { seoTitle: r.seoTitle } : {}), ...(r.seoDescription ? { seoDescription: r.seoDescription } : {}), ...(r.stock != null ? { stockQty: r.stock } : {}),
+      name: r.title, line: r.line as LineId, story: r.story ?? '', supports: [r.support as SupportId], ...(r.priceCents ? { priceCents: r.priceCents } : {}),
       printful: { productId: r.id, variants, colors: [...new Set(variants.map((v) => v.color))], sizes: [...new Set(variants.map((v) => v.size))] },
     });
   }

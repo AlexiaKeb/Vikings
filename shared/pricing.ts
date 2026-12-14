@@ -29,6 +29,8 @@ export interface PricedLine extends CartLine {
   discountCents: number;
   /** Variante Printful de la pièce (couleur × taille), pour les pièces créées dans Printful. */
   variant?: number;
+  /** Pièce en stock : expédiée par toi, jamais envoyée à Printful. */
+  stock?: boolean;
 }
 
 export interface PricedCart {
@@ -76,7 +78,8 @@ export function priceLine(line: CartLine): PricedLine {
     // Pièce Printful : la variante (couleur × taille) doit exister chez Printful. Le prix reste celui du support.
     const v = design.printful.variants.find((x) => x.color === line.color && x.size === line.size);
     if (!v) throw new CartError('Cette couleur ou cette taille n’est pas disponible.');
-    variant = v.id;
+    if (design.source !== 'stock') variant = v.id;
+    else if (design.stockQty != null && qty > design.stockQty) throw new CartError(design.stockQty > 0 ? `Plus que ${design.stockQty} en stock pour ${design.name}.` : `${design.name} est épuisée.`);
   } else {
     const sizes = line.size.split(',');
     if (sizes.length !== items.length || sizes.some((sz, i) => !SUPPORTS[items[i]].sizes.includes(sz))) {
@@ -98,7 +101,7 @@ export function priceLine(line: CartLine): PricedLine {
     unitCents += getPersonalizationCents() * apparel;
     if (line.personalization) label += ` · « ${line.personalization} »`;
   }
-  return { ...line, quantity: qty, label, unitCents, totalCents: unitCents * qty, discountCents: 0, ...(variant ? { variant } : {}) };
+  return { ...line, quantity: qty, label, unitCents, totalCents: unitCents * qty, discountCents: 0, ...(variant ? { variant } : {}), ...(design.source === 'stock' ? { stock: true } : {}) };
 }
 
 /** Clé qui regroupe les pièces d'une même création (même design, même personnalisation). */

@@ -9,17 +9,18 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
     <h1 style="flex:1 1 200px">Produits</h1>
     <button type="button" class="btn ghost" id="refresh">Actualiser depuis Printful</button>
+    <button type="button" class="btn ghost" id="addstock">+ Pièce en stock</button>
     <a class="btn ghost" href="/admin/produits/marges" style="text-decoration:none">Coûts et marges</a>
     <button type="button" class="btn" id="publish">Publier sur le site</button>
   </div>
-  <p class="muted" style="margin:0;max-width:780px">Crée ta pièce dans Printful (« Ajouter un produit »), puis envoie-la ici vers ta boutique : tu choisis sa collection, son titre, son texte, son prix et ses tags. Après un changement, clique sur « Publier sur le site ».</p>
+  <p class="muted" style="margin:0;max-width:780px">Deux sortes de pièces : celles fabriquées par Printful à la commande (crée-les dans Printful, puis envoie-les ici) et celles de ton stock que tu expédies toi-même (bouton « + Pièce en stock »). Après un changement, clique sur « Publier sur le site ».</p>
   <p class="alert" id="msg" hidden></p>
   <template id="cfg" data-std={JSON.stringify(std)} data-names={JSON.stringify(names)} data-lines={JSON.stringify(lines)}></template>
 
   <div id="form" class="card" hidden style="display:none;flex-direction:column;gap:10px"></div>
 
   <h2 style="font-size:1.05rem;margin:8px 0 0">Dans ma boutique</h2>
-  <div class="table-wrap"><table><thead><tr><th></th><th>Pièce</th><th>Statut</th><th>Collection</th><th>Catégorie</th><th>Prix</th><th>Tags</th><th></th></tr></thead><tbody id="shop"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
+  <div class="table-wrap"><table><thead><tr><th></th><th>Pièce</th><th>Origine</th><th>Statut</th><th>Collection</th><th>Catégorie</th><th>Prix</th><th>Tags</th><th></th></tr></thead><tbody id="shop"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div>
 
   <h2 style="font-size:1.05rem;margin:16px 0 0">Produits Printful pas encore dans ma boutique</h2>
   <div id="todo" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px"></div>
@@ -28,7 +29,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
     type V = { id: number; color: string | null; size: string | null };
     type P = { id: number; name: string; title: string; line: string | null; support: string | null; thumbnail: string | null; variantCount: number; colors: { name: string; image: string | null }[]; sizes: string[]; variants: V[]; priceMinCents: number | null };
-    type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number };
+    type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number; source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string; support: string | null; colors: string[]; sizes: string[]; stock: number | null };
     const cfg = document.getElementById('cfg')!;
     const STD = JSON.parse(cfg.dataset.std!) as Record<string, number>;
     const NAMES = JSON.parse(cfg.dataset.names!) as Record<string, string>;
@@ -37,22 +38,26 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
     let products: P[] = [], rows: R[] = [];
     const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
+    const pill = (src: string) => el('span', { className: `pill ${src === 'stock' ? 'grey' : 'green'}`, textContent: src === 'stock' ? 'Stock' : 'Printful' });
 
     function render() {
       const byId = new Map(products.map((p) => [p.id, p]));
       document.getElementById('shop')!.replaceChildren(...(rows.length ? rows.map((r) => {
         const p = byId.get(r.printful_id);
+        const stock = r.source === 'stock';
         const b = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' });
         b.addEventListener('click', () => edit(r.printful_id));
+        const thumb = stock ? r.images[0] : p?.thumbnail;
+        const cat = stock ? (r.support ? NAMES[r.support] : '—') : p?.support ? NAMES[p.support] : p ? 'Non reconnue' : 'Introuvable chez Printful';
         return el('tr', {},
-          el('td', {}, p?.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:44px;height:44px;object-fit:cover;border-radius:6px' }) : ''),
-          el('td', { textContent: r.title }),
+          el('td', {}, thumb ? el('img', { src: thumb, alt: '', style: 'width:44px;height:44px;object-fit:cover;border-radius:6px' }) : ''),
+          el('td', { textContent: r.title }), el('td', {}, pill(r.source)),
           el('td', {}, el('span', { className: `pill ${r.status === 'active' ? 'green' : 'grey'}`, textContent: r.status === 'active' ? 'Actif' : 'Brouillon' })),
           el('td', { textContent: LINES.find((l) => l.id === r.line)?.name ?? r.line }),
-          el('td', { textContent: p?.support ? NAMES[p.support] : p ? 'Non reconnue' : 'Introuvable chez Printful' }),
+          el('td', { textContent: stock && r.stock != null ? `${cat} · stock ${r.stock}` : cat }),
           el('td', { textContent: eur(r.price_cents ?? (p?.support ? STD[p.support] : null)) }),
           el('td', { className: 'muted', textContent: r.tags.join(', ') || '—' }), el('td', {}, b));
-      }) : [el('tr', {}, el('td', { colSpan: 8, className: 'muted', textContent: 'Aucune pièce dans ta boutique pour l’instant.' }))]));
+      }) : [el('tr', {}, el('td', { colSpan: 9, className: 'muted', textContent: 'Aucune pièce dans ta boutique pour l’instant.' }))]));
       const inShop = new Set(rows.map((r) => r.printful_id));
       document.getElementById('todo')!.replaceChildren(...products.filter((p) => !inShop.has(p.id)).map((p) => {
         const b = el('button', { type: 'button', className: 'btn', textContent: 'Envoyer vers ma boutique' });
@@ -64,79 +69,134 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       }));
     }
 
+    /** Réduit la photo (1 600 px, JPEG) avant l'envoi, puis la range dans le stockage du site. */
+    async function uploadFile(file: File): Promise<string> {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+      if (!blob) throw new Error('Image illisible');
+      const data = await new Promise<string>((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+      return (await adminApi<{ url: string }>('/pieces/image', { type: 'image/jpeg', data })).url;
+    }
+
+    /** id = produit Printful existant, ou 0 pour une nouvelle pièce en stock. */
     function edit(id: number) {
-      const p = products.find((x) => x.id === id); if (!p) return;
       const r = rows.find((x) => x.printful_id === id);
-      const m = /^\s*([^|·–—-]{2,12}?)\s*[|·–—]\s*(.+)$/.exec(p.name);
+      const stockMode = id === 0 || r?.source === 'stock';
+      const p = stockMode ? undefined : products.find((x) => x.id === id);
+      if (!stockMode && !p) return;
+      const m = p ? /^\s*([^|·–—-]{2,12}?)\s*[|·–—]\s*(.+)$/.exec(p.name) : null;
       const guess = m ? LINES.find((l) => l.name.toLowerCase() === m[1].trim().toLowerCase())?.id : undefined;
-      const f = (label: string, node: HTMLElement) => el('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600' }, label, node);
-      const title = el('input', { className: 'f', value: r?.title ?? (m && guess ? m[2].trim() : p.name), maxLength: 80 }) as HTMLInputElement;
+      const f = (label: string, node: HTMLElement, hint = '') => el('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600' }, label, node, ...(hint ? [el('span', { className: 'muted', style: 'font-weight:400;font-size:12px', textContent: hint })] : []));
+      const title = el('input', { className: 'f', value: r?.title ?? (p ? (m && guess ? m[2].trim() : p.name) : ''), maxLength: 80 }) as HTMLInputElement;
       const desc = el('textarea', { className: 'f', rows: 4, value: r?.description ?? '', placeholder: 'Texte court, tutoiement, sans affirmation que tu ne peux pas prouver.' }) as HTMLTextAreaElement;
       const line = el('select', { className: 'f' }, ...LINES.map((l) => new Option(l.name, l.id, false, l.id === (r?.line ?? guess ?? 'totem')))) as HTMLSelectElement;
       const tags = el('input', { className: 'f', value: (r?.tags ?? []).join(', '), placeholder: 'loup, hiver, hoodie' }) as HTMLInputElement;
-      const std = p.support ? STD[p.support] : null;
-      const price = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', max: '500', value: r?.price_cents != null ? String(r.price_cents / 100) : '', placeholder: std ? `${(std / 100).toFixed(2)} (prix standard)` : 'Prix en €' }) as HTMLInputElement;
+      const supportSel = el('select', { className: 'f' }, ...Object.entries(NAMES).map(([k, n]) => new Option(n, k, false, k === (r?.support ?? 'tshirt')))) as HTMLSelectElement;
+      const colorsIn = el('input', { className: 'f', value: (r?.colors ?? []).join(', '), placeholder: 'Noir, Blanc (vide = une seule version)' }) as HTMLInputElement;
+      const sizesIn = el('input', { className: 'f', value: (r?.sizes ?? []).join(', '), placeholder: 'S, M, L, XL (vide = taille unique)' }) as HTMLInputElement;
+      const stockIn = el('input', { className: 'f', type: 'number', min: '0', step: '1', value: r?.stock != null ? String(r.stock) : '', placeholder: 'Vide = stock non suivi' }) as HTMLInputElement;
+      const supportOf = () => (stockMode ? supportSel.value : p?.support ?? null);
+      const price = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', max: '500', value: r?.price_cents != null ? String(r.price_cents / 100) : '' }) as HTMLInputElement;
+      const stdNow = () => { const s = supportOf(); return s ? STD[s] : null; };
+      price.placeholder = stockMode ? 'Prix en € (obligatoire)' : stdNow() ? `${(stdNow()! / 100).toFixed(2)} (prix standard)` : 'Prix en €';
       const status = el('select', { className: 'f' }, new Option('Actif (visible sur le site)', 'active', false, (r?.status ?? 'active') === 'active'), new Option('Brouillon (caché)', 'draft', false, r?.status === 'draft')) as HTMLSelectElement;
-      const save = el('button', { type: 'button', className: 'btn', textContent: r ? 'Enregistrer' : 'Envoyer vers ma boutique' });
+      const slug = el('input', { className: 'f', value: r?.slug ?? '', placeholder: 'laisse vide : tiré du titre', maxLength: 60 }) as HTMLInputElement;
+      const seoT = el('input', { className: 'f', value: r?.seo_title ?? '', maxLength: 70, placeholder: 'Vide = le titre de la pièce' }) as HTMLInputElement;
+      const seoD = el('textarea', { className: 'f', rows: 2, value: r?.seo_description ?? '', maxLength: 170, placeholder: 'Phrase affichée dans Google (170 caractères max). Vide = la description.' }) as HTMLTextAreaElement;
+      let imgs = [...(r?.images ?? [])];
+      const gal = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' });
+      const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true }) as HTMLInputElement;
+      const save = el('button', { type: 'button', className: 'btn', textContent: r ? 'Enregistrer' : stockMode ? 'Créer la pièce' : 'Envoyer vers ma boutique' });
       const cancel = el('button', { type: 'button', className: 'btn ghost', textContent: 'Annuler' });
-      const rm = el('button', { type: 'button', className: 'btn ghost', textContent: 'Retirer de la boutique' });
+      const rm = el('button', { type: 'button', className: 'btn ghost', textContent: stockMode ? 'Supprimer la pièce' : 'Retirer de la boutique' });
       cancel.addEventListener('click', () => { form.style.display = 'none'; });
+      const csv = (v: string) => v.split(',').map((t) => t.trim()).filter(Boolean);
       save.addEventListener('click', async () => {
         save.disabled = true;
         try {
-          await adminApi('/pieces', { printful_id: p.id, title: title.value, description: desc.value, line: line.value, tags: tags.value.split(',').map((t) => t.trim()).filter(Boolean), price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0 });
+          await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: desc.value, line: line.value, tags: csv(tags.value),
+            price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
+            ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
           await load(false); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
         } catch (e) { showError(msg, e); msg.hidden = false; }
         save.disabled = false;
       });
       rm.addEventListener('click', async () => {
-        if (!confirm('Retirer cette pièce de la boutique ? Elle reste dans Printful.')) return;
-        try { await adminApi('/pieces/remove', { printful_id: p.id }); await load(false); form.style.display = 'none'; say('Pièce retirée. Clique sur « Publier sur le site ».', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+        if (!confirm(stockMode ? 'Supprimer définitivement cette pièce ?' : 'Retirer cette pièce de la boutique ? Elle reste dans Printful.')) return;
+        try { await adminApi('/pieces/remove', { printful_id: r!.printful_id }); await load(false); form.style.display = 'none'; say('Pièce retirée. Clique sur « Publier sur le site ».', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
       });
-      // Aperçu : la fiche telle que le client la verra (photo Printful, titre, prix, texte, couleurs, tailles).
+
+      // Aperçu : la fiche telle que le client la verra.
       const prev = el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:16px;border:1px dashed #c9c9c9;border-radius:12px;background:#fff;color:#151716' });
       const img = el('img', { alt: '', style: 'width:100%;aspect-ratio:1;object-fit:contain;background:#f1efe9;border-radius:10px' }) as HTMLImageElement;
       const info = el('div', { style: 'display:flex;flex-direction:column;gap:8px' });
       prev.append(img, info);
+      const colorsList = () => (stockMode ? csv(colorsIn.value).map((n) => ({ name: n, image: null as string | null })) : p!.colors);
+      const sizesList = () => (stockMode ? csv(sizesIn.value) : p!.sizes);
       const refresh = () => {
-        const cents = price.value !== '' ? Math.round(Number(price.value) * 100) : std;
-        const chips = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...p.colors.map((c, i) => {
+        const cents = price.value !== '' ? Math.round(Number(price.value) * 100) : stdNow();
+        const cols = colorsList();
+        const chips = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...cols.map((c, i) => {
           const b = el('button', { type: 'button', textContent: c.name, style: `padding:6px 12px;border-radius:999px;border:1px solid ${i === 0 ? '#b3472f' : '#ccc'};background:#f6f4ee;cursor:pointer;font-size:13px` });
-          b.addEventListener('click', () => { img.src = c.image ?? p.thumbnail ?? ''; });
+          b.addEventListener('click', () => { img.src = c.image ?? imgs[0] ?? p?.thumbnail ?? ''; });
           return b;
         }));
-        if (!img.src) img.src = p.colors.find((c) => c.image)?.image ?? p.thumbnail ?? '';
+        img.src = imgs[0] ?? cols.find((c) => c.image)?.image ?? p?.thumbnail ?? '';
         info.replaceChildren(
-          el('span', { style: 'font-size:13px;color:#62675d', textContent: `${LINES.find((l) => l.id === line.value)?.name ?? ''} · ${p.support ? NAMES[p.support] : ''}` }),
+          el('span', { style: 'font-size:13px;color:#62675d', textContent: `${LINES.find((l) => l.id === line.value)?.name ?? ''} · ${supportOf() ? NAMES[supportOf()!] : ''}` }),
           el('strong', { style: "font:400 2rem/1 'Anton',Impact,sans-serif;text-transform:uppercase", textContent: title.value || 'Titre de la pièce' }),
           el('span', { style: 'font:500 1.2rem monospace', textContent: cents ? eur(cents) : '—' }),
-          el('strong', { style: 'font-size:13px', textContent: 'Couleur' }), chips,
-          el('strong', { style: 'font-size:13px', textContent: 'Taille' }),
-          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;font-size:13px' }, ...p.sizes.map((z) => el('span', { style: 'padding:4px 10px;border:1px solid #ccc;border-radius:6px', textContent: z }))),
+          ...(cols.length ? [el('strong', { style: 'font-size:13px', textContent: 'Couleur' }), chips] : []),
+          ...(sizesList().length ? [el('strong', { style: 'font-size:13px', textContent: 'Taille' }), el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;font-size:13px' }, ...sizesList().map((z) => el('span', { style: 'padding:4px 10px;border:1px solid #ccc;border-radius:6px', textContent: z })))] : []),
           el('span', { style: 'background:#b3472f;color:#fff;text-align:center;padding:12px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase', textContent: 'Ajouter au panier (aperçu)' }),
           el('p', { style: 'margin:4px 0 0;font-size:14px;white-space:pre-wrap', textContent: desc.value }));
       };
-      for (const n of [title, desc, line, price]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
-      refresh();
+      const drawGal = () => {
+        gal.replaceChildren(...imgs.map((u, i) => {
+          const mv = (d: number) => { const j = i + d; if (j < 0 || j >= imgs.length) return; [imgs[i], imgs[j]] = [imgs[j], imgs[i]]; drawGal(); refresh(); };
+          const btn = (t: string, fn: () => void) => { const b = el('button', { type: 'button', className: 'btn ghost', textContent: t, style: 'padding:2px 8px;font-size:12px' }); b.addEventListener('click', fn); return b; };
+          return el('div', { style: 'display:flex;flex-direction:column;gap:4px;align-items:center' },
+            el('img', { src: u, alt: '', style: 'width:84px;height:84px;object-fit:cover;border-radius:8px' }),
+            el('div', { style: 'display:flex;gap:2px' }, btn('←', () => mv(-1)), btn('→', () => mv(1)), btn('✕', () => { imgs.splice(i, 1); drawGal(); refresh(); })));
+        }));
+      };
+      pick.addEventListener('change', async () => {
+        const files = [...(pick.files ?? [])]; if (!files.length) return;
+        say(`Envoi de ${files.length} photo${files.length > 1 ? 's' : ''}…`);
+        try { for (const file of files) imgs.push(await uploadFile(file)); drawGal(); refresh(); say('Photos ajoutées. Pense à enregistrer.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+        pick.value = '';
+      });
+      for (const n of [title, desc, line, price, supportSel, colorsIn, sizesIn]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
+      drawGal(); refresh();
       form.replaceChildren(
         el('strong', { textContent: 'Aperçu sur le site' }), prev,
-        el('div', { style: 'display:flex;gap:14px;align-items:center' }, p.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:8px' }) : '',
-          el('div', {}, el('strong', { textContent: p.name }), el('div', { className: 'muted', style: 'font-size:12px', textContent: `${p.support ? NAMES[p.support] : 'Catégorie non reconnue'} · ${p.colors.map((c) => c.name).join(', ')} · ${p.sizes.join(', ') || 'taille unique'}` }))),
-        f('Titre', title), f('Description', desc), f('Collection', line), f('Tags (séparés par des virgules)', tags),
-        f('Prix de vente TTC (€) — laisse vide pour le prix standard', price), f('Statut', status),
+        el('div', { style: 'display:flex;gap:10px;align-items:center' }, pill(stockMode ? 'stock' : 'printful'),
+          el('span', { className: 'muted', style: 'font-size:12px', textContent: stockMode ? 'Pièce de ton stock : tu l’expédies toi-même, elle n’est jamais envoyée à Printful.' : `${p!.name} · fabriquée et expédiée par Printful · ${p!.support ? NAMES[p!.support] : 'catégorie non reconnue'}` })),
+        f('Titre', title), f('Description', desc), f('Collection', line),
+        ...(stockMode ? [f('Catégorie', supportSel), f('Couleurs (séparées par des virgules)', colorsIn), f('Tailles (séparées par des virgules)', sizesIn), f('Quantité en stock', stockIn, 'Quand elle tombe à 0, la pièce passe en « Épuisée ». Elle diminue toute seule à chaque vente.')] : []),
+        f('Tags (séparés par des virgules)', tags),
+        f(stockMode ? 'Prix de vente TTC (€)' : 'Prix de vente TTC (€) — laisse vide pour le prix standard', price),
+        el('div', { style: 'display:flex;flex-direction:column;gap:6px' }, el('strong', { style: 'font-size:13px', textContent: stockMode ? 'Photos (la 1re est la photo principale)' : 'Photos en plus de celles de Printful' }), gal, pick),
+        f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.'),
+        f('Titre pour Google (SEO)', seoT), f('Description pour Google (SEO)', seoD), f('Statut', status),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
-      if (!p.support) form.append(el('p', { className: 'alert red', textContent: 'Ce modèle Printful n’est pas reconnu (sweat, t-shirt, mug, affiche, tableau, tote). Il ne pourra pas être vendu.' }));
+      if (!stockMode && !p!.support) form.append(el('p', { className: 'alert red', textContent: 'Ce modèle Printful n’est pas reconnu (sweat, t-shirt, mug, affiche, tableau, tote). Il ne pourra pas être vendu.' }));
       form.style.display = 'flex'; form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     async function load(refresh: boolean) {
-      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean }>(`/pieces${refresh ? '?refresh=1' : ''}`);
+      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
       products = r.products; rows = r.rows; render();
-      if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run). Tes produits Printful sont bien lus.', 'red');
+      if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run).', 'red');
+      else if (r.printfulError) say(`${r.printfulError} (tes pièces en stock restent visibles)`, 'red');
     }
+    document.getElementById('addstock')!.addEventListener('click', () => edit(0));
     document.getElementById('refresh')!.addEventListener('click', async (ev) => {
       const b = ev.currentTarget as HTMLButtonElement; b.disabled = true; say('Lecture chez Printful…');
-      try { await load(true); say('À jour avec Printful.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+      try { await load(true); if (msg.className.indexOf('red') < 0) say('À jour avec Printful.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
       b.disabled = false;
     });
     document.getElementById('publish')!.addEventListener('click', async (ev) => {

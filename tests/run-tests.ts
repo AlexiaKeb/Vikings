@@ -50,6 +50,11 @@ throws('Panier vide refusé', () => priceCart([]));
 
 // Pièces créées dans Printful : prix du site, variante réelle, aucune confiance dans le navigateur.
 registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoodie', variants: [{ id: 900, color: 'Black', size: 'M' }, { id: 901, color: 'Black', size: 'XL' }] }, { id: 102, title: 'Sans collection', line: null, support: 'hoodie', variants: [{ id: 1, color: 'Black', size: 'M' }] }]);
+registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoodie', variants: [{ id: 900, color: 'Black', size: 'M' }, { id: 901, color: 'Black', size: 'XL' }] }, { id: 102, title: 'Sans collection', line: null, support: 'hoodie', variants: [{ id: 1, color: 'Black', size: 'M' }] },
+  { id: 5001, title: 'Corne en stock', line: 'north', support: 'mug', source: 'stock', slug: 'corne-en-stock', priceCents: 3500, stock: 2, variants: [{ id: 0, color: 'Standard', size: 'Unique' }] }]);
+const st = priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 2 }]);
+eq('Pièce en stock : prix choisi, marquée stock, jamais de variante Printful', [st.lines[0].unitCents, st.lines[0].stock, st.lines[0].variant], [3500, true, undefined]);
+throws('Pièce en stock : quantité au-delà du stock refusée', () => priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 3 }]));
 const pf1 = priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'XL', quantity: 1 }]);
 eq('Pièce Printful : prix du site (69,90 €) et variante Printful', [pf1.subtotalCents, pf1.lines[0].variant], [6990, 901]);
 throws('Pièce Printful : taille inexistante refusée', () => priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'S', quantity: 1 }]));

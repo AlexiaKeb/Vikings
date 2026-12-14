@@ -2,7 +2,7 @@
 // Printful reste la source des fiches : design, aperçus, couleurs, tailles, prix. Le site ne fait que les lire.
 import { pf, PF_PRODUCT } from './printful';
 import type { Env } from './env';
-import { registerPieces, LINES } from '../../shared/catalog';
+import { registerPieces, LINES, SUPPORTS } from '../../shared/catalog';
 import { db } from './services';
 import { AdminError } from './admin';
 
@@ -54,8 +54,12 @@ export async function listStoreProducts(env: Env) {
 }
 
 type Shaped = ReturnType<typeof shape>;
-interface PieceDb { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number }
-const COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order';
+interface PieceDb {
+  printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number;
+  source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string;
+  support: string | null; colors: string[]; sizes: string[]; stock: number | null;
+}
+const COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order,source,slug,images,seo_title,seo_description,support,colors,sizes,stock';
 
 /** Produits Printful gardés 10 minutes en mémoire (le paiement n'attend pas Printful à chaque commande). */
 let cache: { at: number; products: Shaped[] } | undefined;
@@ -67,48 +71,114 @@ async function printfulProducts(env: Env, refresh = false) {
   return cache!.products;
 }
 
-/** Pièces vendues : les produits Printful envoyés vers la boutique (statut « actif »), avec leurs réglages. */
+/** Pièce en stock : variantes fabriquées à partir des couleurs et tailles saisies (aucun lien avec Printful). */
+function stockPiece(r: PieceDb) {
+  const colors = r.colors.length ? r.colors : ['Standard'], sizes = r.sizes.length ? r.sizes : ['Unique'];
+  const variants = colors.flatMap((c) => sizes.map((z) => ({ id: 0, color: c, size: z, priceCents: r.price_cents })));
+  return { id: r.printful_id, name: r.title, title: r.title, line: r.line as string | null, support: r.support, catalogProductId: null, thumbnail: r.images[0] ?? null, variantCount: variants.length,
+    colors: colors.map((name) => ({ name, image: null as string | null })), sizes, priceMinCents: r.price_cents, priceMaxCents: r.price_cents, variants };
+}
+
+/** Pièces vendues : produits Printful envoyés vers la boutique + pièces en stock (statut « actif »), avec leurs réglages. */
 export async function loadPieces(env: Env) {
-  const [products, rows] = await Promise.all([printfulProducts(env), db<PieceDb[]>(env, `pieces?status=eq.active&select=${COLS}&order=sort_order.asc`)]);
-  const sold = rows.flatMap((r) => { const p = products.find((x) => x.id === r.printful_id); return p ? [{ ...p, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents }] : []; });
+  const rows = await db<PieceDb[]>(env, `pieces?status=eq.active&select=${COLS}&order=sort_order.asc`);
+  const products = rows.some((r) => r.source !== 'stock') ? await printfulProducts(env) : [];
+  const sold = rows.flatMap((r) => {
+    const base = r.source === 'stock' ? stockPiece(r) : products.find((x) => x.id === r.printful_id);
+    if (!base) return [];
+    return [{ ...base, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents, source: r.source ?? 'printful', slug: r.slug ?? undefined, images: r.images ?? [], tags: r.tags ?? [], seoTitle: r.seo_title || undefined, seoDescription: r.seo_description || undefined, stock: r.source === 'stock' ? r.stock : null }];
+  });
   registerPieces(sold);
   return sold;
 }
 
 /** Version publique pour le site : rien de sensible, seulement ce qu'il faut pour afficher et vendre. */
 export async function publicPieces(env: Env) {
-  return (await loadPieces(env)).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, colors: p.colors }));
+  return (await loadPieces(env)).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, colors: p.colors, source: p.source, slug: p.slug, images: p.images, tags: p.tags, seoTitle: p.seoTitle, seoDescription: p.seoDescription, stock: p.stock }));
 }
 
 /** Back-office : tous les produits Printful, avec leur fiche boutique s'ils y sont déjà. */
 export async function adminPieces(env: Env, refresh: boolean) {
-  const products = await printfulProducts(env, refresh);
+  let printfulError: string | null = null;
+  const products = await printfulProducts(env, refresh).catch((e) => { printfulError = e instanceof Error ? e.message : 'Printful injoignable'; return [] as Shaped[]; });
   // Table « pieces » absente : on montre quand même les produits Printful, avec un avertissement clair.
   const rows = await db<PieceDb[]>(env, `pieces?select=${COLS}&order=sort_order.asc`).then((r) => ({ ok: true as const, r })).catch(() => ({ ok: false as const, r: [] as PieceDb[] }));
-  return { products, rows: rows.r, tableMissing: !rows.ok };
+  return { products, rows: rows.r, tableMissing: !rows.ok, printfulError };
 }
 
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const slugify = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const list = (v: unknown, max: number, len: number, what: string) => {
+  const out = [...new Set((Array.isArray(v) ? v : []).map((t) => String(t).trim()).filter(Boolean))];
+  if (out.length > max || out.some((t) => t.length > len)) throw new AdminError(`${what} : ${max} maximum, ${len} caractères chacun`);
+  return out;
+};
+
 export async function savePiece(env: Env, body: Record<string, unknown>) {
-  const id = Number(body.printful_id);
-  if (!Number.isInteger(id) || id <= 0) throw new AdminError('Produit Printful inconnu');
+  const source = body.source === 'stock' ? 'stock' : 'printful';
+  let id = Number(body.printful_id);
+  if (source === 'stock' && !id) id = Date.now(); // pièce en stock : identifiant à nous, très loin des numéros Printful
+  if (!Number.isInteger(id) || id <= 0) throw new AdminError('Produit inconnu');
   const title = String(body.title ?? '').trim();
   if (!title || title.length > 80) throw new AdminError('Titre obligatoire, 80 caractères maximum');
   const description = String(body.description ?? '').trim();
   if (description.length > 1500) throw new AdminError('Description de 1 500 caractères maximum');
   const line = String(body.line ?? '');
   if (!LINES.some((l) => l.id === line)) throw new AdminError('Choisis une collection');
-  const tags = [...new Set((Array.isArray(body.tags) ? body.tags : []).map((t) => String(t).trim().toLowerCase()).filter(Boolean))];
-  if (tags.length > 10 || tags.some((t) => t.length > 30)) throw new AdminError('10 tags maximum, 30 caractères chacun');
+  const tags = list((Array.isArray(body.tags) ? body.tags : []).map((t) => String(t).toLowerCase()), 10, 30, 'Tags');
   let price: number | null = null;
   if (body.price_cents !== null && body.price_cents !== undefined && body.price_cents !== '') {
     price = Math.round(Number(body.price_cents));
     if (!Number.isFinite(price) || price < 500 || price > 50000) throw new AdminError('Prix entre 5 € et 500 €');
   }
+  if (source === 'stock' && price === null) throw new AdminError('Le prix est obligatoire pour une pièce en stock');
   if (body.status !== 'active' && body.status !== 'draft') throw new AdminError('Statut inconnu');
-  const sort = Math.trunc(Number(body.sort_order ?? 0)) || 0;
-  const row = { printful_id: id, title, description, line, tags, price_cents: price, status: body.status, sort_order: sort, updated_at: new Date().toISOString() };
+  const images = list(body.images, 12, 400, 'Photos');
+  const base = `${env.SUPABASE_URL}/storage/v1/object/public/`;
+  if (images.some((u) => !u.startsWith(base))) throw new AdminError('Photo invalide : ajoute-la avec le bouton « Ajouter des photos ».');
+  const seoTitle = String(body.seo_title ?? '').trim(), seoDescription = String(body.seo_description ?? '').trim();
+  if (seoTitle.length > 70) throw new AdminError('Titre SEO : 70 caractères maximum');
+  if (seoDescription.length > 170) throw new AdminError('Description SEO : 170 caractères maximum');
+  let support: string | null = null, colors: string[] = [], sizes: string[] = [], stock: number | null = null;
+  if (source === 'stock') {
+    support = String(body.support ?? '');
+    if (!(support in SUPPORTS)) throw new AdminError('Choisis une catégorie');
+    colors = list(body.colors, 20, 30, 'Couleurs'); sizes = list(body.sizes, 20, 12, 'Tailles');
+    if (body.stock !== null && body.stock !== undefined && body.stock !== '') {
+      stock = Math.trunc(Number(body.stock));
+      if (!Number.isFinite(stock) || stock < 0 || stock > 100000) throw new AdminError('Stock : nombre entre 0 et 100 000');
+    }
+  }
+  // Adresse de la page : /produits/<slug>. Vide = tirée du titre. Unique.
+  const typed = String(body.slug ?? '').trim().toLowerCase();
+  if (typed && (!SLUG_RE.test(typed) || typed.length < 3 || typed.length > 60)) throw new AdminError('Adresse (slug) : lettres minuscules, chiffres et tirets, 3 à 60 caractères');
+  let slug = typed || slugify(title) || `${source === 'stock' ? 'st' : 'pf'}-${id}`;
+  const taken = await db<{ printful_id: number }[]>(env, `pieces?slug=eq.${encodeURIComponent(slug)}&select=printful_id`);
+  if (taken.some((t) => t.printful_id !== id)) {
+    if (typed) throw new AdminError('Cette adresse est déjà utilisée par une autre pièce.');
+    slug = `${slug}-${id}`.slice(0, 70);
+  }
+  const row = { printful_id: id, source, title, description, line, tags, price_cents: price, status: body.status, sort_order: Math.trunc(Number(body.sort_order ?? 0)) || 0,
+    slug, images, seo_title: seoTitle, seo_description: seoDescription, support, colors, sizes, stock, updated_at: new Date().toISOString() };
   await db(env, 'pieces?on_conflict=printful_id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
   return row;
+}
+
+/** Photo ajoutée à la main : envoyée dans le stockage Supabase (dossier public « mockups »), l'adresse est renvoyée. */
+export async function uploadPieceImage(env: Env, body: Record<string, unknown>) {
+  const type = String(body.type ?? '');
+  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[type];
+  if (!ext) throw new AdminError('Image JPEG, PNG ou WebP uniquement');
+  const b64 = String(body.data ?? '');
+  if (!b64 || b64.length > 7_000_000) throw new AdminError('Image trop lourde (5 Mo maximum)');
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { throw new AdminError('Image illisible'); }
+  const path = `pieces/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const up = await fetch(`${env.SUPABASE_URL}/storage/v1/object/mockups/${path}`, {
+    method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': type }, body: bytes,
+  });
+  if (!up.ok) throw new AdminError(`Enregistrement de l’image impossible (${up.status}).`, 502);
+  return { url: `${env.SUPABASE_URL}/storage/v1/object/public/mockups/${path}` };
 }
 
 export async function removePiece(env: Env, body: Record<string, unknown>) {

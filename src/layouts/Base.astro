@@ -21,7 +21,7 @@ await storefrontDesigns();
 // Couleurs vendues, transmises au navigateur (panier, prix).
 const colorData = JSON.stringify({
   colors: Object.fromEntries(Object.values(SUPPORTS).filter((x) => x.kind === 'apparel').map((x) => [x.id, x.colors.map((c) => [c, COLOR_HEX[c] ?? '#1f2123'])])),
-  pieces: (piecesData ?? []).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants })),
+  pieces: (piecesData ?? []).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, source: p.source, slug: p.slug, stock: p.stock })),
   prices: [...Object.values(SUPPORTS).map((x) => ({ key: `support:${x.id}`, cents: x.priceCents })), ...PACKS.map((p) => ({ key: `pack:${p.slug}`, cents: p.priceCents })), { key: 'personalization', cents: getPersonalizationCents() }],
 });
 import { LINES } from '../../shared/catalog';
