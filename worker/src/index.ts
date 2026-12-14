@@ -22,6 +22,7 @@ import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registe
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
+import { listStoreProducts } from './printful-products';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
 const json = (data: unknown, status = 200, origin = '*') =>
@@ -262,6 +263,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId, Math.max(0, Number(body.from) || 0)), 200, origin);
   if (request.method === 'POST' && path === '/printful/webhook') return json(await registerPrintfulWebhook(env, url.origin), 200, origin);
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
+  if (request.method === 'GET' && path === '/printful/store-products') return json(await listStoreProducts(env), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);
   if (request.method === 'GET' && path === '/settings') return json(await getSettings(env), 200, origin);
   if (request.method === 'POST' && path === '/settings') return json(await saveSettings(env, body), 200, origin);
