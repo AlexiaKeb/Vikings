@@ -129,7 +129,7 @@ export async function variantImages(env: Env, support: string, color: string) {
   if (row.image) add(row.image, 'Photo actuelle', -1);
   const res = await pf<{ data?: { images?: { placement?: string; image_url?: string; background_color?: string }[] }[] }>(env, `/v2/catalog-products/${productId}/images?catalog_variant_ids=${variantId}`).catch(() => ({ data: [] as never[] }));
   for (const item of res.data ?? []) (item.images ?? []).forEach((im, i) => add(im.image_url, im.placement ?? 'Vue', i));
-  return { images: found.slice(0, 24) };
+  return { images: found.slice(0, 80) };
 }
 
 /** Choisit la photo Printful affichée pour une couleur. */
