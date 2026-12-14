@@ -28,6 +28,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
   <script>
     import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
     import { sanitizeHtml, plainText } from '../../../../shared/richtext';
+    import { analyzeSeo, autoSeo } from '../../../../shared/seo';
     type V = { id: number; color: string | null; size: string | null };
     type P = { id: number; name: string; title: string; line: string | null; support: string | null; thumbnail: string | null; variantCount: number; colors: { name: string; image: string | null }[]; sizes: string[]; variants: V[]; priceMinCents: number | null };
     type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number; compare_at_cents: number | null; sku: string | null; source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string; support: string | null; colors: string[]; sizes: string[]; stock: number | null };
@@ -130,6 +131,8 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       save.addEventListener('click', async () => {
         save.disabled = true;
         try {
+          const auto = autoSeo({ title: title.value, seoTitle: seoT.value, seoDescription: seoD.value, descriptionHtml: descHtml() }); // SEO vide : rempli tout seul
+          seoT.value = auto.seoTitle; seoD.value = auto.seoDescription;
           await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: descHtml(), line: line.value, tags: csv(tags.value),
             price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, compare_at_cents: compare.value === '' ? null : Math.round(Number(compare.value) * 100), sku: sku.value, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
             ...(!stockMode && !p!.support ? { support: supportSel.value } : {}), ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
@@ -167,9 +170,14 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
           el('span', { style: 'background:#b3472f;color:#fff;text-align:center;padding:12px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase', textContent: 'Ajouter au panier (aperçu)' }),
           (() => { const d = el('div', { style: 'margin-top:6px;font-size:14px;line-height:1.6' }); d.innerHTML = descHtml(); return d; })());
         const gt = seoT.value || title.value || 'Titre de la pièce', gu = `/produits/${slug.value || slugOf(title.value) || '…'}`, gd = seoD.value || plainText(descHtml()).slice(0, 160) || 'La description apparaîtra ici.';
+        const a = analyzeSeo({ title: title.value.trim(), seoTitle: seoT.value, seoDescription: seoD.value, descriptionHtml: descHtml(), slug: slug.value || slugOf(title.value), tags: csv(tags.value), photos: imgs.length, printful: !stockMode });
+        const col = a.score >= 80 ? '#1a7f45' : a.score >= 50 ? '#b7791f' : '#c0392b';
+        seoBox.replaceChildren(el('div', { style: 'display:flex;align-items:center;gap:10px' }, el('span', { style: `background:${col};color:#fff;font:700 14px Inter,sans-serif;padding:4px 12px;border-radius:999px`, textContent: `${a.score} / 100` }), el('strong', { style: 'font-size:13px', textContent: a.score >= 80 ? 'SEO solide' : a.score >= 50 ? 'SEO correct, à améliorer' : 'SEO à travailler' })),
+          ...a.checks.map((c) => el('div', { style: 'font-size:13px;display:flex;gap:8px' }, el('span', { style: `color:${c.ok ? '#1a7f45' : '#c0392b'};font-weight:700`, textContent: c.ok ? '✓' : '✗' }), el('span', {}, c.label, ...(c.ok ? [] : [el('span', { className: 'muted', style: 'display:block;font-size:12px', textContent: c.tip })])))));
         google.replaceChildren(el('div', { style: 'font-size:12px;color:#4d5156', textContent: `vikingavenue · ${gu}` }), el('div', { style: 'font-size:18px;color:#1a0dab', textContent: gt.slice(0, 60) }), el('div', { style: 'font-size:13px;color:#4d5156', textContent: gd.slice(0, 160) }));
       };
       const slugOf = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      const seoBox = el('div', { style: 'display:flex;flex-direction:column;gap:6px' });
       const google = el('div', { style: 'padding:10px 12px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;display:flex;flex-direction:column;gap:2px' });
       const drawGal = () => {
         gal.replaceChildren(...imgs.map((u, i) => {
@@ -186,7 +194,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         try { for (const file of files) imgs.push(await uploadFile(file)); drawGal(); refresh(); say('Photos ajoutées. Pense à enregistrer.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
         pick.value = '';
       });
-      for (const n of [title, desc, line, price, compare, supportSel, colorsIn, sizesIn, slug, seoT, seoD]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
+      for (const n of [title, desc, line, tags, price, compare, supportSel, colorsIn, sizesIn, slug, seoT, seoD]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
       drawGal(); refresh();
       const card = (...kids: (HTMLElement | string)[]) => el('div', { style: 'display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #e3e3e3;border-radius:12px;background:#fff' }, ...kids);
       const live = r?.slug && r.status === 'active' ? `/produits/${r.slug}` : '';
@@ -218,7 +226,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       const mainCol = el('div', { style: 'flex:2 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0' },
         card(f('Titre', title), el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, el('strong', { style: 'font-size:13px', textContent: 'Description' }), descBox)),
         card(el('strong', { style: 'font-size:13px', textContent: stockMode ? 'Photos (la 1re est la photo principale)' : 'Photos en plus de celles de Printful' }), gal, pick),
-        card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.')));
+        card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), seoBox, google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.')));
       const sideCol = el('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:14px;min-width:0' },
         card(f('Statut', status), f('Collection', line), ...(stockMode ? [f('Catégorie', supportSel)] : []), f('Tags (séparés par des virgules)', tags)),
         card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), f('Prix avant réduction (€)', compare, 'Affiché barré à côté du prix, avec le pourcentage d’économie.'), f('Référence (SKU)', sku), ...(stockMode ? [f('Quantité disponible (facultatif)', stockIn, 'Laisse vide si tu ne la suis pas. À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),

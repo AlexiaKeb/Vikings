@@ -3,6 +3,7 @@ import { toRunes, tokenize } from '../shared/runes';
 import { priceCart, CartError } from '../shared/pricing';
 import { registerPieces } from '../shared/catalog';
 import { sanitizeHtml, plainText } from '../shared/richtext';
+import { analyzeSeo, autoSeo, keywordTerms } from '../shared/seo';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -56,6 +57,14 @@ eq('Description : lien javascript refusé', sanitizeHtml('<a href="javascript:al
 eq('Description : b → strong, h1 → h2', sanitizeHtml('<h1>T</h1><b>g</b>'), '<h2>T</h2><strong>g</strong>');
 eq('Description : texte brut → paragraphes', sanitizeHtml('Un\n\nDeux'), '<p>Un</p><p>Deux</p>');
 eq('Description : texte pour Google', plainText('<h2>Titre</h2><p>Un <strong>mot</strong></p>'), 'Titre Un mot');
+
+// Analyse SEO
+eq('SEO : mot-clé tiré du titre', keywordTerms('Sweat à capuche Loup de Fenrir'), ['sweat', 'capuche', 'loup', 'fenrir']);
+eq('SEO : titre Google vide → titre de la pièce', autoSeo({ title: 'Loup de Fenrir', seoTitle: '', seoDescription: '', descriptionHtml: '<p>Un loup.</p>' }), { seoTitle: 'Loup de Fenrir', seoDescription: 'Un loup.' });
+const weak = analyzeSeo({ title: 'Hoodie', seoTitle: '', seoDescription: '', descriptionHtml: '', slug: '', tags: [], photos: 0, printful: true });
+const good = analyzeSeo({ title: 'Sweat à capuche Loup de Fenrir', seoTitle: 'Sweat à capuche Loup de Fenrir – Collection Totem', seoDescription: 'Sweat à capuche Loup de Fenrir de la collection Totem : une pièce viking à porter fièrement, en coloris noir, du XS au 3XL.', descriptionHtml: '<p>Ce sweat à capuche Loup de Fenrir t’accompagne. ' + 'mot '.repeat(130) + '</p><h2>Le loup</h2><ul><li>a</li></ul>', slug: 'sweat-capuche-loup-fenrir', tags: ['loup', 'viking', 'hiver'], photos: 1, printful: true });
+eq('SEO : fiche vide = score faible', weak.score < 30, true);
+eq('SEO : fiche soignée = 100', good.score, 100);
 
 // Pièces créées dans Printful : prix du site, variante réelle, aucune confiance dans le navigateur.
 registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoodie', variants: [{ id: 900, color: 'Black', size: 'M' }, { id: 901, color: 'Black', size: 'XL' }] }, { id: 102, title: 'Sans collection', line: null, support: 'hoodie', variants: [{ id: 1, color: 'Black', size: 'M' }] }]);
