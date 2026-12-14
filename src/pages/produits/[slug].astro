@@ -39,7 +39,7 @@ const productLd = {
           ? <div class="t" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />
           : <button type="button" data-support={sp} aria-label={SUPPORTS[sp].name} aria-pressed="false" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />)}
       </div>
-      <p class="muted" style="font-size:0.85rem">Aperçu illustratif du design sur la pièce. Les photos portées arrivent avec les échantillons.</p>
+      <p class="muted" id="photo-note" style="font-size:0.85rem" hidden>Aperçu illustratif : la photo de cette couleur arrive bientôt.</p>
     </div>
 
     {generatorPage ? (
@@ -159,7 +159,11 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
           const l = document.createElement('label'); const r = document.createElement('input'); r.type = 'radio'; r.name = 'color'; r.value = c.name; r.checked = keep ? c.name === keep : i === 0;
           const sp = document.createElement('span'); sp.textContent = c.name; l.append(r, sp); return l;
         }));
-        if (common.length && !form.querySelector('[name=color]:checked')) form.querySelector<HTMLInputElement>('[name=color]')!.checked = true;
+        // Couleur présélectionnée : la première qui a une vraie photo Printful, sinon la première.
+        if (common.length && !form.querySelector('[name=color]:checked')) {
+          const radios = [...form.querySelectorAll<HTMLInputElement>('[name=color]')];
+          (radios.find((r) => photos[`${f.items[0]}|${r.value}`]?.length) ?? radios[0]).checked = true;
+        }
       }
       document.getElementById('colors')!.hidden = apparel === 0;
       document.getElementById('size-block')!.hidden = f.items.every((it) => supports[it].sizes.length === 1);
@@ -172,6 +176,7 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
       const key = `${shown}|${garmentColor}`;
       if (key !== lastKey) { view = 0; lastKey = key; }
       mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos, view);
+      const note = document.getElementById('photo-note'); if (note) note.hidden = views.length > 0;
       const vbox = document.getElementById('views')!;
       vbox.hidden = views.length < 2;
       vbox.replaceChildren(...views.map((u, i) => {
