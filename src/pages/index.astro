@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Mockup from '../components/Mockup.astro';
 import { BRAND } from '../config';
-import { SUPPORTS } from '../../shared/catalog';
+import { SUPPORTS, priceOf } from '../../shared/catalog';
 import { euros } from '../../shared/pricing';
 import { storefrontDesigns, storefrontPhotos } from '../lib/storefront';
 const all = (await storefrontDesigns()).filter((d) => !d.generator);
@@ -13,7 +13,7 @@ for (const d of all.slice(0, 4)) {
   const main = d.supports.includes('hoodie') ? 'hoodie' : d.supports[0];
   const key = Object.keys(photos).find((k) => k.startsWith(main + '|') && photos[k].length) ?? Object.keys(photos).find((k) => photos[k].length);
   const views = key ? photos[key] : [];
-  pieces.push({ d, main, photos, front: views[0], back: views[1], from: Math.min(...d.supports.map((x) => SUPPORTS[x].priceCents)) });
+  pieces.push({ d, main, photos, front: views[0], back: views[1], from: Math.min(...d.supports.map((x) => priceOf(d, x))) });
 }
 const universes = [
   { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble.', img: '/photos/totem', href: '/collections' },

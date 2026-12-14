@@ -9,11 +9,13 @@ const { design, support } = Astro.props;
 const from = Math.min(...(support ? [support] : design.supports).map((s) => priceOf(design, s)));
 const photos = await storefrontPhotos(design.slug);
 const main = support ?? (design.supports.includes('hoodie') ? 'hoodie' : design.supports[0]);
+const photoKey = Object.keys(photos).find((k) => k.startsWith(`${main}|`) && photos[k].length);
+const photoColor = photoKey ? photoKey.split('|')[1] : 'Noir';
 ---
 <a class="card" href={`/produits/${design.slug}${support ? `?s=${support}` : ''}`}>
   <div style="position:relative">
     {design.limitedUntil && <span class="tag">Édition limitée</span>}
-    <Mockup support={main} slug={design.slug} photos={photos} />
+    <Mockup support={main} slug={design.slug} photos={photos} color={photoColor} />
   </div>
   <div class="body">
     <h3>{design.name}</h3>

@@ -34,7 +34,7 @@ const productLd = {
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
   <div class="wrap product">
     <div class="gallery">
-      <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug, photos)} />
+      <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], Object.keys(photos).find((k) => photos[k].length)?.split('|')[1] ?? 'Noir', design.slug, photos)} />
       <div class="thumbs" id="views" hidden></div>
       <div class="thumbs" id="thumbs" style="display:none">
         {design.supports.map((sp) => generatorPage

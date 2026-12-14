@@ -31,7 +31,7 @@ async function build(): Promise<StoreDesign[]> {
   registerSupportColors(data.supportColors ?? []);
   registerPrices(data.prices ?? []);
   photoCache = {};
-  for (const p of data.pieces ?? []) for (const c of p.colors ?? []) if (c.image && p.support) ((photoCache[`pf-${p.id}`] ??= {})[`${p.support}|${c.name}`] ??= []).push(c.image);
+  for (const p of data.pieces ?? []) for (const c of p.colors ?? []) if (c.image && p.support) ((photoCache[`pf-${p.id}`] ??= {})[`${p.support}|${SUPPORTS[p.support as keyof typeof SUPPORTS]?.kind === 'object' ? 'Standard' : c.name}`] ??= []).push(c.image);
   const order = new Map(data.overrides.map((o) => [o.design_slug, o.sort_order]));
   return DESIGNS.filter((d) => d.slug.startsWith('pf-') && !data.drafts.includes(d.slug))
     .map((d, i) => {
