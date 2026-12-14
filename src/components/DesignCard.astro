@@ -4,13 +4,13 @@ import { euros } from '../../shared/pricing';
 import Mockup from './Mockup.astro';
 import { storefrontPhotos } from '../lib/storefront';
 
-interface Props { design: Design }
-const { design } = Astro.props;
-const from = Math.min(...design.supports.map((s) => SUPPORTS[s].priceCents));
+interface Props { design: Design; support?: keyof typeof SUPPORTS }
+const { design, support } = Astro.props;
+const from = Math.min(...(support ? [support] : design.supports).map((s) => SUPPORTS[s].priceCents));
 const photos = await storefrontPhotos(design.slug);
-const main = design.supports.includes('hoodie') ? 'hoodie' : design.supports[0];
+const main = support ?? (design.supports.includes('hoodie') ? 'hoodie' : design.supports[0]);
 ---
-<a class="card" href={`/produits/${design.slug}`}>
+<a class="card" href={`/produits/${design.slug}${support ? `?s=${support}` : ''}`}>
   <div style="position:relative">
     {design.limitedUntil && <span class="tag">Édition limitée</span>}
     {!design.limitedUntil && design.personalizable && <span class="tag">Personnalisable</span>}
@@ -18,7 +18,7 @@ const main = design.supports.includes('hoodie') ? 'hoodie' : design.supports[0];
   </div>
   <div class="body">
     <h3>{design.name}</h3>
-    <span class="muted">{design.supports.map((s) => SUPPORTS[s].name.split(' ')[0]).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3).join(' · ')}</span><br />
-    <strong>À partir de {euros(from)}</strong>
+    <span class="muted">{support ? SUPPORTS[support].name : design.supports.map((s) => SUPPORTS[s].name.split(' ')[0]).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3).join(' · ')}</span><br />
+    <strong>{support ? euros(from) : `À partir de ${euros(from)}`}</strong>
   </div>
 </a>

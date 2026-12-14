@@ -10,6 +10,10 @@ export function getStaticPaths() {
 }
 const { slug } = Astro.params;
 const line = LINES.find((l) => l.id === slug);
+const CATS: { id: 'hoodie' | 'tshirt' | 'sweat' | 'mug' | 'canvas' | 'poster' | 'tote'; label: string }[] = [
+  { id: 'hoodie', label: 'Sweats à capuche' }, { id: 'sweat', label: 'Sweats col rond' }, { id: 'tshirt', label: 'T-shirts' },
+  { id: 'mug', label: 'Mugs' }, { id: 'canvas', label: 'Tableaux' }, { id: 'poster', label: 'Affiches' }, { id: 'tote', label: 'Tote bags' },
+];
 const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator && d.line === line.id) : [];
 ---
 <Base title={line ? line.name : 'Packs'}>
@@ -19,7 +23,17 @@ const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator &&
         <>
           <h1>{line.name}</h1>
           <p class="muted">{line.tagline}</p>
-          {designs.length ? <div class="grid">{designs.map((d) => <DesignCard design={d} />)}</div> : (
+          {designs.length ? (
+            <>
+              <nav class="cats" aria-label="Catégories">{CATS.filter((c) => designs.some((d) => d.supports.includes(c.id))).map((c) => <a href={`#${c.id}`}>{c.label}</a>)}</nav>
+              {CATS.map((c) => { const list = designs.filter((d) => d.supports.includes(c.id)); return list.length ? (
+                <section class="cat" id={c.id}>
+                  <h2>{c.label}</h2>
+                  <div class="grid">{list.map((d) => <DesignCard design={d} support={c.id} />)}</div>
+                </section>
+              ) : null; })}
+            </>
+          ) : (
             <p class="muted" style="margin-top:24px;max-width:520px">Les premières pièces de cet univers arrivent bientôt. Laisse ton email sur la <a href="/liste-attente">liste d’attente</a> pour être prévenu en premier.</p>
           )}
         </>
@@ -42,4 +56,11 @@ const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator &&
       )}
     </div>
   </section>
+  <style>
+    .cats { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 8px; }
+    .cats a { text-decoration: none; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; font: 600 .82rem 'Inter'; }
+    .cats a:hover { border-color: #151716; }
+    .cat { padding: 36px 0 0; scroll-margin-top: 90px; }
+    .cat h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+  </style>
 </Base>
