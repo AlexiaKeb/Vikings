@@ -42,7 +42,7 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <meta property="og:description" content={description} />
     <slot name="head" />
   </head>
-  <body>
+  <body class={path === '/' ? 'dark' : 'light'}>
     <script type="application/json" id="support-colors" set:html={colorData}></script>
     <div class="bar">Livraison offerte dès 69 € · Fabriqué à la demande en Europe</div>
     <header class="site">

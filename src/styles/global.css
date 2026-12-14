@@ -158,3 +158,23 @@ footer.site .legal { margin-top: 56px; padding-top: 20px; border-top: 1px solid 
 img.art-sample { box-shadow: 0 16px 38px rgba(0, 0, 0, .6), 0 0 0 1px rgba(243, 241, 234, .08); }
 .card > img[data-sample] { padding: 0; box-sizing: border-box; }
 .sec-head .eyebrow { margin: 0 0 14px; }
+
+/* Thème clair : toutes les pages sauf l'accueil (qui reste sombre). */
+body.light {
+  --night: #ffffff; --night-deep: #f4f2ec; --surface: #f6f4ee; --surface-2: #ece9e0; --line: #dcd8cc;
+  --bone: #151716; --parchment: #151716; --muted: #62675d; --fjord: #ece9e0;
+  --chalk: #151716; --charcoal: #ffffff; --on-ember: #151716;
+  --lichen: #b3472f; --ember: #b3472f; --ember-text: #b3472f; --gold: #b3472f; --moss: #8a8f83;
+  color: var(--bone); background: #fff; color-scheme: light;
+}
+body.light a:hover { color: #b3472f; }
+body.light .bar { background: #151716; color: #f3f1ea; }
+body.light header.site { background: rgba(255, 255, 255, .94); }
+body.light .logo { color: #151716; }
+body.light .logo span { color: #b3472f; }
+body.light nav.main a { color: #3d4139; }
+body.light nav.main a:hover, body.light nav.main a[aria-current] { color: #151716; border-bottom-color: #b3472f; }
+body.light .cart-link { border-color: #151716; }
+body.light footer.site { background: #f4f2ec; }
+body.light .field::placeholder { color: #9a9f93; }
+body.light .hero p, body.light .reassure { color: #4d5247; }
