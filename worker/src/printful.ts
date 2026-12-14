@@ -4,7 +4,8 @@ import type { Env } from './env';
 import { db, printFilePath, type Address } from './services';
 import type { PricedLine } from '../../shared/pricing';
 import { AdminError } from './admin';
-import { designFileUrls } from './studio';
+/** Le Studio de créations a été supprimé : les pièces viennent de Printful (variantes synchronisées), plus de fichier déposé à la main. */
+const designFileUrls = async (_env: Env, _slug: string): Promise<{ dark: string; light: string } | null> => null;
 import { creationArtUrl, artVariantFor } from './creations';
 import { getDesign, getPack, SUPPORTS, PF_COLOR, isLightColor, type SupportId } from '../../shared/catalog';
 

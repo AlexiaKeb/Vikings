@@ -16,7 +16,6 @@ import { saveCreationArt, previewCreation } from './creations';
 import { ensurePrices, listPrices, savePrices } from './prices';
 import { syncCosts } from './costs';
 import { ensureSupportColors, publicColors, listVariants, syncVariants, saveVariantSelection, variantImages, setVariantImage } from './variants';
-import { ensureCustomDesigns, listStudioDesigns, saveStudioDesign, deleteStudioDesign, saveDesignFile } from './studio';
 import { syncOrders, syncOrderByReference } from './orders-sync';
 import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registerPrintfulWebhook } from './printful';
 import type { SupportId } from '../../shared/catalog';
@@ -51,7 +50,6 @@ export default {
       });
     }
     try {
-      await ensureCustomDesigns(env);
       await ensureSupportColors(env);
       await ensurePrices(env);
       if (url.pathname.startsWith('/api/admin/')) return await admin(request, env, url, origin);
@@ -256,10 +254,6 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/variants') return json(await listVariants(env), 200, origin);
   if (request.method === 'POST' && path === '/variants/sync') return json(await syncVariants(env, body), 200, origin);
   if (request.method === 'POST' && path === '/variants/select') return json(await saveVariantSelection(env, body), 200, origin);
-  if (request.method === 'GET' && path === '/studio/designs') return json(await listStudioDesigns(env), 200, origin);
-  if (request.method === 'POST' && path === '/studio/designs') return json(await saveStudioDesign(env, body), 200, origin);
-  if (request.method === 'POST' && (m = path.match(/^\/studio\/designs\/([a-z0-9-]+)\/delete$/))) return json(await deleteStudioDesign(env, m[1]), 200, origin);
-  if (request.method === 'POST' && path === '/studio/files') return json(await saveDesignFile(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/select') return json(await selectMockup(env, body), 200, origin);
   if (request.method === 'POST' && path === '/mockups/generate') return json(await generateMockup(env, String(body.slug ?? ''), String(body.support ?? '') as SupportId, Math.max(0, Number(body.from) || 0)), 200, origin);
   if (request.method === 'POST' && path === '/printful/webhook') return json(await registerPrintfulWebhook(env, url.origin), 200, origin);

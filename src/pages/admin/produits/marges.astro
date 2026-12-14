@@ -119,7 +119,7 @@ const catalog = {
         if (error) throw error;
         await adminApi('/prices', { prices });
         Object.keys(costs).forEach((k) => saved.add(k));
-        msg.textContent = 'Prix et coûts enregistrés. Clique sur « Publier sur le site » (Studio) pour afficher les nouveaux prix en ligne.';
+        msg.textContent = 'Prix et coûts enregistrés. Clique sur « Publier sur le site » (page Produits) pour afficher les nouveaux prix en ligne.';
         render();
       } catch (e) {
         msg.textContent = e instanceof Error ? e.message : 'Enregistrement impossible';
