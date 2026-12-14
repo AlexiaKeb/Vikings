@@ -33,6 +33,8 @@ export interface Design {
   generator?: GeneratorId;
   limitedUntil?: string; // date ISO de retrait (éditions limitées)
   /** Pièce créée dans Printful (Ajouter un produit) : variantes réelles couleur × taille. Le prix reste celui du support. */
+  /** Prix de vente choisi pour cette pièce (centimes TTC). Sinon, prix du support. */
+  priceCents?: number;
   printful?: { productId: number; variants: { id: number; color: string; size: string }[]; colors: string[]; sizes: string[] };
 }
 
@@ -165,7 +167,7 @@ export function registerDesigns(extra: Design[]) {
 }
 
 /** Pièce Printful transmise par le Worker (build du site, panier). */
-export interface PieceRow { id: number; title: string; line: string | null; support: string | null; story?: string; variants: { id: number; color: string | null; size: string | null }[] }
+export interface PieceRow { id: number; title: string; line: string | null; support: string | null; story?: string; priceCents?: number | null; variants: { id: number; color: string | null; size: string | null }[] }
 /** Remplace les pièces Printful du catalogue. Une pièce sans collection reconnue ou sans catégorie reconnue n'est pas vendue. */
 export function registerPieces(rows: PieceRow[]) {
   for (let i = DESIGNS.length - 1; i >= 0; i--) if (DESIGNS[i].slug.startsWith('pf-')) DESIGNS.splice(i, 1);
@@ -175,11 +177,14 @@ export function registerPieces(rows: PieceRow[]) {
     const variants = r.variants.map((v) => ({ id: v.id, color: apparel ? v.color || 'Standard' : 'Standard', size: v.size || 'Unique' }));
     if (!variants.length) continue;
     DESIGNS.push({
-      slug: `pf-${r.id}`, name: r.title, line: r.line as LineId, story: r.story ?? '', supports: [r.support as SupportId],
+      slug: `pf-${r.id}`, name: r.title, line: r.line as LineId, story: r.story ?? '', supports: [r.support as SupportId], ...(r.priceCents ? { priceCents: r.priceCents } : {}),
       printful: { productId: r.id, variants, colors: [...new Set(variants.map((v) => v.color))], sizes: [...new Set(variants.map((v) => v.size))] },
     });
   }
 }
+
+/** Prix de vente d'un design sur un support : le prix choisi pour la pièce, sinon celui du support. */
+export const priceOf = (d: Design, s: SupportId) => d.priceCents ?? SUPPORTS[s].priceCents;
 
 export const getDesign = (slug: string) => DESIGNS.find((d) => d.slug === slug);
 export const getPack = (slug: string) => PACKS.find((p) => p.slug === slug);

@@ -1,6 +1,6 @@
 // Calcul du panier : utilisé par le site pour l'affichage ET par le Worker pour facturer.
 // Le Worker fait foi : il recalcule tout à partir du catalogue, jamais à partir du navigateur.
-import { SUPPORTS, PACKS, getPersonalizationCents, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
+import { SUPPORTS, PACKS, priceOf, getPersonalizationCents, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 6900;
 export const SHIPPING_CENTS = 490;
@@ -64,7 +64,7 @@ export function priceLine(line: CartLine): PricedLine {
   } else {
     if (!line.support || !SUPPORTS[line.support]) throw new CartError('Support manquant');
     items = [line.support];
-    unitCents = SUPPORTS[line.support].priceCents;
+    unitCents = priceOf(design, line.support);
     label = `${design.name} — ${SUPPORTS[line.support].name}`;
   }
   let variant: number | undefined;

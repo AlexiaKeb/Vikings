@@ -1,71 +1,122 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
-import { DESIGNS, SUPPORTS, LINES } from '../../../../shared/catalog';
-const items = DESIGNS.map((d) => ({
-  slug: d.slug, name: d.name, line: LINES.find((l) => l.id === d.line)!.name, personalizable: !!d.personalizable,
-  supports: d.supports.length, fromCents: Math.min(...d.supports.map((s) => SUPPORTS[s].priceCents)),
-}));
+import { SUPPORTS, LINES } from '../../../../shared/catalog';
+const std = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, s.priceCents]));
+const names = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id, s.name]));
+const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
 ---
-<Admin title="Produits" active="/admin/produits">
+<Admin title="Produits" active="/admin/produits" wide>
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
     <h1 style="flex:1 1 200px">Produits</h1>
+    <button type="button" class="btn ghost" id="refresh">Actualiser depuis Printful</button>
     <a class="btn ghost" href="/admin/produits/marges" style="text-decoration:none">Coûts et marges</a>
     <button type="button" class="btn" id="publish">Publier sur le site</button>
   </div>
+  <p class="muted" style="margin:0;max-width:780px">Crée ta pièce dans Printful (« Ajouter un produit »), puis envoie-la ici vers ta boutique : tu choisis sa collection, son titre, son texte, son prix et ses tags. Après un changement, clique sur « Publier sur le site ».</p>
   <p class="alert" id="msg" hidden></p>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-    <div class="chips" id="tabs"></div>
-    <input id="q" class="f" aria-label="Rechercher un produit" placeholder="Rechercher un produit…" style="margin-left:auto;max-width:300px" />
-  </div>
-  <div class="table-wrap" id="catalog" data-items={JSON.stringify(items)}>
-    <table><thead><tr><th>Produit</th><th>Statut</th><th>Ligne</th><th>Supports</th><th>Prix dès</th><th>Tags</th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table>
-  </div>
-  <p class="muted" style="margin:0;font-size:13px">Les titres, descriptions, statuts et tags se modifient ici. Les prix et les supports restent fixés dans le catalogue du code. Après un changement, clique sur « Publier sur le site ».</p>
+  <template id="cfg" data-std={JSON.stringify(std)} data-names={JSON.stringify(names)} data-lines={JSON.stringify(lines)}></template>
+
+  <div id="form" class="card" hidden style="display:none;flex-direction:column;gap:10px"></div>
+
+  <h2 style="font-size:1.05rem;margin:8px 0 0">Dans ma boutique</h2>
+  <div class="table-wrap"><table><thead><tr><th></th><th>Pièce</th><th>Statut</th><th>Collection</th><th>Catégorie</th><th>Prix</th><th>Tags</th><th></th></tr></thead><tbody id="shop"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
+
+  <h2 style="font-size:1.05rem;margin:16px 0 0">Produits Printful pas encore dans ma boutique</h2>
+  <div id="todo" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px"></div>
 
   <script>
-    import { requireSession, adminApi, euros, el, showError } from '../../../scripts/admin';
-    type Item = { slug: string; name: string; line: string; personalizable: boolean; supports: number; fromCents: number };
-    type Ov = { design_slug: string; title: string | null; status: 'active' | 'draft'; tags: string[] };
-    const items = JSON.parse(document.getElementById('catalog')!.dataset.items!) as Item[];
-    let ov = new Map<string, Ov>();
-    let tab = 'all';
-    const TABS: [string, string][] = [['all', 'Tous'], ['active', 'Actifs'], ['draft', 'Brouillons']];
-    const status = (i: Item) => ov.get(i.slug)?.status ?? 'active';
+    import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
+    type V = { id: number; color: string | null; size: string | null };
+    type P = { id: number; name: string; title: string; line: string | null; support: string | null; thumbnail: string | null; variantCount: number; colors: { name: string; image: string | null }[]; sizes: string[]; variants: V[]; priceMinCents: number | null };
+    type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number };
+    const cfg = document.getElementById('cfg')!;
+    const STD = JSON.parse(cfg.dataset.std!) as Record<string, number>;
+    const NAMES = JSON.parse(cfg.dataset.names!) as Record<string, string>;
+    const LINES = JSON.parse(cfg.dataset.lines!) as { id: string; name: string }[];
+    const eur = (c: number | null) => (c == null ? '—' : `${(c / 100).toFixed(2).replace('.', ',')} €`);
+    const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
+    let products: P[] = [], rows: R[] = [];
+    const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
 
     function render() {
-      const q = (document.getElementById('q') as HTMLInputElement).value.trim().toLowerCase();
-      document.getElementById('tabs')!.replaceChildren(...TABS.map(([id, label]) => {
-        const b = el('button', { type: 'button', className: `chip${id === tab ? ' on' : ''}`, textContent: `${label} · ${items.filter((i) => id === 'all' || status(i) === id).length}` });
-        b.addEventListener('click', () => { tab = id; render(); });
-        return b;
-      }));
-      const list = items.filter((i) => (tab === 'all' || status(i) === tab) && (!q || `${ov.get(i.slug)?.title ?? i.name} ${i.line} ${(ov.get(i.slug)?.tags ?? []).join(' ')}`.toLowerCase().includes(q)));
-      document.getElementById('rows')!.replaceChildren(...(list.length ? list.map((i) => {
-        const o = ov.get(i.slug);
-        const a = el('a', { href: `/admin/produits/${i.slug}`, className: 'linkish', style: 'text-decoration:none', textContent: o?.title || i.name });
+      const byId = new Map(products.map((p) => [p.id, p]));
+      document.getElementById('shop')!.replaceChildren(...(rows.length ? rows.map((r) => {
+        const p = byId.get(r.printful_id);
+        const b = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' });
+        b.addEventListener('click', () => edit(r.printful_id));
         return el('tr', {},
-          el('td', {}, a, i.personalizable ? el('span', { className: 'muted', style: 'font-size:12px;margin-left:8px', textContent: 'Personnalisable' }) : ''),
-          el('td', {}, el('span', { className: `pill ${status(i) === 'active' ? 'green' : 'grey'}`, textContent: status(i) === 'active' ? 'Actif' : 'Brouillon' })),
-          el('td', { textContent: i.line }), el('td', { textContent: String(i.supports) }), el('td', { textContent: euros(i.fromCents) }),
-          el('td', { className: 'muted', textContent: (o?.tags ?? []).join(', ') || '—' }));
-      }) : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Aucun produit.' }))]));
+          el('td', {}, p?.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:44px;height:44px;object-fit:cover;border-radius:6px' }) : ''),
+          el('td', { textContent: r.title }),
+          el('td', {}, el('span', { className: `pill ${r.status === 'active' ? 'green' : 'grey'}`, textContent: r.status === 'active' ? 'Actif' : 'Brouillon' })),
+          el('td', { textContent: LINES.find((l) => l.id === r.line)?.name ?? r.line }),
+          el('td', { textContent: p?.support ? NAMES[p.support] : p ? 'Non reconnue' : 'Introuvable chez Printful' }),
+          el('td', { textContent: eur(r.price_cents ?? (p?.support ? STD[p.support] : null)) }),
+          el('td', { className: 'muted', textContent: r.tags.join(', ') || '—' }), el('td', {}, b));
+      }) : [el('tr', {}, el('td', { colSpan: 8, className: 'muted', textContent: 'Aucune pièce dans ta boutique pour l’instant.' }))]));
+      const inShop = new Set(rows.map((r) => r.printful_id));
+      document.getElementById('todo')!.replaceChildren(...products.filter((p) => !inShop.has(p.id)).map((p) => {
+        const b = el('button', { type: 'button', className: 'btn', textContent: 'Envoyer vers ma boutique' });
+        b.addEventListener('click', () => edit(p.id));
+        return el('div', { className: 'card', style: 'display:flex;flex-direction:column;gap:8px' },
+          p.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:100%;aspect-ratio:1;object-fit:contain;background:#f6f6f6;border-radius:8px' }) : '',
+          el('strong', { textContent: p.name }),
+          el('span', { className: 'muted', style: 'font-size:12px', textContent: `${p.support ? NAMES[p.support] : 'Catégorie non reconnue'} · ${p.colors.length} couleur${p.colors.length > 1 ? 's' : ''} · ${p.variantCount} variantes` }), b);
+      }));
     }
 
-    document.getElementById('q')!.addEventListener('input', render);
+    function edit(id: number) {
+      const p = products.find((x) => x.id === id); if (!p) return;
+      const r = rows.find((x) => x.printful_id === id);
+      const m = /^\s*([^|·–—-]{2,12}?)\s*[|·–—]\s*(.+)$/.exec(p.name);
+      const guess = m ? LINES.find((l) => l.name.toLowerCase() === m[1].trim().toLowerCase())?.id : undefined;
+      const f = (label: string, node: HTMLElement) => el('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600' }, label, node);
+      const title = el('input', { className: 'f', value: r?.title ?? (m && guess ? m[2].trim() : p.name), maxLength: 80 }) as HTMLInputElement;
+      const desc = el('textarea', { className: 'f', rows: 4, value: r?.description ?? '', placeholder: 'Texte court, tutoiement, sans affirmation que tu ne peux pas prouver.' }) as HTMLTextAreaElement;
+      const line = el('select', { className: 'f' }, ...LINES.map((l) => new Option(l.name, l.id, false, l.id === (r?.line ?? guess ?? 'totem')))) as HTMLSelectElement;
+      const tags = el('input', { className: 'f', value: (r?.tags ?? []).join(', '), placeholder: 'loup, hiver, hoodie' }) as HTMLInputElement;
+      const std = p.support ? STD[p.support] : null;
+      const price = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', max: '500', value: r?.price_cents != null ? String(r.price_cents / 100) : '', placeholder: std ? `${(std / 100).toFixed(2)} (prix standard)` : 'Prix en €' }) as HTMLInputElement;
+      const status = el('select', { className: 'f' }, new Option('Actif (visible sur le site)', 'active', false, (r?.status ?? 'active') === 'active'), new Option('Brouillon (caché)', 'draft', false, r?.status === 'draft')) as HTMLSelectElement;
+      const save = el('button', { type: 'button', className: 'btn', textContent: r ? 'Enregistrer' : 'Envoyer vers ma boutique' });
+      const cancel = el('button', { type: 'button', className: 'btn ghost', textContent: 'Annuler' });
+      const rm = el('button', { type: 'button', className: 'btn ghost', textContent: 'Retirer de la boutique' });
+      cancel.addEventListener('click', () => { form.style.display = 'none'; });
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          await adminApi('/pieces', { printful_id: p.id, title: title.value, description: desc.value, line: line.value, tags: tags.value.split(',').map((t) => t.trim()).filter(Boolean), price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0 });
+          await load(false); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
+        } catch (e) { showError(msg, e); msg.hidden = false; }
+        save.disabled = false;
+      });
+      rm.addEventListener('click', async () => {
+        if (!confirm('Retirer cette pièce de la boutique ? Elle reste dans Printful.')) return;
+        try { await adminApi('/pieces/remove', { printful_id: p.id }); await load(false); form.style.display = 'none'; say('Pièce retirée. Clique sur « Publier sur le site ».', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+      });
+      form.replaceChildren(
+        el('div', { style: 'display:flex;gap:14px;align-items:center' }, p.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:8px' }) : '',
+          el('div', {}, el('strong', { textContent: p.name }), el('div', { className: 'muted', style: 'font-size:12px', textContent: `${p.support ? NAMES[p.support] : 'Catégorie non reconnue'} · ${p.colors.map((c) => c.name).join(', ')} · ${p.sizes.join(', ') || 'taille unique'}` }))),
+        f('Titre', title), f('Description', desc), f('Collection', line), f('Tags (séparés par des virgules)', tags),
+        f('Prix de vente TTC (€) — laisse vide pour le prix standard', price), f('Statut', status),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
+      if (!p.support) form.append(el('p', { className: 'alert red', textContent: 'Ce modèle Printful n’est pas reconnu (sweat, t-shirt, mug, affiche, tableau, tote). Il ne pourra pas être vendu.' }));
+      form.style.display = 'flex'; form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function load(refresh: boolean) {
+      const r = await adminApi<{ products: P[]; rows: R[] }>(`/pieces${refresh ? '?refresh=1' : ''}`);
+      products = r.products; rows = r.rows; render();
+    }
+    document.getElementById('refresh')!.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement; b.disabled = true; say('Lecture chez Printful…');
+      try { await load(true); say('À jour avec Printful.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+      b.disabled = false;
+    });
     document.getElementById('publish')!.addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget as HTMLButtonElement; const msg = document.getElementById('msg')!;
-      btn.disabled = true; msg.hidden = false; msg.className = 'alert'; msg.textContent = 'Republication en cours…';
-      try { await adminApi('/publish', {}); msg.className = 'alert green'; msg.textContent = 'Republication lancée : le site se met à jour dans une ou deux minutes.'; }
-      catch (e) { msg.className = 'alert red'; msg.textContent = e instanceof Error ? e.message : 'Erreur'; }
+      const btn = ev.currentTarget as HTMLButtonElement; btn.disabled = true; say('Republication en cours…');
+      try { await adminApi('/publish', {}); say('Republication lancée : le site se met à jour dans une ou deux minutes.', 'green'); } catch (e) { say(e instanceof Error ? e.message : 'Erreur', 'red'); }
       btn.disabled = false;
     });
-
-    (async () => {
-      try {
-        await requireSession();
-        ov = new Map((await adminApi<Ov[]>('/products')).map((o) => [o.design_slug, o]));
-      } catch (e) { showError(document.getElementById('msg')!, e); document.getElementById('msg')!.hidden = false; }
-      render();
-    })();
+    (async () => { try { await requireSession(); await load(false); } catch (e) { showError(msg, e); msg.hidden = false; render(); } })();
   </script>
 </Admin>
