@@ -2,7 +2,7 @@
 import type { Env } from './env';
 import { db } from './services';
 import { AdminError } from './admin';
-import { DESIGNS, SUPPORTS, registerDesigns, type Design, type LineId, type SupportId } from '../../shared/catalog';
+import { DESIGNS, LINES, SUPPORTS, registerDesigns, type Design, type LineId, type SupportId } from '../../shared/catalog';
 
 interface Row { slug: string; name: string; line: LineId; story: string; supports: string[]; visible: boolean }
 
@@ -41,7 +41,7 @@ export async function saveStudioDesign(env: Env, body: Record<string, unknown>) 
   if (!/^[a-z0-9-]{2,50}$/.test(slug)) throw new AdminError('Nom invalide');
   if (DESIGNS.some((d) => d.slug === slug) && !(await db<unknown[]>(env, `custom_designs?slug=eq.${slug}&select=slug`)).length) throw new AdminError('Ce nom existe déjà dans le catalogue');
   const line = String(body.line ?? '') as LineId;
-  if (!['clan', 'heritage', 'humour'].includes(line)) throw new AdminError('Ligne inconnue');
+  if (!LINES.some((l) => l.id === line)) throw new AdminError('Ligne inconnue');
   const story = String(body.story ?? '').trim();
   if (story.length > 800) throw new AdminError('Histoire de 800 caractères maximum');
   const supports = (Array.isArray(body.supports) ? body.supports : []).map(String).filter((s) => s in SUPPORTS);

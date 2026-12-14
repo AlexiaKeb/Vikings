@@ -12,14 +12,16 @@ const { slug } = Astro.params;
 const line = LINES.find((l) => l.id === slug);
 const designs = line ? (await storefrontDesigns()).filter((d) => d.line === line.id) : [];
 ---
-<Base title={line ? `Ligne ${line.name}` : 'Packs'}>
+<Base title={line ? line.name : 'Packs'}>
   <section>
     <div class="wrap">
       {line ? (
         <>
           <h1>{line.name}</h1>
           <p class="muted">{line.tagline}</p>
-          <div class="grid">{designs.map((d) => <DesignCard design={d} />)}</div>
+          {designs.length ? <div class="grid">{designs.map((d) => <DesignCard design={d} />)}</div> : (
+            <p class="muted" style="margin-top:24px;max-width:520px">Les premières pièces de cet univers arrivent bientôt. Laisse ton email sur la <a href="/liste-attente">liste d’attente</a> pour être prévenu en premier.</p>
+          )}
         </>
       ) : (
         <>

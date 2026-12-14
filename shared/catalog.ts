@@ -1,7 +1,7 @@
 // Catalogue unique, lu par le site (pages) ET par le Worker (recalcul des prix).
 // Prix en centimes TTC. Production et envoi par Printful (numéros de modèles dans worker/src/printful.ts).
 
-export type LineId = 'clan' | 'heritage' | 'humour';
+export type LineId = 'totem' | 'clan' | 'north' | 'heritage' | 'humour';
 export type SupportId = 'tshirt' | 'hoodie' | 'sweat' | 'mug' | 'canvas' | 'poster' | 'tote';
 export type GeneratorId = 'runes' | 'bouclier' | 'nom-viking' | 'arbre' | 'phrase' | 'saga' | 'equipage' | 'quiz';
 
@@ -43,7 +43,9 @@ export interface Pack {
 }
 
 export const LINES: Line[] = [
-  { id: 'clan', name: 'Clan', tagline: 'Ton nom, ta lignée, gravés en runes.' },
+  { id: 'totem', name: 'Totem', tagline: 'Le loup, le corbeau, l’ours, le cerf : l’animal qui te ressemble.' },
+  { id: 'clan', name: 'Clan', tagline: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.' },
+  { id: 'north', name: 'North', tagline: 'Drakkar, aurores, mers du Nord : le grand large.' },
   { id: 'heritage', name: 'Héritage', tagline: 'La fierté du Nord, en version quotidienne.' },
   { id: 'humour', name: 'Humour', tagline: 'Des vikings qui n’ont rien perdu de leur panache.' },
 ];

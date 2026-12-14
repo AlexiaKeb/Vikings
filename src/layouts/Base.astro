@@ -51,8 +51,9 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
         <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-main"><span></span><span></span><span></span></button>
         <nav class="main" id="menu-main" aria-label="Navigation principale">
           <a href="/boutique" aria-current={path.startsWith('/boutique') || path.startsWith('/produits') ? 'page' : undefined}>Boutique</a>
-          <a href="/collections" aria-current={path.startsWith('/collections') ? 'page' : undefined}>Collections</a>
-          <a href="/creer" aria-current={['/creer', '/cadeaux', '/quiz', '/runes', '/phrase', '/saga', '/equipage', '/bouclier', '/nom-viking', '/arbre'].some((x) => path.startsWith(x)) ? 'page' : undefined}>Personnaliser</a>
+          <a href="/collections/totem" aria-current={path.startsWith('/collections/totem') ? 'page' : undefined}>Totem</a>
+          <a href="/collections/clan" aria-current={path.startsWith('/collections/clan') || path.startsWith('/clan') ? 'page' : undefined}>Clan</a>
+          <a href="/collections/north" aria-current={path.startsWith('/collections/north') ? 'page' : undefined}>North</a>
           <a href="/notre-histoire" aria-current={path.startsWith('/notre-histoire') ? 'page' : undefined}>Notre histoire</a>
         </nav>
         <a class="cart-link" href="/panier">Panier (<span data-cart-count>0</span>)</a>

@@ -3,24 +3,25 @@ import Base from '../../layouts/Base.astro';
 import { LINES } from '../../../shared/catalog';
 import { storefrontDesigns } from '../../lib/storefront';
 const all = (await storefrontDesigns()).filter((d) => !d.generator);
-const nums = ['01', '02', '03'];
+const nums = ['01', '02', '03', '04', '05'];
+const shown = LINES.filter((l) => ['totem', 'clan', 'north'].includes(l.id) || all.some((d) => d.line === l.id));
 ---
 <Base title="Collections" description="Les collections Viking Avenue : des pièces à porter, à offrir ou à créer pour toi.">
   <section style="padding-bottom:32px">
     <div class="wrap">
       <p class="eyebrow">Collections</p>
-      <h1>Trois façons de porter ton clan</h1>
-      <p class="muted" style="max-width:560px">Chaque collection existe en sweat, t-shirt, affiche, mug et plus encore.</p>
+      <h1>Porte ton clan</h1>
+      <p class="muted" style="max-width:560px">Trois univers. Chaque design existe en sweat, t-shirt, affiche, mug et plus encore.</p>
     </div>
   </section>
   <section style="padding-top:0">
     <div class="wrap coll-list">
-      {LINES.map((l, i) => (
+      {shown.map((l, i) => (
         <a class="coll" href={`/collections/${l.id}`}>
           <span class="n">{nums[i] ?? ''}</span>
           <span class="t">{l.name}</span>
           <span class="d">{l.tagline}</span>
-          <span class="c">{all.filter((d) => d.line === l.id).length} designs →</span>
+          <span class="c">{all.filter((d) => d.line === l.id).length ? `${all.filter((d) => d.line === l.id).length} pièces →` : 'Bientôt →'}</span>
         </a>
       ))}
       <a class="coll" href="/collections/packs"><span class="n">+</span><span class="t">Packs</span><span class="d">Plusieurs pièces, un prix. Livraison offerte.</span><span class="c">Voir les packs →</span></a>
