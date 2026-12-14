@@ -41,22 +41,24 @@ export const sameColor = (support: SupportId, color: string, pfColor: string | u
 };
 
 let storeId: string | undefined;
-/** Les clés Printful de compte exigent l'identifiant de la boutique (X-PF-Store-Id). On le retrouve tout seul. */
+/** Les clés Printful de compte exigent l'identifiant de la boutique (X-PF-Store-Id). On le retrouve tout seul.
+ *  Une clé propre à une boutique n'en a pas besoin : si la liste des boutiques est refusée, on travaille sans. */
 async function getStoreId(env: Env): Promise<string> {
   if (env.PRINTFUL_STORE_ID) return env.PRINTFUL_STORE_ID;
-  if (storeId) return storeId;
+  if (storeId !== undefined) return storeId;
   const res = await fetch('https://api.printful.com/v2/stores', { headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}` } });
+  if (res.status === 401) throw new AdminError('Printful refuse la clé (401) : elle est invalide ou expirée. Crée une nouvelle clé dans Printful et mets-la à jour dans les secrets du Worker.');
   const data = (await res.json().catch(() => ({}))) as { data?: { id: number }[] };
   const id = data.data?.[0]?.id;
-  if (!res.ok || !id) throw new AdminError('Aucune boutique trouvée dans ton compte Printful. Crée une boutique de type « Manual order / API » (Printful → Stores → Add store).');
-  return (storeId = String(id));
+  return (storeId = res.ok && id ? String(id) : '');
 }
+const storeHeader = async (env: Env): Promise<Record<string, string>> => { const id = await getStoreId(env); return id ? { 'X-PF-Store-Id': id } : {}; };
 
 export async function pf<T = any>(env: Env, path: string, body?: unknown): Promise<T> {
   if (!env.PRINTFUL_API_TOKEN) throw new AdminError('Clé Printful absente');
   const res = await fetch(`https://api.printful.com${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', 'X-PF-Store-Id': await getStoreId(env) },
+    headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', ...(await storeHeader(env)) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as any;
@@ -290,7 +292,7 @@ export async function registerPrintfulWebhook(env: Env, workerOrigin: string) {
   if (!env.PRINTFUL_WEBHOOK_TOKEN) throw new AdminError('Ajoute d’abord le secret PRINTFUL_WEBHOOK_TOKEN dans Cloudflare (une suite de lettres et chiffres au hasard).');
   const res = await fetch('https://api.printful.com/v2/webhooks', {
     method: 'POST',
-    headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', 'X-PF-Store-Id': await getStoreId(env) },
+    headers: { authorization: `Bearer ${env.PRINTFUL_API_TOKEN}`, 'content-type': 'application/json', ...(await storeHeader(env)) },
     body: JSON.stringify({ default_url: `${workerOrigin}/api/webhooks/printful?token=${env.PRINTFUL_WEBHOOK_TOKEN}`, events: ['package_shipped', 'package_returned', 'order_created', 'order_updated', 'order_failed', 'order_canceled', 'order_put_hold', 'order_remove_hold'].map((type) => ({ type })) }),
   });
   const data = (await res.json().catch(() => ({}))) as any;
