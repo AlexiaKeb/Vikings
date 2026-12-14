@@ -93,7 +93,33 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         if (!confirm('Retirer cette pièce de la boutique ? Elle reste dans Printful.')) return;
         try { await adminApi('/pieces/remove', { printful_id: p.id }); await load(false); form.style.display = 'none'; say('Pièce retirée. Clique sur « Publier sur le site ».', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
       });
+      // Aperçu : la fiche telle que le client la verra (photo Printful, titre, prix, texte, couleurs, tailles).
+      const prev = el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:16px;border:1px dashed #c9c9c9;border-radius:12px;background:#fff;color:#151716' });
+      const img = el('img', { alt: '', style: 'width:100%;aspect-ratio:1;object-fit:contain;background:#f1efe9;border-radius:10px' }) as HTMLImageElement;
+      const info = el('div', { style: 'display:flex;flex-direction:column;gap:8px' });
+      prev.append(img, info);
+      const refresh = () => {
+        const cents = price.value !== '' ? Math.round(Number(price.value) * 100) : std;
+        const chips = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...p.colors.map((c, i) => {
+          const b = el('button', { type: 'button', textContent: c.name, style: `padding:6px 12px;border-radius:999px;border:1px solid ${i === 0 ? '#b3472f' : '#ccc'};background:#f6f4ee;cursor:pointer;font-size:13px` });
+          b.addEventListener('click', () => { img.src = c.image ?? p.thumbnail ?? ''; });
+          return b;
+        }));
+        if (!img.src) img.src = p.colors.find((c) => c.image)?.image ?? p.thumbnail ?? '';
+        info.replaceChildren(
+          el('span', { style: 'font-size:13px;color:#62675d', textContent: `${LINES.find((l) => l.id === line.value)?.name ?? ''} · ${p.support ? NAMES[p.support] : ''}` }),
+          el('strong', { style: "font:400 2rem/1 'Anton',Impact,sans-serif;text-transform:uppercase", textContent: title.value || 'Titre de la pièce' }),
+          el('span', { style: 'font:500 1.2rem monospace', textContent: cents ? eur(cents) : '—' }),
+          el('strong', { style: 'font-size:13px', textContent: 'Couleur' }), chips,
+          el('strong', { style: 'font-size:13px', textContent: 'Taille' }),
+          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;font-size:13px' }, ...p.sizes.map((z) => el('span', { style: 'padding:4px 10px;border:1px solid #ccc;border-radius:6px', textContent: z }))),
+          el('span', { style: 'background:#b3472f;color:#fff;text-align:center;padding:12px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase', textContent: 'Ajouter au panier (aperçu)' }),
+          el('p', { style: 'margin:4px 0 0;font-size:14px;white-space:pre-wrap', textContent: desc.value }));
+      };
+      for (const n of [title, desc, line, price]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
+      refresh();
       form.replaceChildren(
+        el('strong', { textContent: 'Aperçu sur le site' }), prev,
         el('div', { style: 'display:flex;gap:14px;align-items:center' }, p.thumbnail ? el('img', { src: p.thumbnail, alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:8px' }) : '',
           el('div', {}, el('strong', { textContent: p.name }), el('div', { className: 'muted', style: 'font-size:12px', textContent: `${p.support ? NAMES[p.support] : 'Catégorie non reconnue'} · ${p.colors.map((c) => c.name).join(', ')} · ${p.sizes.join(', ') || 'taille unique'}` }))),
         f('Titre', title), f('Description', desc), f('Collection', line), f('Tags (séparés par des virgules)', tags),
