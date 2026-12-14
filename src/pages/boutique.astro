@@ -1,25 +1,36 @@
 ---
 import Base from '../layouts/Base.astro';
 import DesignCard from '../components/DesignCard.astro';
-import { LINES } from '../../shared/catalog';
 import { storefrontDesigns } from '../lib/storefront';
 const all = (await storefrontDesigns()).filter((d) => !d.generator);
-const groups = LINES.map((l) => ({ line: l, designs: all.filter((d) => d.line === l.id) })).filter((g) => g.designs.length);
+const CATS: { id: 'hoodie' | 'sweat' | 'tshirt' | 'mug' | 'canvas' | 'poster' | 'tote'; label: string }[] = [
+  { id: 'hoodie', label: 'Sweats à capuche' }, { id: 'sweat', label: 'Sweats col rond' }, { id: 'tshirt', label: 'T-shirts' },
+  { id: 'mug', label: 'Mugs' }, { id: 'canvas', label: 'Tableaux' }, { id: 'poster', label: 'Affiches' }, { id: 'tote', label: 'Tote bags' },
+];
+const groups = CATS.map((c) => ({ ...c, designs: all.filter((d) => d.supports.includes(c.id)) })).filter((g) => g.designs.length);
 ---
-<Base title="La boutique" description="Toutes les pièces du clan : sweats, t-shirts, affiches, mugs et plus.">
-  <section style="padding-bottom:24px">
+<Base title="La boutique" description="Toutes les pièces du clan, par catégorie : sweats, t-shirts, mugs, tableaux, affiches et tote bags.">
+  <section style="padding-bottom:12px">
     <div class="wrap">
       <p class="eyebrow">Prêt à porter</p>
       <h1>La boutique</h1>
-      <p class="muted">Choisis un design, puis ton format et ta couleur.</p>
+      <p class="muted">Choisis une catégorie, puis ton design.</p>
+      <nav class="cats" aria-label="Catégories">{groups.map((g) => <a href={`#${g.id}`}>{g.label}</a>)}</nav>
     </div>
   </section>
   {groups.map((g) => (
-    <section style="padding-top:24px">
+    <section class="cat" id={g.id}>
       <div class="wrap">
-        <div class="sec-head"><div><h2>{g.line.name}</h2><p class="muted">{g.line.tagline}</p></div><a class="sec-link" href={`/collections/${g.line.id}`}>Voir la ligne →</a></div>
-        <div class="grid">{g.designs.map((d) => <DesignCard design={d} />)}</div>
+        <h2>{g.label}</h2>
+        <div class="grid">{g.designs.map((d) => <DesignCard design={d} support={g.id} />)}</div>
       </div>
     </section>
   ))}
+  <style>
+    .cats { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 8px; }
+    .cats a { text-decoration: none; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; font: 600 .82rem 'Inter'; }
+    .cats a:hover { border-color: #151716; }
+    .cat { padding: 36px 0 0; scroll-margin-top: 90px; }
+    .cat h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+  </style>
 </Base>
