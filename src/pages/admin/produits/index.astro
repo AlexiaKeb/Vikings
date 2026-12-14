@@ -9,11 +9,11 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
     <h1 style="flex:1 1 200px">Produits</h1>
     <button type="button" class="btn ghost" id="refresh">Actualiser depuis Printful</button>
-    <button type="button" class="btn ghost" id="addstock">+ Pièce en stock</button>
+    <button type="button" class="btn ghost" id="addstock">+ Pièce hors Printful</button>
     <a class="btn ghost" href="/admin/produits/marges" style="text-decoration:none">Coûts et marges</a>
     <button type="button" class="btn" id="publish">Publier sur le site</button>
   </div>
-  <p class="muted" style="margin:0;max-width:780px">Deux sortes de pièces : celles fabriquées par Printful à la commande (crée-les dans Printful, puis envoie-les ici) et celles de ton stock que tu expédies toi-même (bouton « + Pièce en stock »). Après un changement, clique sur « Publier sur le site ».</p>
+  <p class="muted" style="margin:0;max-width:780px">Deux sortes de pièces : celles fabriquées par Printful à la commande (crée-les dans Printful, puis envoie-les ici) et celles hors Printful (ton stock, un autre fournisseur, un autre atelier…) que tu gères toi-même (bouton « + Pièce hors Printful »). Après un changement, clique sur « Publier sur le site ».</p>
   <p class="alert" id="msg" hidden></p>
   <template id="cfg" data-std={JSON.stringify(std)} data-names={JSON.stringify(names)} data-lines={JSON.stringify(lines)}></template>
 
@@ -39,7 +39,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
     let products: P[] = [], rows: R[] = [];
     const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
-    const pill = (src: string) => el('span', { className: `pill ${src === 'stock' ? 'grey' : 'green'}`, textContent: src === 'stock' ? 'Stock' : 'Printful' });
+    const pill = (src: string) => el('span', { className: `pill ${src === 'stock' ? 'grey' : 'green'}`, textContent: src === 'stock' ? 'Hors Printful' : 'Printful' });
 
     function render() {
       const byId = new Map(products.map((p) => [p.id, p]));
@@ -55,7 +55,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
           el('td', { textContent: r.title }), el('td', {}, pill(r.source)),
           el('td', {}, el('span', { className: `pill ${r.status === 'active' ? 'green' : 'grey'}`, textContent: r.status === 'active' ? 'Actif' : 'Brouillon' })),
           el('td', { textContent: LINES.find((l) => l.id === r.line)?.name ?? r.line }),
-          el('td', { textContent: stock && r.stock != null ? `${cat} · stock ${r.stock}` : cat }),
+          el('td', { textContent: stock && r.stock != null ? `${cat} · dispo ${r.stock}` : cat }),
           el('td', { textContent: eur(r.price_cents ?? (sup ? STD[sup] : null)) }),
           el('td', { className: 'muted', textContent: r.tags.join(', ') || '—' }), el('td', {}, b));
       }) : [el('tr', {}, el('td', { colSpan: 9, className: 'muted', textContent: 'Aucune pièce dans ta boutique pour l’instant.' }))]));
@@ -213,15 +213,15 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         aiBtn.disabled = false;
       });
       const head = el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, pill(stockMode ? 'stock' : 'printful'),
-        el('strong', { style: 'flex:1 1 200px;font-size:15px', textContent: r?.title || p?.name || 'Nouvelle pièce en stock' }), previewBtn, siteLink);
-      const info2 = el('span', { className: 'muted', style: 'font-size:12px', textContent: stockMode ? 'Pièce de ton stock : tu l’expédies toi-même, elle n’est jamais envoyée à Printful.' : `${p!.name} · fabriquée et expédiée par Printful · ${supportOf() ? NAMES[supportOf()!] : 'catégorie à choisir'}` });
+        el('strong', { style: 'flex:1 1 200px;font-size:15px', textContent: r?.title || p?.name || 'Nouvelle pièce hors Printful' }), previewBtn, siteLink);
+      const info2 = el('span', { className: 'muted', style: 'font-size:12px', textContent: stockMode ? 'Pièce hors Printful : tu gères sa fabrication et son envoi toi-même. Elle n’est jamais envoyée à Printful ; la commande arrive dans « à traiter à la main ».' : `${p!.name} · fabriquée et expédiée par Printful · ${supportOf() ? NAMES[supportOf()!] : 'catégorie à choisir'}` });
       const mainCol = el('div', { style: 'flex:2 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0' },
         card(f('Titre', title), el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, el('strong', { style: 'font-size:13px', textContent: 'Description' }), descBox)),
         card(el('strong', { style: 'font-size:13px', textContent: stockMode ? 'Photos (la 1re est la photo principale)' : 'Photos en plus de celles de Printful' }), gal, pick),
         card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.')));
       const sideCol = el('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:14px;min-width:0' },
         card(f('Statut', status), f('Collection', line), ...(stockMode ? [f('Catégorie', supportSel)] : []), f('Tags (séparés par des virgules)', tags)),
-        card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), f('Prix avant réduction (€)', compare, 'Affiché barré à côté du prix, avec le pourcentage d’économie.'), f('Référence (SKU)', sku), ...(stockMode ? [f('Quantité en stock', stockIn, 'À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),
+        card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), f('Prix avant réduction (€)', compare, 'Affiché barré à côté du prix, avec le pourcentage d’économie.'), f('Référence (SKU)', sku), ...(stockMode ? [f('Quantité disponible (facultatif)', stockIn, 'Laisse vide si tu ne la suis pas. À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
       form.replaceChildren(head, el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, notes, aiBtn), info2, el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' }, mainCol, sideCol), overlay);
       const sideColInsert = (n: HTMLElement) => sideCol.firstElementChild!.append(n);
@@ -233,8 +233,8 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       const r = await adminApi<{ products: P[]; rows: R[]; collections?: { id: string; name: string }[]; tableMissing?: boolean; newColsMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
       products = r.products; rows = r.rows; if (r.collections?.length) LINES = r.collections; render();
       if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run).', 'red');
-      else if (r.newColsMissing) say('Dernière étape : lance le script « 2026-12-14-pieces-stock-seo.sql » dans Supabase (SQL Editor → Run). Sans lui, les pièces en stock, les photos, l’adresse de page et le SEO ne s’enregistrent pas.', 'red');
-      else if (r.printfulError) say(`${r.printfulError} (tes pièces en stock restent visibles)`, 'red');
+      else if (r.newColsMissing) say('Dernière étape : lance le script « 2026-12-14-pieces-stock-seo.sql » dans Supabase (SQL Editor → Run). Sans lui, les pièces hors Printful, les photos, l’adresse de page et le SEO ne s’enregistrent pas.', 'red');
+      else if (r.printfulError) say(`${r.printfulError} (tes pièces hors Printful restent visibles)`, 'red');
     }
     document.getElementById('addstock')!.addEventListener('click', () => edit(0));
     document.getElementById('refresh')!.addEventListener('click', async (ev) => {
