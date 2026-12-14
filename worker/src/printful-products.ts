@@ -72,9 +72,10 @@ interface PieceDb {
   printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number;
   source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string;
   support: string | null; colors: string[]; sizes: string[]; stock: number | null;
+  compare_at_cents: number | null; sku: string | null;
 }
 const OLD_COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order';
-const COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order,source,slug,images,seo_title,seo_description,support,colors,sizes,stock';
+const COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order,source,slug,images,seo_title,seo_description,support,colors,sizes,stock,compare_at_cents,sku';
 
 /** Produits Printful gardés 10 minutes en mémoire (le paiement n'attend pas Printful à chaque commande). */
 let cache: { at: number; products: Shaped[] } | undefined;
@@ -91,7 +92,7 @@ async function readRows(env: Env, filter: string): Promise<{ rows: PieceDb[]; ne
   try { return { rows: await db<PieceDb[]>(env, `pieces?${filter}select=${COLS}&order=sort_order.asc`), newCols: true }; }
   catch (e) {
     const old = await db<Partial<PieceDb>[]>(env, `pieces?${filter}select=${OLD_COLS}&order=sort_order.asc`).catch(() => { throw e; });
-    return { rows: old.map((r) => ({ source: 'printful', slug: null, images: [], seo_title: '', seo_description: '', support: null, colors: [], sizes: [], stock: null, ...r }) as PieceDb), newCols: false };
+    return { rows: old.map((r) => ({ source: 'printful', slug: null, images: [], seo_title: '', seo_description: '', support: null, colors: [], sizes: [], stock: null, compare_at_cents: null, sku: null, ...r }) as PieceDb), newCols: false };
   }
 }
 
@@ -110,7 +111,7 @@ export async function loadPieces(env: Env) {
   const sold = rows.flatMap((r) => {
     const base = r.source === 'stock' ? stockPiece(r) : products.find((x) => x.id === r.printful_id);
     if (!base) return [];
-    return [{ ...base, support: r.support || base.support, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents, source: r.source ?? 'printful', slug: r.slug ?? undefined, images: r.images ?? [], tags: r.tags ?? [], seoTitle: r.seo_title || undefined, seoDescription: r.seo_description || undefined, stock: r.source === 'stock' ? r.stock : null }];
+    return [{ ...base, support: r.support || base.support, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents, source: r.source ?? 'printful', slug: r.slug ?? undefined, images: r.images ?? [], tags: r.tags ?? [], seoTitle: r.seo_title || undefined, seoDescription: r.seo_description || undefined, stock: r.source === 'stock' ? r.stock : null, compareAtCents: r.compare_at_cents, sku: r.sku }];
   });
   registerPieces(sold);
   return sold;
@@ -118,7 +119,7 @@ export async function loadPieces(env: Env) {
 
 /** Version publique pour le site : rien de sensible, seulement ce qu'il faut pour afficher et vendre. */
 export async function publicPieces(env: Env) {
-  return (await loadPieces(env)).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, colors: p.colors, source: p.source, slug: p.slug, images: p.images, tags: p.tags, seoTitle: p.seoTitle, seoDescription: p.seoDescription, stock: p.stock }));
+  return (await loadPieces(env)).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, colors: p.colors, source: p.source, slug: p.slug, images: p.images, tags: p.tags, seoTitle: p.seoTitle, seoDescription: p.seoDescription, stock: p.stock, compareAtCents: p.compareAtCents, sku: p.sku }));
 }
 
 /** Back-office : tous les produits Printful, avec leur fiche boutique s'ils y sont déjà. */
@@ -173,6 +174,14 @@ export async function savePiece(env: Env, body: Record<string, unknown>) {
       if (!Number.isFinite(stock) || stock < 0 || stock > 100000) throw new AdminError('Stock : nombre entre 0 et 100 000');
     }
   }
+  let compareAt: number | null = null;
+  if (body.compare_at_cents !== null && body.compare_at_cents !== undefined && body.compare_at_cents !== '') {
+    compareAt = Math.round(Number(body.compare_at_cents));
+    if (!Number.isFinite(compareAt) || compareAt < 500 || compareAt > 100000) throw new AdminError('Prix avant réduction entre 5 € et 1 000 €');
+    const ref = price ?? (source === 'printful' ? null : 0);
+    if (ref !== null && compareAt <= ref) throw new AdminError('Le prix avant réduction doit être plus élevé que le prix de vente');
+  }
+  const sku = String(body.sku ?? '').trim().slice(0, 40) || null;
   // Adresse de la page : /produits/<slug>. Vide = tirée du titre. Unique.
   const typed = String(body.slug ?? '').trim().toLowerCase();
   if (typed && (!SLUG_RE.test(typed) || typed.length < 3 || typed.length > 60)) throw new AdminError('Adresse (slug) : lettres minuscules, chiffres et tirets, 3 à 60 caractères');
@@ -183,7 +192,7 @@ export async function savePiece(env: Env, body: Record<string, unknown>) {
     slug = `${slug}-${id}`.slice(0, 70);
   }
   const row = { printful_id: id, source, title, description, line, tags, price_cents: price, status: body.status, sort_order: Math.trunc(Number(body.sort_order ?? 0)) || 0,
-    slug, images, seo_title: seoTitle, seo_description: seoDescription, support, colors, sizes, stock, updated_at: new Date().toISOString() };
+    slug, images, seo_title: seoTitle, seo_description: seoDescription, support, colors, sizes, stock, compare_at_cents: compareAt, sku, updated_at: new Date().toISOString() };
   await db(env, 'pieces?on_conflict=printful_id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
   return row;
 }

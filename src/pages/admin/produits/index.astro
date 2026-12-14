@@ -30,7 +30,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     import { sanitizeHtml, plainText } from '../../../../shared/richtext';
     type V = { id: number; color: string | null; size: string | null };
     type P = { id: number; name: string; title: string; line: string | null; support: string | null; thumbnail: string | null; variantCount: number; colors: { name: string; image: string | null }[]; sizes: string[]; variants: V[]; priceMinCents: number | null };
-    type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number; source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string; support: string | null; colors: string[]; sizes: string[]; stock: number | null };
+    type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number; compare_at_cents: number | null; sku: string | null; source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string; support: string | null; colors: string[]; sizes: string[]; stock: number | null };
     const cfg = document.getElementById('cfg')!;
     const STD = JSON.parse(cfg.dataset.std!) as Record<string, number>;
     const NAMES = JSON.parse(cfg.dataset.names!) as Record<string, string>;
@@ -113,6 +113,8 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       const price = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', max: '500', value: r?.price_cents != null ? String(r.price_cents / 100) : '' }) as HTMLInputElement;
       const stdNow = () => { const s = supportOf(); return s ? STD[s] : null; };
       price.placeholder = stockMode ? 'Prix en € (obligatoire)' : stdNow() ? `${(stdNow()! / 100).toFixed(2)} (prix standard)` : 'Prix en €';
+      const compare = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', value: r?.compare_at_cents != null ? String(r.compare_at_cents / 100) : '', placeholder: 'Facultatif : affiché barré' }) as HTMLInputElement;
+      const sku = el('input', { className: 'f', value: r?.sku ?? '', maxLength: 40, placeholder: 'Facultatif : ex. TOT-LOUP-HOOD' }) as HTMLInputElement;
       const status = el('select', { className: 'f' }, new Option('Actif (visible sur le site)', 'active', false, (r?.status ?? 'active') === 'active'), new Option('Brouillon (caché)', 'draft', false, r?.status === 'draft')) as HTMLSelectElement;
       const slug = el('input', { className: 'f', value: r?.slug ?? '', placeholder: 'laisse vide : tiré du titre', maxLength: 60 }) as HTMLInputElement;
       const seoT = el('input', { className: 'f', value: r?.seo_title ?? '', maxLength: 70, placeholder: 'Vide = le titre de la pièce' }) as HTMLInputElement;
@@ -129,7 +131,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         save.disabled = true;
         try {
           await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: descHtml(), line: line.value, tags: csv(tags.value),
-            price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
+            price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, compare_at_cents: compare.value === '' ? null : Math.round(Number(compare.value) * 100), sku: sku.value, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
             ...(!stockMode && !p!.support ? { support: supportSel.value } : {}), ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
           await load(false); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
         } catch (e) { showError(msg, e); msg.hidden = false; }
@@ -159,7 +161,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         info.replaceChildren(
           el('span', { style: 'font-size:13px;color:#62675d', textContent: `${LINES.find((l) => l.id === line.value)?.name ?? ''} · ${supportOf() ? NAMES[supportOf()!] : ''}` }),
           el('strong', { style: "font:400 2rem/1 'Anton',Impact,sans-serif;text-transform:uppercase", textContent: title.value || 'Titre de la pièce' }),
-          el('span', { style: 'font:500 1.2rem monospace', textContent: cents ? eur(cents) : '—' }),
+          el('span', { style: 'font:500 1.2rem monospace', textContent: cents ? eur(cents) : '—' }), ...(compare.value && cents && Number(compare.value) * 100 > cents ? [el('s', { style: 'color:#8a8f84', textContent: eur(Math.round(Number(compare.value) * 100)) })] : []),
           ...(cols.length ? [el('strong', { style: 'font-size:13px', textContent: 'Couleur' }), chips] : []),
           ...(sizesList().length ? [el('strong', { style: 'font-size:13px', textContent: 'Taille' }), el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;font-size:13px' }, ...sizesList().map((z) => el('span', { style: 'padding:4px 10px;border:1px solid #ccc;border-radius:6px', textContent: z })))] : []),
           el('span', { style: 'background:#b3472f;color:#fff;text-align:center;padding:12px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase', textContent: 'Ajouter au panier (aperçu)' }),
@@ -184,7 +186,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         try { for (const file of files) imgs.push(await uploadFile(file)); drawGal(); refresh(); say('Photos ajoutées. Pense à enregistrer.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
         pick.value = '';
       });
-      for (const n of [title, desc, line, price, supportSel, colorsIn, sizesIn, slug, seoT, seoD]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
+      for (const n of [title, desc, line, price, compare, supportSel, colorsIn, sizesIn, slug, seoT, seoD]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
       drawGal(); refresh();
       const card = (...kids: (HTMLElement | string)[]) => el('div', { style: 'display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #e3e3e3;border-radius:12px;background:#fff' }, ...kids);
       const live = r?.slug && r.status === 'active' ? `/produits/${r.slug}` : '';
@@ -219,7 +221,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.')));
       const sideCol = el('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:14px;min-width:0' },
         card(f('Statut', status), f('Collection', line), ...(stockMode ? [f('Catégorie', supportSel)] : []), f('Tags (séparés par des virgules)', tags)),
-        card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), ...(stockMode ? [f('Quantité en stock', stockIn, 'À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),
+        card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), f('Prix avant réduction (€)', compare, 'Affiché barré à côté du prix, avec le pourcentage d’économie.'), f('Référence (SKU)', sku), ...(stockMode ? [f('Quantité en stock', stockIn, 'À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
       form.replaceChildren(head, el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, notes, aiBtn), info2, el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' }, mainCol, sideCol), overlay);
       const sideColInsert = (n: HTMLElement) => sideCol.firstElementChild!.append(n);

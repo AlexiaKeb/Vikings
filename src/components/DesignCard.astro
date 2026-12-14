@@ -20,6 +20,6 @@ const photoColor = photoKey ? photoKey.split('|')[1] : 'Noir';
   <div class="body">
     <h3>{design.name}</h3>
     <span class="muted">{support ? SUPPORTS[support].name : design.supports.map((s) => SUPPORTS[s].name.split(' ')[0]).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3).join(' · ')}</span><br />
-    <strong>{support ? euros(from) : `À partir de ${euros(from)}`}</strong>
+    <strong>{support ? euros(from) : `À partir de ${euros(from)}`}</strong>{design.compareAtCents && design.compareAtCents > from && <s style="margin-left:8px;opacity:.6;font-size:.9em">{euros(design.compareAtCents)}</s>}
   </div>
 </a>
