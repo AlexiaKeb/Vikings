@@ -10,7 +10,7 @@ export function getStaticPaths() {
 }
 const { slug } = Astro.params;
 const line = LINES.find((l) => l.id === slug);
-const designs = line ? (await storefrontDesigns()).filter((d) => d.line === line.id) : [];
+const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator && d.line === line.id) : [];
 ---
 <Base title={line ? line.name : 'Packs'}>
   <section>
