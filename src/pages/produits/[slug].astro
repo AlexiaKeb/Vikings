@@ -34,7 +34,7 @@ const productLd = {
     <div class="gallery">
       <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], 'Noir', design.slug, photos)} />
       <div class="thumbs" id="views" hidden></div>
-      <div class="thumbs" id="thumbs">
+      <div class="thumbs" id="thumbs" style="display:none">
         {design.supports.map((sp) => generatorPage
           ? <div class="t" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />
           : <button type="button" data-support={sp} aria-label={SUPPORTS[sp].name} aria-pressed="false" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />)}
@@ -52,13 +52,12 @@ const productLd = {
       </div>
     ) : (
     <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={getPersonalizationCents()}>
-      <span class="muted">Ligne {line.name}</span>
+      <span class="muted">Ligne {line.name} · <span id="sup-name"></span></span>
       <h1>{design.name}</h1>
       <p class="price" id="price">{euros(formats[0].cents)}</p>
       {design.limitedUntil && <p><strong>Édition limitée :</strong> retirée définitivement le {new Date(design.limitedUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>}
 
-      <strong>Format</strong>
-      <div class="choices">
+      <div class="choices" style="display:none" aria-hidden="true">
         {formats.map((f, i) => (
           <label><input type="radio" name="format" value={f.value} checked={i === 0} /><span>{f.label} · {euros(f.cents)}</span></label>
         ))}
@@ -78,9 +77,6 @@ const productLd = {
       </div>
 
 
-      {packs.length > 0 && (
-        <div class="pack-hint">Complète le look : <strong>{packs[0].name}</strong> à {euros(packs[0].priceCents)}, livraison offerte.</div>
-      )}
 
       <button class="btn full" type="submit">Ajouter au panier</button>
       <p id="added" class="muted" hidden>Ajouté. <a href="/panier">Voir le panier</a></p>
@@ -134,6 +130,7 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
 
     function render() {
       const f = current();
+      const sn = document.getElementById('sup-name'); if (sn) sn.textContent = f.label;
       sizesBox.innerHTML = '';
       f.items.forEach((item, i) => {
         const info = supports[item];
