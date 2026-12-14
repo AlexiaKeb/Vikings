@@ -296,12 +296,13 @@ const STEPS = ['Clan', 'Totem', 'Symbole', 'Couleurs', 'Devise'];
     let autoTimer: ReturnType<typeof setTimeout> | undefined;
     const autoReal = () => {
       clearTimeout(autoTimer);
-      if (stage.dataset.view !== 'real' || step < 3 || realGo.disabled) return;
-      autoTimer = setTimeout(() => { const c = currentCreation(); if (c && JSON.stringify([c.params, garmentColor()]) !== realFor) realGo.click(); }, 2500);
+      if (stage.dataset.view !== 'real' || realGo.disabled) return;
+      autoTimer = setTimeout(() => { const c = currentCreation(); if (c && JSON.stringify([c.params, garmentColor()]) !== realFor) realGo.click(); }, 1200);
     };
     root.addEventListener('input', autoReal); root.addEventListener('change', autoReal);
     $('next').addEventListener('click', autoReal);
     root.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', autoReal));
+    autoReal();
     root.addEventListener('input', () => { if (realFor && stage.dataset.view === 'real') realMsg.textContent = 'Tu as modifié ton blason : actualise l’aperçu pour le voir sur la pièce.'; });
     root.addEventListener('input', refresh); root.addEventListener('change', refresh);
     showStep(0); draw();
