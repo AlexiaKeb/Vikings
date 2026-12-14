@@ -26,8 +26,8 @@ const colorData = JSON.stringify({
 });
 import { LINES } from '../../shared/catalog';
 
-interface Props { title: string; description?: string }
-const { title, description = `${BRAND.promise} Vêtements viking fabriqués à la demande en Europe.` } = Astro.props;
+interface Props { title: string; description?: string; image?: string; ogType?: string }
+const { title, image, ogType = 'website', description = `${BRAND.promise} Vêtements viking fabriqués à la demande en Europe.` } = Astro.props;
 const path = Astro.url.pathname;
 const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
 ---
@@ -41,6 +41,12 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={BRAND.name} />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
     <slot name="head" />
   </head>
   <body class={path === '/' ? 'dark' : 'light'}>

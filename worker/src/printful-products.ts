@@ -4,6 +4,7 @@ import { pf, PF_PRODUCT } from './printful';
 import type { Env } from './env';
 import { registerPieces, LINES, SUPPORTS } from '../../shared/catalog';
 import { db } from './services';
+import { sanitizeHtml } from '../../shared/richtext';
 import { AdminError } from './admin';
 
 interface SyncVariant {
@@ -144,8 +145,8 @@ export async function savePiece(env: Env, body: Record<string, unknown>) {
   if (!Number.isInteger(id) || id <= 0) throw new AdminError('Produit inconnu');
   const title = String(body.title ?? '').trim();
   if (!title || title.length > 80) throw new AdminError('Titre obligatoire, 80 caractères maximum');
-  const description = String(body.description ?? '').trim();
-  if (description.length > 1500) throw new AdminError('Description de 1 500 caractères maximum');
+  const description = sanitizeHtml(String(body.description ?? ''));
+  if (description.length > 8000) throw new AdminError('Description trop longue');
   const line = String(body.line ?? '');
   if (!LINES.some((l) => l.id === line)) throw new AdminError('Choisis une collection');
   const tags = list((Array.isArray(body.tags) ? body.tags : []).map((t) => String(t).toLowerCase()), 10, 30, 'Tags');

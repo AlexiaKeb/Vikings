@@ -21,6 +21,7 @@ import { generateMockup, listMockups, selectMockup, createPrintfulOrder, registe
 import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
+import { writePiece } from './ai-writer';
 import { loadPieces, adminPieces, savePiece, removePiece, uploadPieceImage } from './printful-products';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
 
@@ -271,6 +272,7 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/pieces') return json(await adminPieces(env, url.searchParams.get('refresh') === '1'), 200, origin);
   if (request.method === 'POST' && path === '/pieces') return json(await savePiece(env, body), 200, origin);
+  if (request.method === 'POST' && path === '/pieces/write') return json(await writePiece(env, body), 200, origin);
   if (request.method === 'POST' && path === '/pieces/image') return json(await uploadPieceImage(env, body), 200, origin);
   if (request.method === 'POST' && path === '/pieces/remove') return json(await removePiece(env, body), 200, origin);
   if (request.method === 'GET' && path === '/integrations') return json(await getIntegrations(env), 200, origin);

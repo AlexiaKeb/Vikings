@@ -2,6 +2,7 @@
 import { toRunes, tokenize } from '../shared/runes';
 import { priceCart, CartError } from '../shared/pricing';
 import { registerPieces } from '../shared/catalog';
+import { sanitizeHtml, plainText } from '../shared/richtext';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -47,6 +48,14 @@ throws('Design inconnu refusé', () => priceCart([{ ...tee, design: 'pirate' }])
 throws('Taille inconnue refusée', () => priceCart([{ ...tee, size: 'XXXXL' }]));
 throws('Personnalisation sur un design non personnalisable refusée', () => priceCart([{ ...tee, personalization: 'Leif' }]));
 throws('Panier vide refusé', () => priceCart([]));
+
+// Description riche : seules les balises de mise en forme passent.
+eq('Description : script retiré', sanitizeHtml('<p>Salut</p><script>alert(1)</script>'), '<p>Salut</p>');
+eq('Description : attribut onclick retiré', sanitizeHtml('<p onclick="x()">Hop</p>'), '<p>Hop</p>');
+eq('Description : lien javascript refusé', sanitizeHtml('<a href="javascript:alert(1)">x</a>'), '<a>x</a>');
+eq('Description : b → strong, h1 → h2', sanitizeHtml('<h1>T</h1><b>g</b>'), '<h2>T</h2><strong>g</strong>');
+eq('Description : texte brut → paragraphes', sanitizeHtml('Un\n\nDeux'), '<p>Un</p><p>Deux</p>');
+eq('Description : texte pour Google', plainText('<h2>Titre</h2><p>Un <strong>mot</strong></p>'), 'Titre Un mot');
 
 // Pièces créées dans Printful : prix du site, variante réelle, aucune confiance dans le navigateur.
 registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoodie', variants: [{ id: 900, color: 'Black', size: 'M' }, { id: 901, color: 'Black', size: 'XL' }] }, { id: 102, title: 'Sans collection', line: null, support: 'hoodie', variants: [{ id: 1, color: 'Black', size: 'M' }] }]);

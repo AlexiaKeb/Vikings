@@ -27,6 +27,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
 
   <script>
     import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
+    import { sanitizeHtml, plainText } from '../../../../shared/richtext';
     type V = { id: number; color: string | null; size: string | null };
     type P = { id: number; name: string; title: string; line: string | null; support: string | null; thumbnail: string | null; variantCount: number; colors: { name: string; image: string | null }[]; sizes: string[]; variants: V[]; priceMinCents: number | null };
     type R = { printful_id: number; title: string; description: string; line: string; tags: string[]; price_cents: number | null; status: 'active' | 'draft'; sort_order: number; source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string; support: string | null; colors: string[]; sizes: string[]; stock: number | null };
@@ -91,7 +92,17 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       const guess = m ? LINES.find((l) => l.name.toLowerCase() === m[1].trim().toLowerCase())?.id : undefined;
       const f = (label: string, node: HTMLElement, hint = '') => el('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600' }, label, node, ...(hint ? [el('span', { className: 'muted', style: 'font-weight:400;font-size:12px', textContent: hint })] : []));
       const title = el('input', { className: 'f', value: r?.title ?? (p ? (m && guess ? m[2].trim() : p.name) : ''), maxLength: 80 }) as HTMLInputElement;
-      const desc = el('textarea', { className: 'f', rows: 4, value: r?.description ?? '', placeholder: 'Texte court, tutoiement, sans affirmation que tu ne peux pas prouver.' }) as HTMLTextAreaElement;
+      // Description « comme Shopify » : barre d'outils + zone éditable. Le HTML est nettoyé avant d'être enregistré et affiché.
+      const desc = el('div', { contentEditable: 'true', style: 'min-height:150px;padding:10px 12px;border:1px solid #c9c9c9;border-radius:0 0 8px 8px;background:#fff;font-size:14px;line-height:1.6;outline:none' }) as HTMLDivElement;
+      desc.innerHTML = sanitizeHtml(r?.description ?? ''); // HTML nettoyé (liste blanche de balises), jamais de données clients
+      const descHtml = () => sanitizeHtml(desc.innerHTML);
+      const tool = (label: string, title: string, run: () => void) => { const b = el('button', { type: 'button', title, textContent: label, style: 'padding:4px 9px;border:1px solid #d5d5d5;border-radius:6px;background:#fff;cursor:pointer;font:600 13px Inter,sans-serif' }); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => { desc.focus(); run(); desc.dispatchEvent(new Event('input')); }); return b; };
+      const cmd = (c: string, v?: string) => () => { document.execCommand(c, false, v); };
+      const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;padding:8px;border:1px solid #c9c9c9;border-bottom:0;border-radius:8px 8px 0 0;background:#f6f6f6' },
+        tool('Paragraphe', 'Texte normal', cmd('formatBlock', 'p')), tool('Titre 1', 'Grand titre', cmd('formatBlock', 'h2')), tool('Titre 2', 'Titre moyen', cmd('formatBlock', 'h3')), tool('Titre 3', 'Petit titre', cmd('formatBlock', 'h4')),
+        tool('G', 'Gras', cmd('bold')), tool('I', 'Italique', cmd('italic')), tool('• Liste', 'Liste à puces', cmd('insertUnorderedList')), tool('1. Liste', 'Liste numérotée', cmd('insertOrderedList')), tool('Citation', 'Citation', cmd('formatBlock', 'blockquote')),
+        tool('Lien', 'Ajouter un lien', () => { const u = prompt('Adresse du lien (https://… ou /page)'); if (u) document.execCommand('createLink', false, u); }), tool('Effacer', 'Retirer la mise en forme', cmd('removeFormat')));
+      const descBox = el('div', {}, bar, desc);
       const line = el('select', { className: 'f' }, ...LINES.map((l) => new Option(l.name, l.id, false, l.id === (r?.line ?? guess ?? 'totem')))) as HTMLSelectElement;
       const tags = el('input', { className: 'f', value: (r?.tags ?? []).join(', '), placeholder: 'loup, hiver, hoodie' }) as HTMLInputElement;
       const supportSel = el('select', { className: 'f' }, ...Object.entries(NAMES).map(([k, n]) => new Option(n, k, false, k === (r?.support ?? 'tshirt')))) as HTMLSelectElement;
@@ -117,7 +128,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       save.addEventListener('click', async () => {
         save.disabled = true;
         try {
-          await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: desc.value, line: line.value, tags: csv(tags.value),
+          await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: descHtml(), line: line.value, tags: csv(tags.value),
             price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
             ...(!stockMode && !p!.support ? { support: supportSel.value } : {}), ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
           await load(false); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
@@ -152,8 +163,12 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
           ...(cols.length ? [el('strong', { style: 'font-size:13px', textContent: 'Couleur' }), chips] : []),
           ...(sizesList().length ? [el('strong', { style: 'font-size:13px', textContent: 'Taille' }), el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;font-size:13px' }, ...sizesList().map((z) => el('span', { style: 'padding:4px 10px;border:1px solid #ccc;border-radius:6px', textContent: z })))] : []),
           el('span', { style: 'background:#b3472f;color:#fff;text-align:center;padding:12px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase', textContent: 'Ajouter au panier (aperçu)' }),
-          el('p', { style: 'margin:4px 0 0;font-size:14px;white-space:pre-wrap', textContent: desc.value }));
+          (() => { const d = el('div', { style: 'margin-top:6px;font-size:14px;line-height:1.6' }); d.innerHTML = descHtml(); return d; })());
+        const gt = seoT.value || title.value || 'Titre de la pièce', gu = `/produits/${slug.value || slugOf(title.value) || '…'}`, gd = seoD.value || plainText(descHtml()).slice(0, 160) || 'La description apparaîtra ici.';
+        google.replaceChildren(el('div', { style: 'font-size:12px;color:#4d5156', textContent: `vikingavenue · ${gu}` }), el('div', { style: 'font-size:18px;color:#1a0dab', textContent: gt.slice(0, 60) }), el('div', { style: 'font-size:13px;color:#4d5156', textContent: gd.slice(0, 160) }));
       };
+      const slugOf = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      const google = el('div', { style: 'padding:10px 12px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;display:flex;flex-direction:column;gap:2px' });
       const drawGal = () => {
         gal.replaceChildren(...imgs.map((u, i) => {
           const mv = (d: number) => { const j = i + d; if (j < 0 || j >= imgs.length) return; [imgs[i], imgs[j]] = [imgs[j], imgs[i]]; drawGal(); refresh(); };
@@ -169,21 +184,46 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         try { for (const file of files) imgs.push(await uploadFile(file)); drawGal(); refresh(); say('Photos ajoutées. Pense à enregistrer.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
         pick.value = '';
       });
-      for (const n of [title, desc, line, price, supportSel, colorsIn, sizesIn]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
+      for (const n of [title, desc, line, price, supportSel, colorsIn, sizesIn, slug, seoT, seoD]) { n.addEventListener('input', refresh); n.addEventListener('change', refresh); }
       drawGal(); refresh();
-      form.replaceChildren(
-        el('strong', { textContent: 'Aperçu sur le site' }), prev,
-        el('div', { style: 'display:flex;gap:10px;align-items:center' }, pill(stockMode ? 'stock' : 'printful'),
-          el('span', { className: 'muted', style: 'font-size:12px', textContent: stockMode ? 'Pièce de ton stock : tu l’expédies toi-même, elle n’est jamais envoyée à Printful.' : `${p!.name} · fabriquée et expédiée par Printful · ${p!.support ? NAMES[p!.support] : 'catégorie non reconnue'}` })),
-        f('Titre', title), f('Description', desc), f('Collection', line),
-        ...(stockMode ? [f('Catégorie', supportSel), f('Couleurs (séparées par des virgules)', colorsIn), f('Tailles (séparées par des virgules)', sizesIn), f('Quantité en stock', stockIn, 'Quand elle tombe à 0, la pièce passe en « Épuisée ». Elle diminue toute seule à chaque vente.')] : []),
-        f('Tags (séparés par des virgules)', tags),
-        f(stockMode ? 'Prix de vente TTC (€)' : 'Prix de vente TTC (€) — laisse vide pour le prix standard', price),
-        el('div', { style: 'display:flex;flex-direction:column;gap:6px' }, el('strong', { style: 'font-size:13px', textContent: stockMode ? 'Photos (la 1re est la photo principale)' : 'Photos en plus de celles de Printful' }), gal, pick),
-        f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.'),
-        f('Titre pour Google (SEO)', seoT), f('Description pour Google (SEO)', seoD), f('Statut', status),
+      const card = (...kids: (HTMLElement | string)[]) => el('div', { style: 'display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #e3e3e3;border-radius:12px;background:#fff' }, ...kids);
+      const live = r?.slug && r.status === 'active' ? `/produits/${r.slug}` : '';
+      const overlay = el('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;overflow:auto;padding:24px' });
+      const closeBtn = el('button', { type: 'button', className: 'btn ghost', textContent: 'Fermer ✕' });
+      closeBtn.addEventListener('click', () => { overlay.style.display = 'none'; });
+      overlay.append(el('div', { style: 'max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:10px;align-items:flex-end' }, closeBtn, prev));
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.style.display = 'none'; });
+      const previewBtn = el('button', { type: 'button', className: 'btn ghost', textContent: 'Aperçu ↗' });
+      previewBtn.addEventListener('click', () => { refresh(); overlay.style.display = 'block'; });
+      const siteLink = live ? el('a', { className: 'btn ghost', href: live, target: '_blank', rel: 'noopener', textContent: 'Voir sur le site ↗', style: 'text-decoration:none' }) : '';
+      const notes = el('input', { className: 'f', placeholder: 'Indications pour l’IA (facultatif) : ex. loup, hiver, cadeau pour homme', style: 'flex:2 1 260px' }) as HTMLInputElement;
+      const aiBtn = el('button', { type: 'button', className: 'btn', textContent: '✨ Écrire avec l’IA' });
+      aiBtn.addEventListener('click', async () => {
+        if ((desc.textContent ?? '').trim() && !confirm('L’IA va remplacer le titre, la description, le SEO et les tags actuels (rien n’est enregistré avant ton clic sur Enregistrer). Continuer ?')) return;
+        aiBtn.disabled = true; say('L’IA rédige la fiche…');
+        try {
+          const o = await adminApi<{ title: string; description: string; seo_title: string; seo_description: string; tags: string[]; slug: string }>('/pieces/write',
+            { title: title.value || p?.name || '', description: descHtml(), line: line.value, support: supportOf(), tags: csv(tags.value), colors: stockMode ? csv(colorsIn.value) : p!.colors.map((c) => c.name), sizes: stockMode ? csv(sizesIn.value) : p!.sizes, notes: notes.value });
+          title.value = o.title || title.value; desc.innerHTML = sanitizeHtml(o.description); seoT.value = o.seo_title; seoD.value = o.seo_description; tags.value = o.tags.join(', ');
+          if (!r?.slug) slug.value = o.slug; // l'adresse d'une page déjà publiée ne change pas toute seule
+          refresh(); say('Fiche rédigée : relis, ajuste si besoin, puis clique sur Enregistrer.', 'green');
+        } catch (e) { showError(msg, e); msg.hidden = false; }
+        aiBtn.disabled = false;
+      });
+      const head = el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, pill(stockMode ? 'stock' : 'printful'),
+        el('strong', { style: 'flex:1 1 200px;font-size:15px', textContent: r?.title || p?.name || 'Nouvelle pièce en stock' }), previewBtn, siteLink);
+      const info2 = el('span', { className: 'muted', style: 'font-size:12px', textContent: stockMode ? 'Pièce de ton stock : tu l’expédies toi-même, elle n’est jamais envoyée à Printful.' : `${p!.name} · fabriquée et expédiée par Printful · ${supportOf() ? NAMES[supportOf()!] : 'catégorie à choisir'}` });
+      const mainCol = el('div', { style: 'flex:2 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0' },
+        card(f('Titre', title), el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, el('strong', { style: 'font-size:13px', textContent: 'Description' }), descBox)),
+        card(el('strong', { style: 'font-size:13px', textContent: stockMode ? 'Photos (la 1re est la photo principale)' : 'Photos en plus de celles de Printful' }), gal, pick),
+        card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.')));
+      const sideCol = el('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:14px;min-width:0' },
+        card(f('Statut', status), f('Collection', line), ...(stockMode ? [f('Catégorie', supportSel)] : []), f('Tags (séparés par des virgules)', tags)),
+        card(f(stockMode ? 'Prix de vente TTC (€)' : 'Prix TTC (€) — vide = prix standard', price), ...(stockMode ? [f('Quantité en stock', stockIn, 'À 0 : « Épuisée ». Diminue à chaque vente.'), f('Couleurs (virgules)', colorsIn), f('Tailles (virgules)', sizesIn)] : [])),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
-      if (!stockMode && !p!.support) form.insertBefore(f('Catégorie de cette pièce (non détectée automatiquement)', supportSel), form.children[3]);
+      form.replaceChildren(head, el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, notes, aiBtn), info2, el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' }, mainCol, sideCol), overlay);
+      const sideColInsert = (n: HTMLElement) => sideCol.firstElementChild!.append(n);
+      if (!stockMode && !p!.support) sideColInsert(f('Catégorie (non détectée automatiquement)', supportSel));
       form.style.display = 'flex'; form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 

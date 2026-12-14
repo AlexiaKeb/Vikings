@@ -111,12 +111,12 @@ export function mockupSvg(support: SupportId, color: string, slug: string): stri
 }
 
 /** Aperçu à afficher : la vraie photo Printful (vue n° `view`) si elle existe pour ce support et cette couleur, sinon l'illustration. */
-export function mockupHtml(support: SupportId, color: string, slug: string, photos: Record<string, string[]> = {}, view = 0): string {
+export function mockupHtml(support: SupportId, color: string, slug: string, photos: Record<string, string[]> = {}, view = 0, alt?: string, eager = false): string {
   const isApparel = support === 'tshirt' || support === 'hoodie' || support === 'sweat';
   const list = photos[`${support}|${isApparel ? color : 'Standard'}`] ?? [];
   const url = list[view] ?? list[0];
   return url
-    ? `<img src="${url}" alt="Aperçu ${slug} en ${support}" loading="lazy" style="display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#fff">`
+    ? `<img src="${url}" alt="${(alt ?? `Aperçu ${slug} en ${support}`).replace(/"/g, '&quot;')}" loading="${eager ? 'eager' : 'lazy'}" decoding="async" style="display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#fff">`
     : mockupSvg(support, color, slug);
 }
 

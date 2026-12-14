@@ -2,8 +2,10 @@
 import Base from '../../layouts/Base.astro';
 import { SUPPORTS, PACKS, LINES, priceOf, getPersonalizationCents, COLOR_HEX, type Design } from '../../../shared/catalog';
 import { euros } from '../../../shared/pricing';
+import { sanitizeHtml, plainText } from '../../../shared/richtext';
 import { storefrontDesigns } from '../../lib/storefront';
 import { mockupHtml } from '../../lib/mockup';
+import DesignCard from '../../components/DesignCard.astro';
 import { storefrontPhotos } from '../../lib/storefront';
 
 export async function getStaticPaths() {
@@ -25,17 +27,27 @@ const supportsInfo = Object.fromEntries(Object.values(SUPPORTS).map((s) => [s.id
 // Les designs des générateurs (hors runes) se créent d'abord sur leur page : la commande référence la création.
 const GENERATOR_PAGE: Record<string, string> = { bouclier: '/bouclier', 'nom-viking': '/nom-viking', arbre: '/arbre', phrase: '/phrase', saga: '/saga', equipage: '/equipage', quiz: '/quiz' };
 const generatorPage = design.generator ? GENERATOR_PAGE[design.generator] : undefined;
+const firstPhoto = Object.values(photos).find((l) => l.length)?.[0];
+const allPhotos = [...new Set(Object.values(photos).flat())].slice(0, 8);
+const related = (await storefrontDesigns()).filter((d) => d.slug !== design.slug && d.line === design.line).slice(0, 4);
+const inStock = !(design.source === 'stock' && design.stockQty === 0);
+const crumbs = [{ name: 'Boutique', url: '/boutique' }, { name: line.name, url: `/collections/${line.id}` }, { name: design.name, url: `/produits/${design.slug}` }];
+const siteUrl = (u: string) => new URL(u, Astro.site).toString();
 const productLd = {
-  '@context': 'https://schema.org', '@type': 'Product', name: design.name, description: design.story,
-  offers: { '@type': 'Offer', priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: 'https://schema.org/InStock' },
+  '@context': 'https://schema.org', '@type': 'Product', name: design.name, description: plainText(design.story) || undefined, ...(allPhotos.length ? { image: allPhotos } : {}),
+  brand: { '@type': 'Brand', name: 'Viking Avenue' }, sku: design.slug, category: SUPPORTS[design.supports[0]].name,
+  offers: { '@type': 'Offer', url: siteUrl(`/produits/${design.slug}`), priceCurrency: 'EUR', price: (formats[0].cents / 100).toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition' },
 };
+const breadcrumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: siteUrl(c.url) })) };
 ---
-<Base title={design.seoTitle || design.name} description={design.seoDescription || design.story || undefined}>
+<Base title={design.seoTitle || design.name} image={firstPhoto} ogType="product" description={design.seoDescription || plainText(design.story).slice(0, 160) || undefined}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd)} />
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumbLd)} />
+  <div class="wrap"><nav class="crumbs" aria-label="Fil d’Ariane"><a href="/boutique">Boutique</a><span aria-hidden="true">›</span><a href={`/collections/${line.id}`}>{line.name}</a><span aria-hidden="true">›</span><span aria-current="page">{design.name}</span></nav></div>
   <div class="wrap product">
     <div class="gallery">
-      <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], Object.keys(photos).find((k) => photos[k].length)?.split('|')[1] ?? 'Noir', design.slug, photos)} />
-      <div class="thumbs" id="views" hidden></div>
+      <div class="stage" id="mock" data-photos={JSON.stringify(photos)} set:html={mockupHtml(design.supports.includes('hoodie') ? 'hoodie' : design.supports[0], Object.keys(photos).find((k) => photos[k].length)?.split('|')[1] ?? 'Noir', design.slug, photos, 0, design.name, true)} />
+      <div class="thumbs" id="views" style="display:none"></div>
       <div class="thumbs" id="thumbs" style="display:none">
         {design.supports.map((sp) => generatorPage
           ? <div class="t" set:html={mockupHtml(sp, 'Noir', design.slug, photos)} />
@@ -48,12 +60,12 @@ const productLd = {
       <div>
         <span class="muted">Ligne {line.name}</span>
         <h1>{design.name}</h1>
-        <p>{design.story}</p>
+        <div class="rich" set:html={sanitizeHtml(design.story)} />
         <p class="muted">Disponible en {design.supports.map((s) => SUPPORTS[s].name.toLowerCase()).join(', ')}.</p>
         <a class="btn" href={generatorPage}>Créer mon design →</a>
       </div>
     ) : (
-    <form id="buy" data-slug={design.slug} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={getPersonalizationCents()}>
+    <form id="buy" data-slug={design.slug} data-name={design.name} data-formats={JSON.stringify(formats)} data-supports={JSON.stringify(supportsInfo)} data-colors={JSON.stringify(colorsBySupport)} data-perso-cents={getPersonalizationCents()}>
       <span class="muted">Ligne {line.name} · <span id="sup-name"></span></span>
       <h1>{design.name}</h1>
       <p class="price" id="price">{euros(formats[0].cents)}</p>
@@ -90,11 +102,27 @@ const productLd = {
         <li>✓ Paiement sécurisé par Stripe</li>
       </ul>
 
-      {design.story && <><h2 style="font-size:1.2rem">L’histoire</h2><p>{design.story}</p></>}
+      {design.story && <div class="rich" set:html={sanitizeHtml(design.story)} />}
     </form>
     )}
   </div>
 
+  {related.length > 0 && (
+    <section class="wrap related"><h2>Dans la même collection</h2>
+      <div class="grid">{related.map((d) => <DesignCard design={d} />)}</div></section>
+  )}
+  <style is:global>
+    .crumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .82rem; color: var(--muted, #62675d); padding-top: 20px; }
+    .crumbs a { color: inherit; text-decoration: none; } .crumbs a:hover { text-decoration: underline; }
+    .product { padding-top: 24px; }
+    .product h1 { font-size: clamp(2rem, 4.4vw, 3.2rem); line-height: 1.02; margin: 4px 0 8px; }
+    .product .price { margin: 0 0 18px; }
+    .related { padding-bottom: 56px; } .related h2 { font-size: 1.3rem; margin: 0 0 16px; }
+    @media (max-width: 700px) { #buy .btn.full { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.25); } }
+    .rich { margin-top: 18px; line-height: 1.65; }
+    .rich h2 { font-size: 1.3rem; margin: 18px 0 6px; } .rich h3 { font-size: 1.1rem; margin: 14px 0 4px; } .rich h4 { font-size: 1rem; margin: 12px 0 4px; }
+    .rich p { margin: 0 0 10px; } .rich ul, .rich ol { padding-left: 22px; margin: 0 0 10px; } .rich blockquote { border-left: 3px solid #b3472f; margin: 10px 0; padding: 2px 14px; opacity: .85; } .rich a { text-decoration: underline; }
+  </style>
   <script>
     import { addToCart } from '../../scripts/cart';
     import { toRunes } from '../../../shared/runes';
@@ -177,10 +205,10 @@ import { mockupHtml, mockupViews } from '../../lib/mockup';
       const views = mockupViews(shown, garmentColor, photos);
       const key = `${shown}|${garmentColor}`;
       if (key !== lastKey) { view = 0; lastKey = key; }
-      mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos, view);
+      mock.innerHTML = mockupHtml(shown, garmentColor, form.dataset.slug!, photos, view, form.dataset.name, true);
       const note = document.getElementById('photo-note'); if (note) note.hidden = views.length > 0;
       const vbox = document.getElementById('views')!;
-      vbox.hidden = views.length < 2;
+      vbox.style.display = views.length < 2 ? 'none' : '';
       vbox.replaceChildren(...views.map((u, i) => {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Vue ${i + 1}`); b.setAttribute('aria-pressed', String(i === view));
         const img = document.createElement('img'); img.src = u; img.alt = ''; img.loading = 'lazy'; img.style.cssText = 'display:block;width:100%;aspect-ratio:1;object-fit:cover';
