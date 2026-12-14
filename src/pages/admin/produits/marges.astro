@@ -23,7 +23,7 @@ const catalog = {
       <tbody id="rows"><tr><td colspan="7">Chargement…</td></tr></tbody>
     </table>
   </div>
-  <p class="muted" style="margin:0;font-size:13px">* Le port n’est à ta charge qu’au-dessus de 69 € (livraison offerte). En dessous, le client paie 4,90 €. Les coûts non saisis sont des estimations.</p>
+  <p class="muted" style="margin:0;font-size:13px" id="shipnote">* Le port n’est à ta charge que si la livraison est offerte. Sinon, le client la paie. Les coûts non saisis sont des estimations.</p>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pull">Récupérer les prix Printful</button><button type="button" class="btn" id="save">Enregistrer prix et coûts</button><span id="msg" class="muted"></span></div>
 
   <script>
@@ -132,6 +132,9 @@ const catalog = {
         try {
           const r = await adminApi<{ prices: { key: string; cents: number }[] }>('/prices');
           r.prices.forEach((x) => { prices[x.key] = x.cents; });
+          if (prices['free-shipping']) cat.freeShip = prices['free-shipping'];
+          const sn = document.getElementById('shipnote');
+          if (sn) sn.textContent = `* Le port n’est à ta charge qu’à partir de ${euros(cat.freeShip)} de panier (livraison offerte). En dessous, le client paie ${euros(prices.shipping ?? 490)}. Les coûts non saisis sont des estimations.`;
           persoEl.value = (prices.personalization / 100).toFixed(2).replace('.', ',');
         } catch { /* prix du code */ }
         const { data, error } = await supabase().from('product_costs').select('support_id,cost_cents,shipping_cents');
