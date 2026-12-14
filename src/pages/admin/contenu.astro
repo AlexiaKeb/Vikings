@@ -1,0 +1,15 @@
+---
+import Admin from '../../layouts/Admin.astro';
+const pages: [string, string, string][] = [
+  ['/', 'Accueil', 'src/pages/index.astro'], ['/boutique', 'Boutique', 'src/pages/boutique.astro'], ['/collections', 'Collections', 'src/pages/collections/'],
+  ['/notre-histoire', 'Notre histoire', 'src/pages/notre-histoire.astro'], ['/livraison', 'Livraison', 'src/pages/[legal].astro'], ['/retours', 'Retours et remboursements', 'src/pages/[legal].astro'],
+  ['/cgv', 'Conditions générales de vente', 'src/pages/[legal].astro'], ['/mentions-legales', 'Mentions légales', 'src/pages/[legal].astro'], ['/guide-des-tailles', 'Guide des tailles', 'src/pages/[legal].astro'],
+];
+---
+<Admin title="Contenu" active="/admin/contenu">
+  <div><h1>Contenu</h1><p class="muted" style="margin:4px 0 0">Les pages du site. Les textes des pièces (titre, description, SEO) se modifient dans Produits. Pour changer le texte d’une page, dis-moi ce que tu veux : je le modifie et je publie.</p></div>
+  <div class="table-wrap"><table><thead><tr><th>Page</th><th>Adresse</th><th></th></tr></thead><tbody>
+    {pages.map(([href, name]) => <tr><td style="font-weight:600">{name}</td><td class="muted">{href}</td><td><a href={href} target="_blank" rel="noopener">Voir ↗</a></td></tr>)}
+  </tbody></table></div>
+  <p class="alert">Les pages Livraison, Retours, CGV et Mentions légales sont encore provisoires : leur texte doit être rédigé puis relu par un professionnel avant l’ouverture.</p>
+</Admin>

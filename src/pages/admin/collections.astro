@@ -1,0 +1,28 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { LINES } from '../../../shared/catalog';
+const lines = LINES.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline }));
+---
+<Admin title="Collections" active="/admin/collections">
+  <div><h1>Collections</h1><p class="muted" style="margin:4px 0 0">Les univers de ta boutique. Le nombre de pièces vient de l’onglet Produits ; la collection se choisit sur chaque pièce.</p></div>
+  <template id="cfg" data-lines={JSON.stringify(lines)}></template>
+  <div class="table-wrap"><table><thead><tr><th>Collection</th><th>Accroche</th><th>Pièces actives</th><th>Brouillons</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+  <p class="alert" id="msg" hidden></p>
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../scripts/admin';
+    const LINES = JSON.parse(document.getElementById('cfg')!.dataset.lines!) as { id: string; name: string; tagline?: string }[];
+    const msg = document.getElementById('msg')!;
+    (async () => {
+      try {
+        await requireSession();
+        const r = await adminApi<{ rows: { line: string; status: string }[] }>('/pieces');
+        document.getElementById('rows')!.replaceChildren(...LINES.map((l) => {
+          const mine = r.rows.filter((x) => x.line === l.id);
+          return el('tr', {}, el('td', { textContent: l.name, style: 'font-weight:700' }), el('td', { className: 'muted', textContent: l.tagline ?? '—' }),
+            el('td', { textContent: String(mine.filter((x) => x.status === 'active').length) }), el('td', { textContent: String(mine.filter((x) => x.status !== 'active').length) }),
+            el('td', {}, el('a', { href: `/collections/${l.id}`, target: '_blank', rel: 'noopener', textContent: 'Voir sur le site ↗' })));
+        }));
+      } catch (e) { showError(msg, e); msg.hidden = false; }
+    })();
+  </script>
+</Admin>
