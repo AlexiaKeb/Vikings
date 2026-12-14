@@ -104,8 +104,9 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     }
 
     async function load(refresh: boolean) {
-      const r = await adminApi<{ products: P[]; rows: R[] }>(`/pieces${refresh ? '?refresh=1' : ''}`);
+      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean }>(`/pieces${refresh ? '?refresh=1' : ''}`);
       products = r.products; rows = r.rows; render();
+      if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run). Tes produits Printful sont bien lus.', 'red');
     }
     document.getElementById('refresh')!.addEventListener('click', async (ev) => {
       const b = ev.currentTarget as HTMLButtonElement; b.disabled = true; say('Lecture chez Printful…');

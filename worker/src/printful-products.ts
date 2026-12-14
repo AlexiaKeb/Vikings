@@ -82,8 +82,10 @@ export async function publicPieces(env: Env) {
 
 /** Back-office : tous les produits Printful, avec leur fiche boutique s'ils y sont déjà. */
 export async function adminPieces(env: Env, refresh: boolean) {
-  const [products, rows] = await Promise.all([printfulProducts(env, refresh), db<PieceDb[]>(env, `pieces?select=${COLS}&order=sort_order.asc`)]);
-  return { products, rows };
+  const products = await printfulProducts(env, refresh);
+  // Table « pieces » absente : on montre quand même les produits Printful, avec un avertissement clair.
+  const rows = await db<PieceDb[]>(env, `pieces?select=${COLS}&order=sort_order.asc`).then((r) => ({ ok: true as const, r })).catch(() => ({ ok: false as const, r: [] as PieceDb[] }));
+  return { products, rows: rows.r, tableMissing: !rows.ok };
 }
 
 export async function savePiece(env: Env, body: Record<string, unknown>) {
