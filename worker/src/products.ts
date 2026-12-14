@@ -1,5 +1,6 @@
 // Fiches produit : textes, statut, tags et ordre modifiables. Les prix et supports restent dans shared/catalog.ts.
 import { publicCollections } from './collections';
+import { publicPolicies } from './policies';
 import type { Env } from './env';
 import { db } from './services';
 import { AdminError } from './admin';
@@ -17,6 +18,7 @@ export async function publicCatalog(env: Env) {
   const rows = await db<Override[]>(env, `product_overrides?select=${COLS}`);
   return {
     collections: await publicCollections(env).catch(() => []),
+    policies: await publicPolicies(env),
     pieces: await publicPieces(env).catch(() => []),
     supportColors: await publicColors(env),
     prices: await publicPrices(env),

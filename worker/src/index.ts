@@ -22,6 +22,7 @@ import type { SupportId } from '../../shared/catalog';
 import { createDraft, sendDraftInvoice, markDraftPaid, deleteDraft } from './drafts';
 import { relaunchAbandoned, runAutoRecovery } from './abandoned';
 import { writePiece } from './ai-writer';
+import { adminPolicies, savePolicy } from './policies';
 import { adminCollections, saveCollection, removeCollection } from './collections';
 import { loadPieces, adminPieces, savePiece, removePiece, uploadPieceImage } from './printful-products';
 import { publicCatalog, listOverrides, saveOverride, publishSite } from './products';
@@ -273,6 +274,8 @@ async function admin(request: Request, env: Env, url: URL, origin: string) {
   if (request.method === 'GET' && path === '/printful/catalog') return json(await searchPrintfulCatalog(env, url.searchParams.get('q') ?? ''), 200, origin);
   if (request.method === 'GET' && path === '/pieces') return json(await adminPieces(env, url.searchParams.get('refresh') === '1'), 200, origin);
   if (request.method === 'POST' && path === '/pieces') return json(await savePiece(env, body), 200, origin);
+  if (request.method === 'GET' && path === '/policies') return json(await adminPolicies(env), 200, origin);
+  if (request.method === 'POST' && path === '/policies') return json(await savePolicy(env, body), 200, origin);
   if (request.method === 'GET' && path === '/collections') return json(await adminCollections(env), 200, origin);
   if (request.method === 'POST' && path === '/collections') return json(await saveCollection(env, body), 200, origin);
   if (request.method === 'POST' && path === '/collections/remove') return json(await removeCollection(env, body), 200, origin);

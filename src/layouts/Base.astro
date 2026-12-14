@@ -15,16 +15,17 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/noto-sans-runic/400.css';
 import '../styles/global.css';
 import { BRAND } from '../config';
-import { SUPPORTS, PACKS, COLOR_HEX, getPersonalizationCents } from '../../shared/catalog';
+import { SUPPORTS, PACKS, COLOR_HEX, getPersonalizationCents, getShippingCents, getFreeShippingFromCents } from '../../shared/catalog';
 import { storefrontDesigns, piecesData } from '../lib/storefront';
 const allDesigns = await storefrontDesigns();
 // Couleurs vendues, transmises au navigateur (panier, prix).
 const colorData = JSON.stringify({
   colors: Object.fromEntries(Object.values(SUPPORTS).filter((x) => x.kind === 'apparel').map((x) => [x.id, x.colors.map((c) => [c, COLOR_HEX[c] ?? '#1f2123'])])),
   pieces: (piecesData ?? []).map((p) => ({ id: p.id, title: p.title, line: p.line, support: p.support, story: p.story, priceCents: p.priceCents, variants: p.variants, source: p.source, slug: p.slug, stock: p.stock })),
-  prices: [...Object.values(SUPPORTS).map((x) => ({ key: `support:${x.id}`, cents: x.priceCents })), ...PACKS.map((p) => ({ key: `pack:${p.slug}`, cents: p.priceCents })), { key: 'personalization', cents: getPersonalizationCents() }],
+  prices: [...Object.values(SUPPORTS).map((x) => ({ key: `support:${x.id}`, cents: x.priceCents })), ...PACKS.map((p) => ({ key: `pack:${p.slug}`, cents: p.priceCents })), { key: 'personalization', cents: getPersonalizationCents() }, { key: 'shipping', cents: getShippingCents() }, { key: 'free-shipping', cents: getFreeShippingFromCents() }],
 });
 import { LINES } from '../../shared/catalog';
+const freeFrom = `${Math.round(getFreeShippingFromCents() / 100)} €`;
 const navLines = LINES.filter((l) => !l.hidden && (['totem', 'clan', 'north'].includes(l.id) || l.custom || allDesigns.some((d) => d.line === l.id)));
 
 interface Props { title: string; description?: string; image?: string; ogType?: string }
@@ -52,7 +53,7 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
   </head>
   <body class={path === '/' ? 'dark' : 'light'}>
     <script type="application/json" id="support-colors" set:html={colorData}></script>
-    <div class="bar">Livraison offerte dès 69 € · Fabriqué à la demande en Europe</div>
+    <div class="bar">Livraison offerte dès {freeFrom} · Fabriqué à la demande en Europe</div>
     <header class="site">
       <div class="wrap">
         <a class="logo" href="/">Viking<span>.</span>Avenue</a>

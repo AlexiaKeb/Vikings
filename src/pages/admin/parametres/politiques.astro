@@ -1,0 +1,47 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Politiques" active="/admin/parametres">
+  <div><a href="/admin/parametres" class="muted" style="text-decoration:none">← Paramètres</a><h1>Politiques</h1><p class="muted" style="margin:4px 0 0">Les pages légales du site. Tant qu’une page n’est pas rédigée, le site affiche « Page provisoire ». Fais relire ces textes par un professionnel avant l’ouverture.</p></div>
+  <p class="alert" id="msg" hidden></p>
+  <div class="table-wrap"><table><thead><tr><th>Page</th><th>État</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="3">Chargement…</td></tr></tbody></table></div>
+  <div id="form" class="card" style="display:none;flex-direction:column;gap:12px;max-width:860px"></div>
+  <script>
+    import { requireSession, adminApi, el, showError } from '../../../scripts/admin';
+    import { richEditor } from '../../../scripts/richedit';
+    type P = { slug: string; title: string; body: string };
+    const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
+    let list: P[] = [];
+    const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
+    function render() {
+      document.getElementById('rows')!.replaceChildren(...list.map((p) => {
+        const b = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' });
+        b.addEventListener('click', () => edit(p));
+        return el('tr', {}, el('td', { textContent: p.title, style: 'font-weight:600' }), el('td', {}, el('span', { className: `pill ${p.body ? 'green' : 'amber'}`, textContent: p.body ? 'Rédigée' : 'À rédiger' })), el('td', {}, b));
+      }));
+    }
+    function edit(p: P) {
+      const rich = richEditor(p.body);
+      const save = el('button', { type: 'button', className: 'btn', textContent: 'Enregistrer' });
+      const cancel = el('button', { type: 'button', className: 'btn ghost', textContent: 'Fermer' });
+      const pub = el('button', { type: 'button', className: 'btn ghost', textContent: 'Publier sur le site' });
+      cancel.addEventListener('click', () => { form.style.display = 'none'; });
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try { await adminApi('/policies', { slug: p.slug, body: rich.html() }); p.body = rich.html(); render(); say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+        save.disabled = false;
+      });
+      pub.addEventListener('click', async () => { pub.disabled = true; say('Republication en cours…'); try { await adminApi('/publish', {}); say('Republication lancée : le site se met à jour dans quelques minutes.', 'green'); } catch (e) { say(e instanceof Error ? e.message : 'Erreur', 'red'); } pub.disabled = false; });
+      form.replaceChildren(el('strong', { style: 'font-size:15px', textContent: p.title }), rich.box, el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, pub, cancel));
+      form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    (async () => {
+      try {
+        await requireSession();
+        const r = await adminApi<{ policies: P[]; tableMissing?: boolean }>('/policies');
+        list = r.policies; render();
+        if (r.tableMissing) say('Dernière étape : lance le script « 2026-12-14-politiques.sql » dans Supabase (SQL Editor → Run) pour pouvoir enregistrer.', 'red');
+      } catch (e) { showError(msg, e); msg.hidden = false; }
+    })();
+  </script>
+</Admin>

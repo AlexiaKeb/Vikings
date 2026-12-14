@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Mockup from '../components/Mockup.astro';
 import { BRAND } from '../config';
-import { SUPPORTS, priceOf } from '../../shared/catalog';
+import { SUPPORTS, priceOf, getShippingCents, getFreeShippingFromCents } from '../../shared/catalog';
 import { euros } from '../../shared/pricing';
 import { storefrontDesigns, storefrontPhotos } from '../lib/storefront';
 const all = (await storefrontDesigns()).filter((d) => !d.generator);
@@ -73,7 +73,7 @@ const universes = [
   <section class="facts">
     <div class="wrap facts-grid">
       <div><strong>Imprimé à la demande</strong><span>Fabriqué uniquement quand tu commandes.</span></div>
-      <div><strong>Livraison</strong><span>Offerte dès 69 €, 4,90 € en dessous.</span></div>
+      <div><strong>Livraison</strong><span>Offerte dès {euros(getFreeShippingFromCents())}, {euros(getShippingCents())} en dessous.</span></div>
       <div><strong>Fabriqué en Europe</strong><span>Dans un atelier partenaire.</span></div>
     </div>
   </section>

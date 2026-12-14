@@ -1,7 +1,8 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { SHIPPING_CENTS, FREE_SHIPPING_THRESHOLD_CENTS, euros } from '../../../shared/pricing';
-const rules = [['Pays de livraison', 'France, Belgique, Luxembourg, Suisse, Monaco'], ['Livraison', `${euros(SHIPPING_CENTS)} sous ${euros(FREE_SHIPPING_THRESHOLD_CENTS)} de panier`], ['Livraison offerte', `à partir de ${euros(FREE_SHIPPING_THRESHOLD_CENTS)}`], ['TVA', '20 % incluse dans les prix (TTC)'], ['Devise', 'Euro (€)']];
+import { euros } from '../../../shared/pricing';
+import { getShippingCents, getFreeShippingFromCents } from '../../../shared/catalog';
+const rules = [['Pays de livraison', 'France, Belgique, Luxembourg, Suisse, Monaco'], ['Livraison', `${euros(getShippingCents())} sous ${euros(getFreeShippingFromCents())} de panier`], ['Livraison offerte', `à partir de ${euros(getFreeShippingFromCents())}`], ['TVA', '20 % incluse dans les prix (TTC)'], ['Devise', 'Euro (€)']];
 ---
 <Admin title="Marchés" active="/admin/marches">
   <div><h1>Marchés</h1><p class="muted" style="margin:4px 0 0">Où tu vends et à quelles conditions. Ces règles sont fixées dans le code du site et recalculées par le serveur ; pour les changer, demande-moi.</p></div>

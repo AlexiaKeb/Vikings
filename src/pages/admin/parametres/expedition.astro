@@ -1,0 +1,39 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+---
+<Admin title="Expédition et livraison" active="/admin/parametres">
+  <div><a href="/admin/parametres" class="muted" style="text-decoration:none">← Paramètres</a><h1>Expédition et livraison</h1><p class="muted" style="margin:4px 0 0">Ce que paie le client pour la livraison. Le serveur recalcule toujours le port à la commande : un client ne peut pas le modifier.</p></div>
+  <p class="alert" id="msg" hidden></p>
+  <form class="card" id="form" style="display:flex;flex-direction:column;gap:14px;max-width:520px">
+    <label class="f">Frais de livraison (€ TTC)<input class="f" id="ship" inputmode="decimal" required /></label>
+    <label class="f">Livraison offerte à partir de (€ de panier)<input class="f" id="free" inputmode="decimal" required /></label>
+    <p class="muted" style="margin:0;font-size:13px">Mets 0 € de frais pour offrir toujours la livraison. Le seuil minimum est de 10 €. Les textes du site (bandeau, page Livraison, panier) se mettent à jour à la prochaine publication.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="save" type="submit">Enregistrer</button><button class="btn ghost" id="publish" type="button">Publier sur le site</button></div>
+  </form>
+  <section class="card" style="max-width:520px"><h2>Qui expédie ?</h2><p class="muted" style="margin:0;font-size:14px">Les pièces Printful sont fabriquées et envoyées par Printful. Les pièces hors Printful arrivent dans « Commandes » en « à traiter à la main » : c’est toi qui les prépares et les envoies. Pays livrés : France, Belgique, Luxembourg, Suisse, Monaco.</p></section>
+  <script>
+    import { requireSession, adminApi, showError } from '../../../scripts/admin';
+    const msg = document.getElementById('msg')!;
+    const ship = document.getElementById('ship') as HTMLInputElement, free = document.getElementById('free') as HTMLInputElement;
+    const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
+    const eur = (c: number) => (c / 100).toFixed(2).replace('.', ',');
+    const cents = (v: string) => Math.round(Number(v.replace(',', '.').replace(/[^\d.]/g, '')) * 100);
+    (async () => {
+      try {
+        await requireSession();
+        const r = await adminApi<{ prices: { key: string; cents: number }[] }>('/prices');
+        ship.value = eur(r.prices.find((p) => p.key === 'shipping')?.cents ?? 490); free.value = eur(r.prices.find((p) => p.key === 'free-shipping')?.cents ?? 6900);
+      } catch (e) { showError(msg, e); msg.hidden = false; }
+    })();
+    document.getElementById('form')!.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); const b = document.getElementById('save') as HTMLButtonElement; b.disabled = true;
+      try { await adminApi('/prices', { prices: { shipping: cents(ship.value), 'free-shipping': cents(free.value) } }); say('Enregistré. Clique sur « Publier sur le site » pour mettre à jour les textes.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+      b.disabled = false;
+    });
+    document.getElementById('publish')!.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement; b.disabled = true; say('Republication en cours…');
+      try { await adminApi('/publish', {}); say('Republication lancée : le site se met à jour dans quelques minutes.', 'green'); } catch (e) { say(e instanceof Error ? e.message : 'Erreur', 'red'); }
+      b.disabled = false;
+    });
+  </script>
+</Admin>

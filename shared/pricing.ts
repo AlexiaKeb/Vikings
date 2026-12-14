@@ -1,9 +1,7 @@
 // Calcul du panier : utilisé par le site pour l'affichage ET par le Worker pour facturer.
 // Le Worker fait foi : il recalcule tout à partir du catalogue, jamais à partir du navigateur.
-import { SUPPORTS, PACKS, priceOf, getPersonalizationCents, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
+import { SUPPORTS, PACKS, priceOf, getPersonalizationCents, getShippingCents, getFreeShippingFromCents, PACK_CREATION_RATE, getDesign, getPack, type SupportId } from './catalog';
 
-export const FREE_SHIPPING_THRESHOLD_CENTS = 6900;
-export const SHIPPING_CENTS = 490;
 export const VAT_RATE = 0.2;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,15 +128,15 @@ export function priceCart(lines: CartLine[]): PricedCart {
 
   const subtotalCents = priced.reduce((s, l) => s + l.totalCents, 0);
   const discountCents = priced.reduce((s, l) => s + l.discountCents, 0);
-  const free = subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS;
-  const shippingCents = free ? 0 : SHIPPING_CENTS;
+  const free = subtotalCents >= getFreeShippingFromCents();
+  const shippingCents = free ? 0 : getShippingCents();
   return {
     lines: priced,
     subtotalCents,
     discountCents,
     shippingCents,
     totalCents: subtotalCents + shippingCents,
-    missingForFreeShippingCents: free ? 0 : FREE_SHIPPING_THRESHOLD_CENTS - subtotalCents,
+    missingForFreeShippingCents: free ? 0 : getFreeShippingFromCents() - subtotalCents,
     packCreationActive,
   };
 }

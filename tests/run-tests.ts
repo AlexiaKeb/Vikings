@@ -1,7 +1,7 @@
 // Tests sans dépendance : `npm test`
 import { toRunes, tokenize } from '../shared/runes';
 import { priceCart, CartError } from '../shared/pricing';
-import { registerPieces } from '../shared/catalog';
+import { registerPieces, registerPrices } from '../shared/catalog';
 import { sanitizeHtml, plainText } from '../shared/richtext';
 import { analyzeSeo, autoSeo, keywordTerms } from '../shared/seo';
 
@@ -73,6 +73,13 @@ registerPieces([{ id: 101, title: 'Loup de Fenrir', line: 'totem', support: 'hoo
 const st = priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 2 }]);
 eq('Pièce en stock : prix choisi, marquée stock, jamais de variante Printful', [st.lines[0].unitCents, st.lines[0].stock, st.lines[0].variant], [3500, true, undefined]);
 throws('Pièce en stock : quantité au-delà du stock refusée', () => priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 3 }]));
+// Frais de port réglables (Paramètres › Expédition)
+registerPrices([{ key: 'shipping', cents: 690 }, { key: 'free-shipping', cents: 5000 }]);
+const small = priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 1 }]);
+eq('Port réglé à 6,90 € sous le seuil', small.shippingCents, 690);
+eq('Livraison offerte dès le seuil réglé (50 €)', priceCart([{ design: 'corne-en-stock', support: 'mug', color: 'Standard', size: 'Unique', quantity: 2 }]).shippingCents, 0);
+registerPrices([{ key: 'shipping', cents: 490 }, { key: 'free-shipping', cents: 6900 }]);
+
 const pf1 = priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'XL', quantity: 1 }]);
 eq('Pièce Printful : prix du site (69,90 €) et variante Printful', [pf1.subtotalCents, pf1.lines[0].variant], [6990, 901]);
 throws('Pièce Printful : taille inexistante refusée', () => priceCart([{ design: 'pf-101', support: 'hoodie', color: 'Black', size: 'S', quantity: 1 }]));

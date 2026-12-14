@@ -5,6 +5,7 @@ import { BRAND } from '../config';
 
 export type StoreDesign = Design & { tags: string[] };
 interface CatalogResponse {
+  policies?: { slug: string; title: string; body: string }[];
   collections?: CollectionRow[];
   pieces?: (PieceRow & { colors?: { name: string; image: string | null }[] })[];
   supportColors?: ColorRow[];
@@ -17,6 +18,7 @@ interface CatalogResponse {
 let cache: Promise<StoreDesign[]> | undefined;
 let photoCache: Record<string, Record<string, string[]>> = {};
 export let piecesData: CatalogResponse['pieces'] = [];
+export let policiesData: { slug: string; title: string; body: string }[] = [];
 
 async function build(): Promise<StoreDesign[]> {
   let data: CatalogResponse = { drafts: [], overrides: [] };
@@ -28,6 +30,7 @@ async function build(): Promise<StoreDesign[]> {
     console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
   }
   registerCollections(data.collections ?? []);
+  policiesData = data.policies ?? [];
   registerPieces(data.pieces ?? []);
   piecesData = data.pieces ?? [];
   registerSupportColors(data.supportColors ?? []);

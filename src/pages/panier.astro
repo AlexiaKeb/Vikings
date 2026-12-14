@@ -23,8 +23,8 @@ const photoMap = Object.fromEntries(await Promise.all((await storefrontDesigns()
   <script>
     import { readCart, setQuantity } from '../scripts/cart';
     import { mockupHtml } from '../lib/mockup';
-    import { getPack, type SupportId } from '../../shared/catalog';
-    import { priceCart, euros, CartError, FREE_SHIPPING_THRESHOLD_CENTS } from '../../shared/pricing';
+    import { getPack, getFreeShippingFromCents, type SupportId } from '../../shared/catalog';
+    import { priceCart, euros, CartError } from '../../shared/pricing';
 
     const photoMap: Record<string, Record<string, string[]>> = JSON.parse(document.getElementById('photo-data')!.dataset.photos ?? '{}');
     const linesEl = document.getElementById('lines')!;
@@ -67,7 +67,7 @@ const photoMap = Object.fromEntries(await Promise.all((await storefrontDesigns()
         row.append(thumb, info, qty, total);
         linesEl.append(row);
       });
-      const pct = Math.min(100, (priced.subtotalCents / FREE_SHIPPING_THRESHOLD_CENTS) * 100);
+      const pct = Math.min(100, (priced.subtotalCents / getFreeShippingFromCents()) * 100);
       document.getElementById('progress')!.style.width = `${pct}%`;
       document.getElementById('shipping-msg')!.textContent = priced.missingForFreeShippingCents
         ? `Plus que ${euros(priced.missingForFreeShippingCents)} pour la livraison offerte.`

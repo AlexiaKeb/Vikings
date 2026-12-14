@@ -1,11 +1,11 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
 import { SUPPORTS, PACKS, PERSONALIZATION_CENTS, PACK_CREATION_RATE } from '../../../../shared/catalog';
-import { FREE_SHIPPING_THRESHOLD_CENTS } from '../../../../shared/pricing';
+import { getFreeShippingFromCents } from '../../../../shared/catalog';
 const catalog = {
   supports: Object.values(SUPPORTS).map((s) => ({ id: s.id, name: s.name, kind: s.kind, priceCents: s.priceCents })),
   packs: PACKS.map((p) => ({ slug: p.slug, name: p.name, priceCents: p.priceCents, items: p.items })),
-  perso: PERSONALIZATION_CENTS, packRate: PACK_CREATION_RATE, freeShip: FREE_SHIPPING_THRESHOLD_CENTS,
+  perso: PERSONALIZATION_CENTS, packRate: PACK_CREATION_RATE, freeShip: getFreeShippingFromCents(),
 };
 ---
 <Admin title="Produits et marges" active="/admin/produits/marges">

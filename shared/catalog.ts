@@ -99,6 +99,10 @@ export const PERSONALIZATION_CENTS = 500;
 let personalizationCents = PERSONALIZATION_CENTS;
 /** Supplément actuel (celui du code, ou celui que tu as réglé dans Coûts et marges). */
 export const getPersonalizationCents = () => personalizationCents;
+let shippingCents = 490, freeShippingFromCents = 6900;
+/** Frais de port et seuil de livraison offerte (réglables dans Paramètres › Expédition). */
+export const getShippingCents = () => shippingCents;
+export const getFreeShippingFromCents = () => freeShippingFromCents;
 
 /** Applique tes prix de vente (TTC, en centimes). Clés : support:hoodie, pack:kit-du-clan, personalization. */
 export function registerPrices(rows: { key: string; cents: number }[]) {
@@ -106,6 +110,8 @@ export function registerPrices(rows: { key: string; cents: number }[]) {
     if (!Number.isInteger(cents) || cents < 0) continue;
     const [kind, id] = key.split(':');
     if (key === 'personalization') personalizationCents = cents;
+    else if (key === 'shipping') shippingCents = cents;
+    else if (key === 'free-shipping' && cents >= 1000) freeShippingFromCents = cents;
     else if (kind === 'support' && SUPPORTS[id as SupportId]) SUPPORTS[id as SupportId].priceCents = cents;
     else if (kind === 'pack') { const p = PACKS.find((x) => x.slug === id); if (p) p.priceCents = cents; }
   }
