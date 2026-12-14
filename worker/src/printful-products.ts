@@ -8,7 +8,7 @@ import { AdminError } from './admin';
 
 interface SyncVariant {
   id: number; name?: string; color?: string; size?: string; sku?: string; retail_price?: string; currency?: string;
-  product?: { product_id?: number; image?: string };
+  product?: { product_id?: number; image?: string; name?: string };
   files?: { type?: string; preview_url?: string; thumbnail_url?: string }[];
 }
 interface SyncProduct { id: number; name: string; thumbnail_url?: string; variants?: number }
@@ -21,7 +21,20 @@ export function splitName(raw: string): { line: string | null; title: string } {
   return line ? { line, title: m![2].trim() } : { line: null, title: raw.trim() };
 }
 
-const supportOfCatalog = (productId: number | undefined) => Object.entries(PF_PRODUCT).find(([, id]) => id === productId)?.[0] ?? null;
+const supportOfCatalog = (productId: number | undefined, names = '') => {
+  const byId = Object.entries(PF_PRODUCT).find(([, id]) => id === productId)?.[0];
+  if (byId) return byId;
+  // Modèle absent de notre liste : on le reconnaît à son nom chez Printful.
+  const n = names.toLowerCase();
+  if (/hoodie|capuche/.test(n)) return 'hoodie';
+  if (/sweatshirt|crewneck|crew neck|sweat/.test(n)) return 'sweat';
+  if (/t-shirt|tee\b|shirt/.test(n)) return 'tshirt';
+  if (/\bmug\b/.test(n)) return 'mug';
+  if (/poster/.test(n)) return 'poster';
+  if (/canvas|toile/.test(n)) return 'canvas';
+  if (/tote/.test(n)) return 'tote';
+  return null;
+};
 
 /** Vue lisible d'un produit : une fiche par produit Printful, avec ses variantes (couleur × taille) et leurs aperçus. */
 export function shape(p: SyncProduct, variants: SyncVariant[]) {
@@ -35,7 +48,7 @@ export function shape(p: SyncProduct, variants: SyncVariant[]) {
   }
   const prices = variants.map((v) => Math.round(Number(v.retail_price) * 100)).filter((n) => Number.isFinite(n) && n > 0);
   return {
-    id: p.id, name: p.name, title, line, support: supportOfCatalog(catalogId), catalogProductId: catalogId ?? null,
+    id: p.id, name: p.name, title, line, support: supportOfCatalog(catalogId, `${variants.find((v) => v.product?.name)?.product?.name ?? ''} ${p.name}`), catalogProductId: catalogId ?? null,
     thumbnail: p.thumbnail_url ?? null, variantCount: variants.length,
     colors: [...colors.values()], sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))],
     priceMinCents: prices.length ? Math.min(...prices) : null, priceMaxCents: prices.length ? Math.max(...prices) : null,
@@ -96,7 +109,7 @@ export async function loadPieces(env: Env) {
   const sold = rows.flatMap((r) => {
     const base = r.source === 'stock' ? stockPiece(r) : products.find((x) => x.id === r.printful_id);
     if (!base) return [];
-    return [{ ...base, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents, source: r.source ?? 'printful', slug: r.slug ?? undefined, images: r.images ?? [], tags: r.tags ?? [], seoTitle: r.seo_title || undefined, seoDescription: r.seo_description || undefined, stock: r.source === 'stock' ? r.stock : null }];
+    return [{ ...base, support: r.support || base.support, title: r.title, line: r.line, story: r.description, priceCents: r.price_cents, source: r.source ?? 'printful', slug: r.slug ?? undefined, images: r.images ?? [], tags: r.tags ?? [], seoTitle: r.seo_title || undefined, seoDescription: r.seo_description || undefined, stock: r.source === 'stock' ? r.stock : null }];
   });
   registerPieces(sold);
   return sold;
@@ -149,7 +162,7 @@ export async function savePiece(env: Env, body: Record<string, unknown>) {
   const seoTitle = String(body.seo_title ?? '').trim(), seoDescription = String(body.seo_description ?? '').trim();
   if (seoTitle.length > 70) throw new AdminError('Titre SEO : 70 caractères maximum');
   if (seoDescription.length > 170) throw new AdminError('Description SEO : 170 caractères maximum');
-  let support: string | null = null, colors: string[] = [], sizes: string[] = [], stock: number | null = null;
+  let support: string | null = source === 'printful' && body.support && String(body.support) in SUPPORTS ? String(body.support) : null, colors: string[] = [], sizes: string[] = [], stock: number | null = null;
   if (source === 'stock') {
     support = String(body.support ?? '');
     if (!(support in SUPPORTS)) throw new AdminError('Choisis une catégorie');

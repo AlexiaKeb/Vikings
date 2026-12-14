@@ -48,14 +48,14 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         const b = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' });
         b.addEventListener('click', () => edit(r.printful_id));
         const thumb = stock ? r.images[0] : p?.thumbnail;
-        const cat = stock ? (r.support ? NAMES[r.support] : '—') : p?.support ? NAMES[p.support] : p ? 'Non reconnue' : 'Introuvable chez Printful';
+        const sup = r.support || p?.support; const cat = sup ? NAMES[sup] : stock ? '—' : p ? 'À choisir' : 'Introuvable chez Printful';
         return el('tr', {},
           el('td', {}, thumb ? el('img', { src: thumb, alt: '', style: 'width:44px;height:44px;object-fit:cover;border-radius:6px' }) : ''),
           el('td', { textContent: r.title }), el('td', {}, pill(r.source)),
           el('td', {}, el('span', { className: `pill ${r.status === 'active' ? 'green' : 'grey'}`, textContent: r.status === 'active' ? 'Actif' : 'Brouillon' })),
           el('td', { textContent: LINES.find((l) => l.id === r.line)?.name ?? r.line }),
           el('td', { textContent: stock && r.stock != null ? `${cat} · stock ${r.stock}` : cat }),
-          el('td', { textContent: eur(r.price_cents ?? (p?.support ? STD[p.support] : null)) }),
+          el('td', { textContent: eur(r.price_cents ?? (sup ? STD[sup] : null)) }),
           el('td', { className: 'muted', textContent: r.tags.join(', ') || '—' }), el('td', {}, b));
       }) : [el('tr', {}, el('td', { colSpan: 9, className: 'muted', textContent: 'Aucune pièce dans ta boutique pour l’instant.' }))]));
       const inShop = new Set(rows.map((r) => r.printful_id));
@@ -98,7 +98,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
       const colorsIn = el('input', { className: 'f', value: (r?.colors ?? []).join(', '), placeholder: 'Noir, Blanc (vide = une seule version)' }) as HTMLInputElement;
       const sizesIn = el('input', { className: 'f', value: (r?.sizes ?? []).join(', '), placeholder: 'S, M, L, XL (vide = taille unique)' }) as HTMLInputElement;
       const stockIn = el('input', { className: 'f', type: 'number', min: '0', step: '1', value: r?.stock != null ? String(r.stock) : '', placeholder: 'Vide = stock non suivi' }) as HTMLInputElement;
-      const supportOf = () => (stockMode ? supportSel.value : p?.support ?? null);
+      const supportOf = () => (stockMode ? supportSel.value : r?.support || p?.support || null);
       const price = el('input', { className: 'f', type: 'number', step: '0.01', min: '5', max: '500', value: r?.price_cents != null ? String(r.price_cents / 100) : '' }) as HTMLInputElement;
       const stdNow = () => { const s = supportOf(); return s ? STD[s] : null; };
       price.placeholder = stockMode ? 'Prix en € (obligatoire)' : stdNow() ? `${(stdNow()! / 100).toFixed(2)} (prix standard)` : 'Prix en €';
@@ -119,7 +119,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         try {
           await adminApi('/pieces', { source: stockMode ? 'stock' : 'printful', printful_id: stockMode ? (r?.printful_id ?? 0) : p!.id, title: title.value, description: desc.value, line: line.value, tags: csv(tags.value),
             price_cents: price.value === '' ? null : Math.round(Number(price.value) * 100), status: status.value, sort_order: r?.sort_order ?? 0, images: imgs, slug: slug.value, seo_title: seoT.value, seo_description: seoD.value,
-            ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
+            ...(!stockMode && !p!.support ? { support: supportSel.value } : {}), ...(stockMode ? { support: supportSel.value, colors: csv(colorsIn.value), sizes: csv(sizesIn.value), stock: stockIn.value === '' ? null : Number(stockIn.value) } : {}) });
           await load(false); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
         } catch (e) { showError(msg, e); msg.hidden = false; }
         save.disabled = false;
@@ -183,7 +183,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
         f('Adresse de la page', slug, 'Sera : /produits/ + ce texte. Lettres minuscules, chiffres et tirets.'),
         f('Titre pour Google (SEO)', seoT), f('Description pour Google (SEO)', seoD), f('Statut', status),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(r ? [rm] : [])));
-      if (!stockMode && !p!.support) form.append(el('p', { className: 'alert red', textContent: 'Ce modèle Printful n’est pas reconnu (sweat, t-shirt, mug, affiche, tableau, tote). Il ne pourra pas être vendu.' }));
+      if (!stockMode && !p!.support) form.insertBefore(f('Catégorie de cette pièce (non détectée automatiquement)', supportSel), form.children[3]);
       form.style.display = 'flex'; form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
