@@ -17,7 +17,7 @@ for (const d of all.slice(0, 4)) {
 }
 const universes = [
   { name: 'Totem', text: 'Le loup, le corbeau, le cerf : l’animal qui te ressemble.', img: '/photos/totem', href: '/collections' },
-  { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/clan', href: '/clan' },
+  { name: 'Clan', text: 'Ton nom, ta famille, ton arbre. Une pièce faite pour toi.', img: '/photos/clan', href: '/collections/clan' },
   { name: 'North', text: 'Drakkar, aurores, mers du Nord : le grand large.', img: '/photos/north', href: '/collections' },
 ];
 ---
@@ -31,7 +31,7 @@ const universes = [
       <p class="sub">Le Nord, à ta façon.</p>
       <div class="hero2-actions">
         <a class="cta" href="/boutique">Découvrir la collection</a>
-        <a class="cta line" href="/creer">Créer ma pièce</a>
+        <a class="cta line" href="/collections">Les 3 univers</a>
       </div>
     </div>
   </section>
@@ -60,7 +60,7 @@ const universes = [
               {p.front
                 ? (<><img class="f" src={p.front} alt={p.d.name} loading="lazy" />{p.back && <img class="b" src={p.back} alt="" loading="lazy" />}</>)
                 : <Mockup support={p.main} slug={p.d.slug} photos={p.photos} />}
-              {p.d.personalizable && <span class="pt">Personnalisable</span>}
+              
             </div>
             <div class="p-info"><span class="p-name">{p.d.name}</span><span class="p-price">{euros(p.from)}</span></div>
             <span class="p-sub">{p.back ? 'Face · Dos' : SUPPORTS[p.main].name}</span>
@@ -70,22 +70,11 @@ const universes = [
     </div>
   </section>
 
-  <section class="perso">
-    <div class="wrap perso-grid">
-      <div class="perso-in">
-        <h2>Ton nom.<br />Ton emblème.</h2>
-        <p>Crée une pièce qui n’existe qu’une fois. Aperçu avant d’acheter, imprimée à la demande.</p>
-        <a class="cta" href="/creer">Personnaliser ma pièce</a>
-      </div>
-      <img src="/photos/perso-tee.webp" alt="T-shirt écru avec un arbre de vie et deux corbeaux" loading="lazy" />
-    </div>
-  </section>
-
   <section class="facts">
     <div class="wrap facts-grid">
       <div><strong>Imprimé à la demande</strong><span>Fabriqué uniquement quand tu commandes.</span></div>
       <div><strong>Livraison</strong><span>Offerte dès 69 €, 4,90 € en dessous.</span></div>
-      <div><strong>Aperçu avant de payer</strong><span>Tu vois ta création sur la pièce.</span></div>
+      <div><strong>Fabriqué en Europe</strong><span>Dans un atelier partenaire.</span></div>
     </div>
   </section>
 

@@ -13,7 +13,6 @@ const main = support ?? (design.supports.includes('hoodie') ? 'hoodie' : design.
 <a class="card" href={`/produits/${design.slug}${support ? `?s=${support}` : ''}`}>
   <div style="position:relative">
     {design.limitedUntil && <span class="tag">Édition limitée</span>}
-    {!design.limitedUntil && design.personalizable && <span class="tag">Personnalisable</span>}
     <Mockup support={main} slug={design.slug} photos={photos} />
   </div>
   <div class="body">

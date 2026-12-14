@@ -44,7 +44,7 @@ const productLd = {
 
     {generatorPage ? (
       <div>
-        <span class="muted">Ligne {line.name} · Personnalisable</span>
+        <span class="muted">Ligne {line.name}</span>
         <h1>{design.name}</h1>
         <p>{design.story}</p>
         <p class="muted">Disponible en {design.supports.map((s) => SUPPORTS[s].name.toLowerCase()).join(', ')}.</p>
@@ -77,13 +77,6 @@ const productLd = {
         <p><a href="/guide-des-tailles" class="muted">Guide des tailles (mesures à plat)</a></p>
       </div>
 
-      {design.personalizable && (
-        <label style="display:block;margin:14px 0">
-          <strong>Ton prénom ou ton nom de clan</strong> <span class="muted">(+{euros(getPersonalizationCents())} par vêtement, 20 caractères max)</span>
-          <input class="field" name="personalization" maxlength="20" placeholder="ex. Bjorn" required />
-          <span id="rune-preview" style="font-family:'Noto Sans Runic',serif;font-size:1.8rem;display:block;min-height:2.4rem;margin-top:6px"></span>
-        </label>
-      )}
 
       {packs.length > 0 && (
         <div class="pack-hint">Complète le look : <strong>{packs[0].name}</strong> à {euros(packs[0].priceCents)}, livraison offerte.</div>
