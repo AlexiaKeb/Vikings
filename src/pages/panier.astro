@@ -1,5 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import { storefrontDesigns, storefrontPhotos } from '../lib/storefront';
+// Photos des pièces (connues à la construction du site) : l'aperçu de chaque ligne du panier.
+const photoMap = Object.fromEntries(await Promise.all((await storefrontDesigns()).map(async (d) => [d.slug, await storefrontPhotos(d.slug)])));
 ---
 <Base title="Panier">
   <section>
@@ -7,10 +10,11 @@ import Base from '../layouts/Base.astro';
       <h1>Ton panier</h1>
       <div id="shipping-msg"></div>
       <div class="progress"><span id="progress" style="width:0%"></span></div>
+      <template id="photo-data" data-photos={JSON.stringify(photoMap)}></template>
       <div id="lines"></div>
       <p id="empty" hidden>Ton panier est vide. <a href="/">Découvre les pièces du clan</a>.</p>
       <div id="totals" style="margin:20px 0"></div>
-      <p class="muted">Délai total estimé : fabrication 2 à 4 jours ouvrés + livraison 2 à 5 jours ouvrés (à ajuster selon les délais réels Printful).</p>
+      <p class="muted">Délai total estimé : préparation 2 à 4 jours ouvrés + livraison 2 à 5 jours ouvrés.</p>
       <a class="btn full" id="checkout" href="/commande">Passer la commande</a>
       <p id="error" style="color:var(--ember-text)" hidden></p>
     </div>
@@ -18,8 +22,11 @@ import Base from '../layouts/Base.astro';
 
   <script>
     import { readCart, setQuantity } from '../scripts/cart';
+    import { mockupHtml } from '../lib/mockup';
+    import { getPack, type SupportId } from '../../shared/catalog';
     import { priceCart, euros, CartError, FREE_SHIPPING_THRESHOLD_CENTS } from '../../shared/pricing';
 
+    const photoMap: Record<string, Record<string, string[]>> = JSON.parse(document.getElementById('photo-data')!.dataset.photos ?? '{}');
     const linesEl = document.getElementById('lines')!;
     const totalsEl = document.getElementById('totals')!;
     const btn = document.getElementById('checkout') as HTMLAnchorElement;
@@ -38,17 +45,26 @@ import Base from '../layouts/Base.astro';
       priced.lines.forEach((l, i) => {
         const row = document.createElement('div');
         row.className = 'cart-line';
+        const item = cart[i];
+        const support = (item.support ?? (item.pack ? getPack(item.pack)?.items[0] : undefined) ?? 'tshirt') as SupportId;
+        const thumb = document.createElement('a');
+        thumb.href = `/produits/${l.design}`; thumb.className = 'cart-thumb stage'; thumb.setAttribute('aria-label', `Voir ${l.label}`);
+        thumb.innerHTML = mockupHtml(support, l.color, l.design, photoMap[l.design] ?? {}, 0, l.label); // aperçu fabriqué par le site : photo ou dessin
         const info = document.createElement('div');
         info.innerHTML = `<strong></strong><br><span class="muted"></span>`;
         info.querySelector('strong')!.textContent = l.label;
         info.querySelector('span')!.textContent = `${l.color} · taille ${l.size}`;
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'cart-remove'; rm.textContent = 'Supprimer'; rm.setAttribute('aria-label', `Supprimer ${l.label} du panier`);
+        rm.addEventListener('click', () => { setQuantity(i, 0); render(); });
+        info.append(document.createElement('br'), rm);
         const qty = document.createElement('input');
-        qty.type = 'number'; qty.min = '0'; qty.max = '20'; qty.value = String(l.quantity);
-        qty.className = 'field'; qty.style.width = '72px';
+        qty.type = 'number'; qty.min = '1'; qty.max = '20'; qty.value = String(l.quantity);
+        qty.className = 'field'; qty.style.width = '72px'; qty.setAttribute('aria-label', 'Quantité');
         qty.addEventListener('change', () => { setQuantity(i, Number(qty.value)); render(); });
         const total = document.createElement('strong');
         total.textContent = euros(l.totalCents);
-        row.append(info, qty, total);
+        row.append(thumb, info, qty, total);
         linesEl.append(row);
       });
       const pct = Math.min(100, (priced.subtotalCents / FREE_SHIPPING_THRESHOLD_CENTS) * 100);
