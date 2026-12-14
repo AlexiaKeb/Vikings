@@ -4,9 +4,11 @@ import DesignCard from '../../components/DesignCard.astro';
 import { LINES, PACKS, SUPPORTS } from '../../../shared/catalog';
 import { storefrontDesigns } from '../../lib/storefront';
 import { euros } from '../../../shared/pricing';
+import { sanitizeHtml, plainText } from '../../../shared/richtext';
 
-export function getStaticPaths() {
-  return [...LINES.map((l) => ({ params: { slug: l.id } })), { params: { slug: 'packs' } }];
+export async function getStaticPaths() {
+  await storefrontDesigns(); // les collections du back-office sont chargées avec le catalogue
+  return [...LINES.filter((l) => !l.hidden).map((l) => ({ params: { slug: l.id } })), { params: { slug: 'packs' } }];
 }
 const { slug } = Astro.params;
 const line = LINES.find((l) => l.id === slug);
@@ -16,13 +18,15 @@ const CATS: { id: 'hoodie' | 'tshirt' | 'sweat' | 'mug' | 'canvas' | 'poster' | 
 ];
 const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator && d.line === line.id) : [];
 ---
-<Base title={line ? line.name : 'Packs'}>
+<Base title={line ? line.seoTitle || line.name : 'Packs'} description={line ? line.seoDescription || plainText(line.description ?? '').slice(0, 160) || line.tagline || undefined : undefined} image={line?.image}>
   <section>
     <div class="wrap">
       {line ? (
         <>
+          {line.image && <img class="coll-hero" src={line.image} alt={line.name} width="1200" height="400" />}
           <h1>{line.name}</h1>
-          <p class="muted">{line.tagline}</p>
+          {line.tagline && <p class="muted">{line.tagline}</p>}
+          {line.description && <div class="rich" style="max-width:720px" set:html={sanitizeHtml(line.description)} />}
           {designs.length ? (
             <>
               <nav class="cats" aria-label="Catégories">{CATS.filter((c) => designs.some((d) => d.supports.includes(c.id))).map((c) => <a href={`#${c.id}`}>{c.label}</a>)}</nav>
@@ -57,6 +61,8 @@ const designs = line ? (await storefrontDesigns()).filter((d) => !d.generator &&
     </div>
   </section>
   <style>
+    .coll-hero { width: 100%; max-height: 340px; object-fit: cover; border-radius: 14px; margin-bottom: 18px; }
+    .rich h2 { font-size: 1.3rem; margin: 16px 0 6px; } .rich h3 { font-size: 1.1rem; margin: 12px 0 4px; } .rich p { margin: 0 0 10px; line-height: 1.65; } .rich ul, .rich ol { padding-left: 22px; }
     .cats { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 8px; }
     .cats a { text-decoration: none; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; font: 600 .82rem 'Inter'; }
     .cats a:hover { border-color: #151716; }

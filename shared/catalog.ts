@@ -1,7 +1,7 @@
 // Catalogue unique, lu par le site (pages) ET par le Worker (recalcul des prix).
 // Prix en centimes TTC. Production et envoi par Printful (numéros de modèles dans worker/src/printful.ts).
 
-export type LineId = 'totem' | 'clan' | 'north' | 'heritage' | 'humour';
+export type LineId = string; // identifiant (adresse) d'une collection : « totem », « clan », ou une collection créée dans le back-office
 export type SupportId = 'tshirt' | 'hoodie' | 'sweat' | 'mug' | 'canvas' | 'poster' | 'tote';
 export type GeneratorId = 'runes' | 'bouclier' | 'nom-viking' | 'arbre' | 'phrase' | 'saga' | 'equipage' | 'quiz';
 
@@ -9,6 +9,15 @@ export interface Line {
   id: LineId;
   name: string;
   tagline: string;
+  /** Texte de la page de collection (HTML simple, nettoyé). */
+  description?: string;
+  image?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  /** Collection en brouillon : pas de page, pas dans le menu. */
+  hidden?: boolean;
+  /** Collection créée dans le back-office (pas une des collections d'origine). */
+  custom?: boolean;
 }
 
 export interface Support {
@@ -175,6 +184,18 @@ export function isLightColor(name: string): boolean {
   return lum > 0.6;
 }
 
+const DEFAULT_LINES: Line[] = LINES.map((l) => ({ ...l }));
+export interface CollectionRow { slug: string; name: string; tagline?: string; description?: string; image?: string | null; seoTitle?: string; seoDescription?: string; status?: 'active' | 'draft' }
+/** Collections réglées dans le back-office : elles complètent ou remplacent les collections d'origine. */
+export function registerCollections(rows: CollectionRow[]) {
+  LINES.splice(0, LINES.length, ...DEFAULT_LINES.map((l) => ({ ...l })));
+  for (const r of rows) {
+    const patch: Partial<Line> = { name: r.name, tagline: r.tagline ?? '', description: r.description ?? '', ...(r.image ? { image: r.image } : {}), ...(r.seoTitle ? { seoTitle: r.seoTitle } : {}), ...(r.seoDescription ? { seoDescription: r.seoDescription } : {}), hidden: r.status === 'draft' };
+    const hit = LINES.find((l) => l.id === r.slug);
+    if (hit) Object.assign(hit, patch); else LINES.push({ id: r.slug, custom: true, ...patch } as Line);
+  }
+}
+
 /** Ajoute des designs créés dans le back-office (Studio) au catalogue, sans doublon. */
 export function registerDesigns(extra: Design[]) {
   for (const d of extra) { if (!DESIGNS.some((x) => x.slug === d.slug)) DESIGNS.push(d); }
@@ -186,7 +207,7 @@ export interface PieceRow { id: number; title: string; line: string | null; supp
 export function registerPieces(rows: PieceRow[]) {
   for (let i = DESIGNS.length - 1; i >= 0; i--) if (DESIGNS[i].piece) DESIGNS.splice(i, 1);
   for (const r of rows) {
-    if (!r.line || !LINES.some((l) => l.id === r.line) || !r.support || !(r.support in SUPPORTS)) continue;
+    if (!r.line || !r.support || !(r.support in SUPPORTS)) continue;
     const apparel = SUPPORTS[r.support as SupportId].kind === 'apparel';
     const variants = r.variants.map((v) => ({ id: v.id, color: apparel ? v.color || 'Standard' : 'Standard', size: v.size || 'Unique' }));
     if (!variants.length) continue;

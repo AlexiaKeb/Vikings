@@ -34,7 +34,7 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     const cfg = document.getElementById('cfg')!;
     const STD = JSON.parse(cfg.dataset.std!) as Record<string, number>;
     const NAMES = JSON.parse(cfg.dataset.names!) as Record<string, string>;
-    const LINES = JSON.parse(cfg.dataset.lines!) as { id: string; name: string }[];
+    let LINES = JSON.parse(cfg.dataset.lines!) as { id: string; name: string }[];
     const eur = (c: number | null) => (c == null ? '—' : `${(c / 100).toFixed(2).replace('.', ',')} €`);
     const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
     let products: P[] = [], rows: R[] = [];
@@ -230,8 +230,8 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     }
 
     async function load(refresh: boolean) {
-      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean; newColsMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
-      products = r.products; rows = r.rows; render();
+      const r = await adminApi<{ products: P[]; rows: R[]; collections?: { id: string; name: string }[]; tableMissing?: boolean; newColsMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
+      products = r.products; rows = r.rows; if (r.collections?.length) LINES = r.collections; render();
       if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run).', 'red');
       else if (r.newColsMissing) say('Dernière étape : lance le script « 2026-12-14-pieces-stock-seo.sql » dans Supabase (SQL Editor → Run). Sans lui, les pièces en stock, les photos, l’adresse de page et le SEO ne s’enregistrent pas.', 'red');
       else if (r.printfulError) say(`${r.printfulError} (tes pièces en stock restent visibles)`, 'red');

@@ -13,7 +13,7 @@ export async function getStaticPaths() {
 }
 const { design } = Astro.props as { design: Design };
 const photos = await storefrontPhotos(design.slug);
-const line = LINES.find((l) => l.id === design.line)!;
+const line = LINES.find((l) => l.id === design.line) ?? { id: design.line, name: design.line, tagline: '' };
 const packs = PACKS.filter((p) => p.items.every((i) => design.supports.includes(i)));
 const formats = [
   ...design.supports.map((s) => ({ value: `support:${s}`, label: SUPPORTS[s].name, cents: priceOf(design, s), items: [s] })),

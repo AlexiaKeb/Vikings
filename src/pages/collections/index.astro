@@ -4,7 +4,7 @@ import { LINES } from '../../../shared/catalog';
 import { storefrontDesigns } from '../../lib/storefront';
 const all = (await storefrontDesigns()).filter((d) => !d.generator);
 const nums = ['01', '02', '03', '04', '05'];
-const shown = LINES.filter((l) => ['totem', 'clan', 'north'].includes(l.id) || all.some((d) => d.line === l.id));
+const shown = LINES.filter((l) => !l.hidden && (['totem', 'clan', 'north'].includes(l.id) || l.custom || all.some((d) => d.line === l.id)));
 ---
 <Base title="Collections" description="Les collections Viking Avenue : des pièces à porter, à offrir ou à créer pour toi.">
   <section style="padding-bottom:32px">

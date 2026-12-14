@@ -1,10 +1,11 @@
 // Designs affichés sur le site : catalogue du code + fiches modifiées dans le back-office (textes, statut, ordre).
 // Lu au build depuis le Worker. Si le Worker ne répond pas, le site se construit avec le catalogue du code.
-import { DESIGNS, SUPPORTS, registerPieces, registerSupportColors, registerPrices, type ColorRow, type Design, type PieceRow } from '../../shared/catalog';
+import { DESIGNS, SUPPORTS, registerPieces, registerCollections, registerSupportColors, registerPrices, type ColorRow, type Design, type PieceRow, type CollectionRow } from '../../shared/catalog';
 import { BRAND } from '../config';
 
 export type StoreDesign = Design & { tags: string[] };
 interface CatalogResponse {
+  collections?: CollectionRow[];
   pieces?: (PieceRow & { colors?: { name: string; image: string | null }[] })[];
   supportColors?: ColorRow[];
   prices?: { key: string; cents: number }[];
@@ -26,6 +27,7 @@ async function build(): Promise<StoreDesign[]> {
   } catch {
     console.warn('[catalogue] Worker injoignable : catalogue du code utilisé');
   }
+  registerCollections(data.collections ?? []);
   registerPieces(data.pieces ?? []);
   piecesData = data.pieces ?? [];
   registerSupportColors(data.supportColors ?? []);

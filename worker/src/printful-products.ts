@@ -4,6 +4,7 @@ import { pf, PF_PRODUCT } from './printful';
 import type { Env } from './env';
 import { registerPieces, LINES, SUPPORTS } from '../../shared/catalog';
 import { db } from './services';
+import { loadCollections, adminCollections } from './collections';
 import { sanitizeHtml } from '../../shared/richtext';
 import { AdminError } from './admin';
 
@@ -106,6 +107,7 @@ function stockPiece(r: PieceDb) {
 
 /** Pièces vendues : produits Printful envoyés vers la boutique + pièces en stock (statut « actif »), avec leurs réglages. */
 export async function loadPieces(env: Env) {
+  await loadCollections(env);
   const { rows } = await readRows(env, 'status=eq.active&');
   const products = rows.some((r) => r.source !== 'stock') ? await printfulProducts(env) : [];
   const sold = rows.flatMap((r) => {
@@ -128,7 +130,7 @@ export async function adminPieces(env: Env, refresh: boolean) {
   const products = await printfulProducts(env, refresh).catch((e) => { printfulError = e instanceof Error ? e.message : 'Printful injoignable'; return [] as Shaped[]; });
   // Table « pieces » absente : on montre quand même les produits Printful, avec un avertissement clair.
   const rows = await readRows(env, '').then((r) => ({ ok: true as const, ...r })).catch(() => ({ ok: false as const, rows: [] as PieceDb[], newCols: false }));
-  return { products, rows: rows.rows, tableMissing: !rows.ok, newColsMissing: rows.ok && !rows.newCols, printfulError };
+  return { products, collections: (await adminCollections(env)).collections.map((c) => ({ id: c.slug, name: c.name })), rows: rows.rows, tableMissing: !rows.ok, newColsMissing: rows.ok && !rows.newCols, printfulError };
 }
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -149,6 +151,7 @@ export async function savePiece(env: Env, body: Record<string, unknown>) {
   const description = sanitizeHtml(String(body.description ?? ''));
   if (description.length > 8000) throw new AdminError('Description trop longue');
   const line = String(body.line ?? '');
+  await loadCollections(env);
   if (!LINES.some((l) => l.id === line)) throw new AdminError('Choisis une collection');
   const tags = list((Array.isArray(body.tags) ? body.tags : []).map((t) => String(t).toLowerCase()), 10, 30, 'Tags');
   let price: number | null = null;

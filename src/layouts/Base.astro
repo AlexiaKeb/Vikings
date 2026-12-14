@@ -17,7 +17,7 @@ import '../styles/global.css';
 import { BRAND } from '../config';
 import { SUPPORTS, PACKS, COLOR_HEX, getPersonalizationCents } from '../../shared/catalog';
 import { storefrontDesigns, piecesData } from '../lib/storefront';
-await storefrontDesigns();
+const allDesigns = await storefrontDesigns();
 // Couleurs vendues, transmises au navigateur (panier, prix).
 const colorData = JSON.stringify({
   colors: Object.fromEntries(Object.values(SUPPORTS).filter((x) => x.kind === 'apparel').map((x) => [x.id, x.colors.map((c) => [c, COLOR_HEX[c] ?? '#1f2123'])])),
@@ -25,6 +25,7 @@ const colorData = JSON.stringify({
   prices: [...Object.values(SUPPORTS).map((x) => ({ key: `support:${x.id}`, cents: x.priceCents })), ...PACKS.map((p) => ({ key: `pack:${p.slug}`, cents: p.priceCents })), { key: 'personalization', cents: getPersonalizationCents() }],
 });
 import { LINES } from '../../shared/catalog';
+const navLines = LINES.filter((l) => !l.hidden && (['totem', 'clan', 'north'].includes(l.id) || l.custom || allDesigns.some((d) => d.line === l.id)));
 
 interface Props { title: string; description?: string; image?: string; ogType?: string }
 const { title, image, ogType = 'website', description = `${BRAND.promise} Vêtements viking fabriqués à la demande en Europe.` } = Astro.props;
@@ -58,9 +59,7 @@ const fullTitle = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
         <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-main"><span></span><span></span><span></span></button>
         <nav class="main" id="menu-main" aria-label="Navigation principale">
           <a href="/boutique" aria-current={path.startsWith('/boutique') || path.startsWith('/produits') ? 'page' : undefined}>Boutique</a>
-          <a href="/collections/totem" aria-current={path.startsWith('/collections/totem') ? 'page' : undefined}>Totem</a>
-          <a href="/collections/clan" aria-current={path.startsWith('/collections/clan') || path.startsWith('/clan') ? 'page' : undefined}>Clan</a>
-          <a href="/collections/north" aria-current={path.startsWith('/collections/north') ? 'page' : undefined}>North</a>
+          {navLines.map((l) => <a href={`/collections/${l.id}`} aria-current={path.startsWith(`/collections/${l.id}`) || (l.id === 'clan' && path.startsWith('/clan')) ? 'page' : undefined}>{l.name}</a>)}
           <a href="/notre-histoire" aria-current={path.startsWith('/notre-histoire') ? 'page' : undefined}>Notre histoire</a>
         </nav>
         <a class="cart-link" href="/panier">Panier (<span data-cart-count>0</span>)</a>

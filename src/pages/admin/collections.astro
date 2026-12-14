@@ -1,28 +1,104 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { LINES } from '../../../shared/catalog';
-const lines = LINES.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline }));
 ---
-<Admin title="Collections" active="/admin/collections">
-  <div><h1>Collections</h1><p class="muted" style="margin:4px 0 0">Les univers de ta boutique. Le nombre de pièces vient de l’onglet Produits ; la collection se choisit sur chaque pièce.</p></div>
-  <template id="cfg" data-lines={JSON.stringify(lines)}></template>
-  <div class="table-wrap"><table><thead><tr><th>Collection</th><th>Accroche</th><th>Pièces actives</th><th>Brouillons</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+<Admin title="Collections" active="/admin/collections" wide>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+    <h1 style="flex:1 1 200px">Collections</h1>
+    <button type="button" class="btn ghost" id="publish">Publier sur le site</button>
+    <button type="button" class="btn" id="add">+ Collection</button>
+  </div>
+  <p class="muted" style="margin:0;max-width:780px">Les univers de ta boutique. Chaque collection a sa page : image, texte et référencement Google. Pour ranger une pièce dans une collection, ouvre-la dans Produits et choisis sa collection.</p>
   <p class="alert" id="msg" hidden></p>
+  <div id="form" class="card" style="display:none;flex-direction:column;gap:12px"></div>
+  <div class="table-wrap"><table><thead><tr><th></th><th>Titre</th><th>Pièces</th><th>Statut</th><th>Adresse</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody></table></div>
+
   <script>
     import { requireSession, adminApi, el, showError } from '../../scripts/admin';
-    const LINES = JSON.parse(document.getElementById('cfg')!.dataset.lines!) as { id: string; name: string; tagline?: string }[];
-    const msg = document.getElementById('msg')!;
-    (async () => {
-      try {
-        await requireSession();
-        const r = await adminApi<{ rows: { line: string; status: string }[] }>('/pieces');
-        document.getElementById('rows')!.replaceChildren(...LINES.map((l) => {
-          const mine = r.rows.filter((x) => x.line === l.id);
-          return el('tr', {}, el('td', { textContent: l.name, style: 'font-weight:700' }), el('td', { className: 'muted', textContent: l.tagline ?? '—' }),
-            el('td', { textContent: String(mine.filter((x) => x.status === 'active').length) }), el('td', { textContent: String(mine.filter((x) => x.status !== 'active').length) }),
-            el('td', {}, el('a', { href: `/collections/${l.id}`, target: '_blank', rel: 'noopener', textContent: 'Voir sur le site ↗' })));
-        }));
-      } catch (e) { showError(msg, e); msg.hidden = false; }
-    })();
+    import { richEditor, uploadImage } from '../../scripts/richedit';
+    import { plainText } from '../../../shared/richtext';
+    type C = { slug: string; name: string; tagline: string; description: string; image: string | null; seo_title: string; seo_description: string; status: 'active' | 'draft'; custom: boolean; saved: boolean; pieces: { active: number; draft: number } };
+    type PieceRow = { printful_id: number; title: string; line: string; status: string };
+    const msg = document.getElementById('msg')!, form = document.getElementById('form')!;
+    let cols: C[] = [], pieces: PieceRow[] = [];
+    const say = (t: string, kind = '') => { msg.hidden = false; msg.className = `alert ${kind}`.trim(); msg.textContent = t; };
+    const slugOf = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+    function render() {
+      document.getElementById('rows')!.replaceChildren(...cols.map((c) => {
+        const b = el('button', { type: 'button', className: 'btn ghost', textContent: 'Modifier' });
+        b.addEventListener('click', () => edit(c));
+        return el('tr', {}, el('td', {}, c.image ? el('img', { src: c.image, alt: '', style: 'width:44px;height:44px;object-fit:cover;border-radius:6px' }) : el('div', { style: 'width:44px;height:44px;border-radius:6px;background:#f1f1f1' })),
+          el('td', { textContent: c.name, style: 'font-weight:600' }), el('td', { textContent: `${c.pieces.active}${c.pieces.draft ? ` (+${c.pieces.draft} brouillon)` : ''}` }),
+          el('td', {}, el('span', { className: `pill ${c.status === 'active' ? 'green' : 'grey'}`, textContent: c.status === 'active' ? 'Active' : 'Brouillon' })),
+          el('td', { className: 'muted', textContent: `/collections/${c.slug}` }), el('td', {}, b));
+      }));
+    }
+
+    function edit(c: C | null) {
+      const isNew = !c;
+      const f = (label: string, node: HTMLElement, hint = '') => el('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600' }, label, node, ...(hint ? [el('span', { className: 'muted', style: 'font-weight:400;font-size:12px', textContent: hint })] : []));
+      const card = (...k: (HTMLElement | string)[]) => el('div', { style: 'display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #e3e3e3;border-radius:12px;background:#fff' }, ...k);
+      const name = el('input', { className: 'f', value: c?.name ?? '', maxLength: 60, placeholder: 'Nom de la collection' }) as HTMLInputElement;
+      const slug = el('input', { className: 'f', value: c?.slug ?? '', maxLength: 40, placeholder: 'laisse vide : tiré du nom', readOnly: !isNew && (c!.saved || !c!.custom) }) as HTMLInputElement;
+      const tagline = el('input', { className: 'f', value: c?.tagline ?? '', maxLength: 160, placeholder: 'Une phrase d’accroche' }) as HTMLInputElement;
+      const status = el('select', { className: 'f' }, new Option('Active (visible sur le site)', 'active', false, (c?.status ?? 'active') === 'active'), new Option('Brouillon (cachée)', 'draft', false, c?.status === 'draft')) as HTMLSelectElement;
+      const seoT = el('input', { className: 'f', value: c?.seo_title ?? '', maxLength: 70, placeholder: 'Vide = le nom de la collection' }) as HTMLInputElement;
+      const seoD = el('textarea', { className: 'f', rows: 2, value: c?.seo_description ?? '', maxLength: 170, placeholder: 'Phrase affichée dans Google (170 caractères max)' }) as HTMLTextAreaElement;
+      const google = el('div', { style: 'padding:10px 12px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;display:flex;flex-direction:column;gap:2px' });
+      let image = c?.image ?? '';
+      const thumb = el('div', { style: 'display:flex;gap:12px;align-items:center' });
+      const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }) as HTMLInputElement;
+      const drawImg = () => { const rm = el('button', { type: 'button', className: 'btn ghost', textContent: 'Retirer l’image' }); rm.addEventListener('click', () => { image = ''; drawImg(); }); thumb.replaceChildren(image ? el('img', { src: image, alt: '', style: 'width:120px;height:80px;object-fit:cover;border-radius:8px' }) : '', ...(image ? [rm] : [])); };
+      pick.addEventListener('change', async () => { const file = pick.files?.[0]; if (!file) return; say('Envoi de l’image…'); try { image = await uploadImage(file); drawImg(); say('Image ajoutée. Pense à enregistrer.', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; } pick.value = ''; });
+      const rich = richEditor(c?.description ?? '', () => seo());
+      const seo = () => {
+        const u = `/collections/${slug.value || slugOf(name.value) || '…'}`;
+        google.replaceChildren(el('div', { style: 'font-size:12px;color:#4d5156', textContent: `vikingavenue · ${u}` }), el('div', { style: 'font-size:18px;color:#1a0dab', textContent: (seoT.value || name.value || 'Nom de la collection').slice(0, 60) }),
+          el('div', { style: 'font-size:13px;color:#4d5156', textContent: (seoD.value || plainText(rich.html()) || tagline.value || 'La description apparaîtra ici.').slice(0, 160) }));
+      };
+      for (const n of [name, slug, seoT, seoD, tagline]) n.addEventListener('input', seo);
+      drawImg(); seo();
+      const mine = pieces.filter((p) => p.line === c?.slug);
+      const list = card(el('strong', { style: 'font-size:13px', textContent: `Pièces de la collection (${mine.length})` }),
+        ...(mine.length ? mine.map((p) => el('div', { style: 'display:flex;justify-content:space-between;font-size:13px' }, el('span', { textContent: p.title }), el('span', { className: 'muted', textContent: p.status === 'active' ? 'Active' : 'Brouillon' }))) : [el('span', { className: 'muted', style: 'font-size:13px', textContent: 'Aucune pièce pour l’instant.' })]),
+        el('a', { href: '/admin/produits', textContent: 'Ranger des pièces : ouvre-les dans Produits →', style: 'font-size:13px' }));
+      const save = el('button', { type: 'button', className: 'btn', textContent: isNew ? 'Créer la collection' : 'Enregistrer' });
+      const cancel = el('button', { type: 'button', className: 'btn ghost', textContent: 'Annuler' });
+      cancel.addEventListener('click', () => { form.style.display = 'none'; });
+      const rm = el('button', { type: 'button', className: 'btn ghost', textContent: c?.custom ? 'Supprimer la collection' : 'Remettre les réglages d’origine' });
+      rm.addEventListener('click', async () => {
+        if (!confirm(c?.custom ? 'Supprimer cette collection ?' : 'Remettre le nom et le texte d’origine ?')) return;
+        try { await adminApi('/collections/remove', { slug: c!.slug }); await load(); form.style.display = 'none'; say('Fait. Clique sur « Publier sur le site ».', 'green'); } catch (e) { showError(msg, e); msg.hidden = false; }
+      });
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          await adminApi('/collections', { name: name.value, slug: slug.value, tagline: tagline.value, description: rich.html(), image, seo_title: seoT.value, seo_description: seoD.value, status: status.value });
+          await load(); form.style.display = 'none'; say('Enregistré. Clique sur « Publier sur le site » pour le voir en ligne.', 'green');
+        } catch (e) { showError(msg, e); msg.hidden = false; }
+        save.disabled = false;
+      });
+      const main = el('div', { style: 'flex:2 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0' },
+        card(f('Nom', name), f('Accroche', tagline), el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, el('strong', { style: 'font-size:13px', textContent: 'Description' }), rich.box)),
+        card(el('strong', { style: 'font-size:13px', textContent: 'Image de la collection' }), thumb, pick), list,
+        card(el('strong', { style: 'font-size:13px', textContent: 'Référencement Google (SEO)' }), google, f('Titre pour Google', seoT), f('Description pour Google', seoD), f('Adresse de la page', slug, 'Sera : /collections/ + ce texte. Elle ne change plus une fois enregistrée.')));
+      const side = el('div', { style: 'flex:1 1 240px;display:flex;flex-direction:column;gap:14px;min-width:0' }, card(f('Statut', status)), el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save, cancel, ...(c?.saved ? [rm] : [])));
+      form.replaceChildren(el('strong', { style: 'font-size:15px', textContent: isNew ? 'Nouvelle collection' : c!.name }), el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' }, main, side));
+      form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function load() {
+      const r = await adminApi<{ collections: C[]; tableMissing?: boolean }>('/collections');
+      cols = r.collections; render();
+      pieces = await adminApi<{ rows: PieceRow[] }>('/pieces').then((x) => x.rows).catch(() => []);
+      if (r.tableMissing) say('Dernière étape : lance le script « 2026-12-14-collections.sql » dans Supabase (SQL Editor → Run) pour pouvoir enregistrer tes collections.', 'red');
+    }
+    document.getElementById('add')!.addEventListener('click', () => edit(null));
+    document.getElementById('publish')!.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement; b.disabled = true; say('Republication en cours…');
+      try { await adminApi('/publish', {}); say('Republication lancée : le site se met à jour dans une ou deux minutes.', 'green'); } catch (e) { say(e instanceof Error ? e.message : 'Erreur', 'red'); }
+      b.disabled = false;
+    });
+    (async () => { try { await requireSession(); await load(); } catch (e) { showError(msg, e); msg.hidden = false; } })();
   </script>
 </Admin>
