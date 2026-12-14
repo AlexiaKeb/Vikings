@@ -59,6 +59,7 @@ interface PieceDb {
   source: 'printful' | 'stock'; slug: string | null; images: string[]; seo_title: string; seo_description: string;
   support: string | null; colors: string[]; sizes: string[]; stock: number | null;
 }
+const OLD_COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order';
 const COLS = 'printful_id,title,description,line,tags,price_cents,status,sort_order,source,slug,images,seo_title,seo_description,support,colors,sizes,stock';
 
 /** Produits Printful gardés 10 minutes en mémoire (le paiement n'attend pas Printful à chaque commande). */
@@ -71,6 +72,15 @@ async function printfulProducts(env: Env, refresh = false) {
   return cache!.products;
 }
 
+/** Lit les pièces. Si le script SQL des nouvelles colonnes n'est pas encore lancé, on relit les anciennes colonnes : rien ne disparaît. */
+async function readRows(env: Env, filter: string): Promise<{ rows: PieceDb[]; newCols: boolean }> {
+  try { return { rows: await db<PieceDb[]>(env, `pieces?${filter}select=${COLS}&order=sort_order.asc`), newCols: true }; }
+  catch (e) {
+    const old = await db<Partial<PieceDb>[]>(env, `pieces?${filter}select=${OLD_COLS}&order=sort_order.asc`).catch(() => { throw e; });
+    return { rows: old.map((r) => ({ source: 'printful', slug: null, images: [], seo_title: '', seo_description: '', support: null, colors: [], sizes: [], stock: null, ...r }) as PieceDb), newCols: false };
+  }
+}
+
 /** Pièce en stock : variantes fabriquées à partir des couleurs et tailles saisies (aucun lien avec Printful). */
 function stockPiece(r: PieceDb) {
   const colors = r.colors.length ? r.colors : ['Standard'], sizes = r.sizes.length ? r.sizes : ['Unique'];
@@ -81,7 +91,7 @@ function stockPiece(r: PieceDb) {
 
 /** Pièces vendues : produits Printful envoyés vers la boutique + pièces en stock (statut « actif »), avec leurs réglages. */
 export async function loadPieces(env: Env) {
-  const rows = await db<PieceDb[]>(env, `pieces?status=eq.active&select=${COLS}&order=sort_order.asc`);
+  const { rows } = await readRows(env, 'status=eq.active&');
   const products = rows.some((r) => r.source !== 'stock') ? await printfulProducts(env) : [];
   const sold = rows.flatMap((r) => {
     const base = r.source === 'stock' ? stockPiece(r) : products.find((x) => x.id === r.printful_id);
@@ -102,8 +112,8 @@ export async function adminPieces(env: Env, refresh: boolean) {
   let printfulError: string | null = null;
   const products = await printfulProducts(env, refresh).catch((e) => { printfulError = e instanceof Error ? e.message : 'Printful injoignable'; return [] as Shaped[]; });
   // Table « pieces » absente : on montre quand même les produits Printful, avec un avertissement clair.
-  const rows = await db<PieceDb[]>(env, `pieces?select=${COLS}&order=sort_order.asc`).then((r) => ({ ok: true as const, r })).catch(() => ({ ok: false as const, r: [] as PieceDb[] }));
-  return { products, rows: rows.r, tableMissing: !rows.ok, printfulError };
+  const rows = await readRows(env, '').then((r) => ({ ok: true as const, ...r })).catch(() => ({ ok: false as const, rows: [] as PieceDb[], newCols: false }));
+  return { products, rows: rows.rows, tableMissing: !rows.ok, newColsMissing: rows.ok && !rows.newCols, printfulError };
 }
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;

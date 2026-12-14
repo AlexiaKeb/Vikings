@@ -188,9 +188,10 @@ const lines = LINES.map((l) => ({ id: l.id, name: l.name }));
     }
 
     async function load(refresh: boolean) {
-      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
+      const r = await adminApi<{ products: P[]; rows: R[]; tableMissing?: boolean; newColsMissing?: boolean; printfulError?: string | null }>(`/pieces${refresh ? '?refresh=1' : ''}`);
       products = r.products; rows = r.rows; render();
       if (r.tableMissing) say('La table « pieces » n’existe pas encore dans Supabase : lance d’abord le script SQL (SQL Editor → Run).', 'red');
+      else if (r.newColsMissing) say('Dernière étape : lance le script « 2026-12-14-pieces-stock-seo.sql » dans Supabase (SQL Editor → Run). Sans lui, les pièces en stock, les photos, l’adresse de page et le SEO ne s’enregistrent pas.', 'red');
       else if (r.printfulError) say(`${r.printfulError} (tes pièces en stock restent visibles)`, 'red');
     }
     document.getElementById('addstock')!.addEventListener('click', () => edit(0));
